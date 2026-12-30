@@ -1,0 +1,30 @@
+import type { Readable, Writable } from 'node:stream';
+import type { AudioConfig } from '../config/bridge-config.ts';
+import { openPipeWireDevices } from './pipewire-devices.ts';
+import { openPulseDevices } from './pulse-devices.ts';
+import { openWindowsDevices } from './windows-devices.ts';
+
+/** The assistant's voice and microphone as two raw PCM streams. */
+export interface AudioDevices {
+  capture: Readable;
+  playback: Writable;
+  /** Resolves once the real audio connections are verified. No audio may be forwarded before. */
+  ready: Promise<void>;
+  close(): void;
+}
+
+/** Called once something is wrong with the devices. The bridge must stop then. */
+export type FailureHandler = (reason: string) => void;
+
+export type OpenAudioDevices = (config: AudioConfig, onFailure: FailureHandler) => AudioDevices;
+
+export const openAudioDevices: OpenAudioDevices = (config, onFailure) => {
+  switch (config.backend) {
+    case 'pulse':
+      return openPulseDevices(config, onFailure);
+    case 'pipewire':
+      return openPipeWireDevices(config, onFailure);
+    case 'windows':
+      return openWindowsDevices(config, onFailure);
+  }
+};
