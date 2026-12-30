@@ -1,0 +1,9 @@
+node_modules/
+.env
+.venv/
+__pycache__/
+*.pyc
+*.log
+
+.env.claude
+.dm-state.json*

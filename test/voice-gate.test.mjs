@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {VoiceGate,pcmRms} from '../src/voice-gate.mjs';
+import {SILENCE,FRAME_BYTES} from '../src/audio.mjs';
+import {AudioPlayerStatus,createAudioPlayer,createAudioResource,StreamType,NoSubscriberBehavior,entersState} from '@discordjs/voice';
+import {Readable} from 'node:stream';
+const tone=(v=1500)=>{const b=Buffer.alloc(FRAME_BYTES);for(let i=0;i<b.length;i+=2)b.writeInt16LE(i%4?v:-v,i);return b;};
+test('silence and inaudible frames do not create an outgoing Discord resource',()=>{const gate=new VoiceGate();for(let i=0;i<100;i++){const event=gate.next(i%2?tone(20):SILENCE);assert.equal(event.start,false);assert.equal(event.frames.length,0);}assert.equal(gate.active,false);assert.equal(pcmRms(SILENCE),0);});
+test('speech begins after two frames with pre-roll, then pauses without truncating short gaps',()=>{const g=new VoiceGate();g.next(SILENCE);g.next(SILENCE);assert.equal(g.next(tone()).start,false);const e=g.next(tone());assert.equal(e.start,true);assert.equal(e.frames.length,4);for(let i=0;i<5;i++)assert.equal(g.next(SILENCE).stop,false);assert.equal(g.next(tone()).stop,false);for(let i=0;i<9;i++)assert.equal(g.next(SILENCE).stop,false);assert.equal(g.next(SILENCE).stop,true);assert.equal(g.next(SILENCE).frames.length,0);assert.equal(g.next(tone()).start,false);assert.equal(g.next(tone()).start,true);});
+test('real Discord voice player returns to idle once speech PCM ends',async()=>{const player=createAudioPlayer({behaviors:{noSubscriber:NoSubscriberBehavior.Play}});const src=new Readable({read(){}});try{for(let i=0;i<6;i++)src.push(tone());player.play(createAudioResource(src,{inputType:StreamType.Raw}));await entersState(player,AudioPlayerStatus.Playing,3000);src.push(null);await entersState(player,AudioPlayerStatus.Idle,3000);assert.equal(player.state.status,AudioPlayerStatus.Idle);}finally{player.stop(true);src.destroy();}});
