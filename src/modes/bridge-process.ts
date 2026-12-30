@@ -1,0 +1,75 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import type { Assistant } from '../config/settings-file.ts';
+import type { BridgeEvent, Report } from '../reporting/events.ts';
+import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
+
+const BRIDGE_COMMAND = projectFile('src/commands/bridge.ts');
+const STOP_TIMEOUT_MS = 2000;
+
+/** The bridge as seen by the mode that started it. */
+export interface RunningBridge {
+  readonly isConnected: boolean;
+  readonly hasExited: boolean;
+  /** Resolves once the process is gone. */
+  stop(): Promise<void>;
+}
+
+/**
+ * Runs the bridge in its own process. Whatever happens to it, the mode survives and can put the
+ * audio connections back.
+ */
+export class BridgeProcess implements RunningBridge {
+  #isConnected = false;
+  #hasExited = false;
+  readonly #child: ChildProcess;
+  readonly #exited: Promise<void>;
+
+  constructor(assistant: Assistant, report: Report) {
+    this.#child = spawn(process.execPath, [BRIDGE_COMMAND, '--assistant', assistant], {
+      cwd: PROJECT_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    });
+    this.#exited = new Promise((resolve) => {
+      const finish = () => {
+        this.#hasExited = true;
+        resolve();
+      };
+      this.#child.on('exit', finish);
+      this.#child.on('error', finish);
+    });
+    this.#child.on('message', (message) => this.#forward(message as BridgeEvent, report));
+    const reportOutput = (output: Buffer) => {
+      const text = output.toString().trim();
+      if (text) report({ type: 'message', level: 'warning', text });
+    };
+    this.#child.stdout?.on('data', reportOutput);
+    this.#child.stderr?.on('data', reportOutput);
+  }
+
+  get isConnected(): boolean {
+    return this.#isConnected;
+  }
+
+  get hasExited(): boolean {
+    return this.#hasExited;
+  }
+
+  async stop(): Promise<void> {
+    if (this.#hasExited) return;
+    this.#child.kill('SIGTERM');
+    const timer = setTimeout(() => this.#child.kill('SIGKILL'), STOP_TIMEOUT_MS);
+    await this.#exited;
+    clearTimeout(timer);
+  }
+
+  #forward(event: BridgeEvent, report: Report): void {
+    if (event.type === 'phase') {
+      this.#isConnected = event.phase === 'connected';
+      // The mode itself is only finished after its own cleanup.
+      if (event.phase === 'stopped') {
+        return report({ type: 'message', level: 'info', text: event.text });
+      }
+    }
+    report(event);
+  }
+}
