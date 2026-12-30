@@ -193,7 +193,7 @@ bun $DM status ID done "Der Plan steht."     # „Fertig. Der Plan steht.“
 bun $DM status ID failed "Der Build bricht." # „Hat nicht geklappt. Der Build bricht.“
 ```
 
-- Gelesen werden nur Nachrichten der Personen aus `SPEAKER_LABELS`. Jede kommt genau einmal als JSON-Zeile, auch wenn mehrere Claude-Sitzungen warten. Beim allerersten Abruf gilt alles vor der letzten Nachricht des Bots als erledigt.
+- Gelesen werden nur Nachrichten der Personen aus `SPEAKER_LABELS`. Jede kommt genau einmal als JSON-Zeile, auch wenn mehrere Claude-Sitzungen warten. Am besten wartet deshalb nur eine. Beim allerersten Abruf gilt alles vor der letzten Nachricht des Bots als erledigt.
 - `wait` endet mit der ersten neuen Nachricht. Claude startet es im Hintergrund und wird dadurch geweckt. Für stundenlanges Warten ist das der erprobte Weg.
 - Sprachnachrichten stehen als `transcript` dabei. Das macht `handy` zusammen mit `ffmpeg` auf dem eigenen Rechner, die Audiodatei wird danach gelöscht. Andere Anhänge erscheinen nur mit Name, Typ, Größe und Link.
 - `started` sowie `done` oder `failed` gehen je Nachricht nur einmal hinaus.

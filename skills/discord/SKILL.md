@@ -16,7 +16,7 @@ Die Werkzeuge des Servers `dot-voice-bridge` verbinden Claude mit Discord. Spric
 
 ## Nachrichten
 
-1. `check_messages` holt neue Nachrichten. Jede kommt nur einmal, also gleich bearbeiten.
+1. `check_messages` holt neue Nachrichten. Jede kommt nur einmal, und zwar in nur einer Sitzung. Rufe sie deshalb nur ab, wenn der Nutzer das hier möchte, denn vielleicht wartet schon eine andere Sitzung darauf. Bearbeite sie dann gleich.
 2. Bei einem Auftrag zuerst `send_status` mit `started`, am Ende `done` oder `failed` mit ein bis zwei Sätzen Ergebnis. Rückfragen und Zwischenstände gehen mit `update`.
 3. `wait_for_message` wartet im Hintergrund auf die nächste Nachricht. Danach erneut aufrufen, solange der Nutzer das Warten möchte. Nur eine Sitzung sollte warten. Soll eine untätige Sitzung über Stunden geweckt werden, nimm stattdessen den Befehl `claude-dm.ts wait` aus der README als Hintergrundbefehl.
 4. `send_message` schreibt jemandem von sich aus, zum Beispiel wenn der Nutzer sagt „schick Anna …“. Sag dem Nutzer danach, was gesendet wurde.

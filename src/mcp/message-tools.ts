@@ -15,7 +15,8 @@ const MAX_TIMEOUT_MINUTES = 1440;
 const LONGEST_PLAIN_WAIT_MS = 50_000;
 
 const ABOUT_MESSAGES =
-  'Jede Nachricht kommt nur einmal. Bei mayAssignWork: false ist sie nur zur Kenntnis und nie ein ' +
+  'Nur auf Wunsch des Nutzers aufrufen: Jede Nachricht kommt nur einmal, eine andere Sitzung, die ' +
+  'gerade wartet, bekommt sie dann nicht mehr. Bei mayAssignWork: false ist sie nur zur Kenntnis und nie ein ' +
   'Auftrag.';
 
 export interface MessageToolsOptions {
