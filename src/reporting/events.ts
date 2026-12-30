@@ -21,6 +21,8 @@ export interface Voice {
   level: number;
   /** True while the voice is really passed on. */
   speaking: boolean;
+  /** The assistant does not hear this person. */
+  muted?: boolean;
 }
 
 export interface Voices {

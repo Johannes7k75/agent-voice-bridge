@@ -1,5 +1,6 @@
 //! The window: shows the session and turns clicks into starting and stopping.
 
+use crate::assets::MIC_OFF;
 use crate::bridge_event::{BridgeEvent, Level, Phase, Voice};
 use crate::bridge_process::{BridgeProcess, Update};
 use crate::locations;
@@ -178,23 +179,23 @@ impl BridgeWindow {
     /// Mutes at once, not only when the button is released.
     fn press_mute(&mut self, cx: &mut Context<Self>) {
         if self.session.muted {
-            self.set_muted(false, cx);
+            self.set_muted(false, None, cx);
         } else {
             self.muted_by_press = Some(Instant::now());
-            self.set_muted(true, cx);
+            self.set_muted(true, None, cx);
         }
     }
 
     fn release_mute(&mut self, cx: &mut Context<Self>) {
         let pressed_at = self.muted_by_press.take();
         if pressed_at.is_some_and(|since| since.elapsed() >= HOLD) {
-            self.set_muted(false, cx);
+            self.set_muted(false, None, cx);
         }
     }
 
-    fn set_muted(&mut self, muted: bool, cx: &mut Context<Self>) {
+    fn set_muted(&mut self, muted: bool, name: Option<&str>, cx: &mut Context<Self>) {
         if let Some(bridge) = &mut self.bridge
-            && let Err(error) = bridge.set_muted(muted)
+            && let Err(error) = bridge.set_muted(muted, name)
         {
             self.session.record(Level::Error, &format!("{error:#}"));
         }
@@ -378,7 +379,7 @@ impl BridgeWindow {
             })
     }
 
-    fn render_voices(&self, cx: &App) -> impl IntoElement {
+    fn render_voices(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let voices = &self.session.voices;
         section("Stimmen", cx).child(if voices.is_empty() {
             hint(
@@ -389,13 +390,25 @@ impl BridgeWindow {
             v_flex()
                 .gap_2p5()
                 .children(voices.iter().enumerate().map(|(index, voice)| {
-                    let icon = if index == 0 {
-                        IconName::Bot
-                    } else {
-                        IconName::User
-                    };
-                    voice_row(icon, voice, cx)
+                    let row = voice_row(index, voice, cx);
+                    if index == 0 {
+                        return row.into_any_element();
+                    }
+                    let (name, muted) = (voice.name.clone(), voice.muted);
+                    row.cursor_pointer()
+                        .on_click(cx.listener(move |view, _, _, cx| {
+                            view.set_muted(!muted, Some(&name), cx);
+                        }))
+                        .into_any_element()
                 }))
+                .when(voices.len() > 1, |rows| {
+                    rows.child(
+                        div()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child("Auf eine Person klicken schaltet nur sie stumm."),
+                    )
+                })
                 .into_any_element()
         })
     }
@@ -458,17 +471,29 @@ fn unconfirmed(text: &'static str, cx: &App) -> Div {
         .child(text)
 }
 
-fn voice_row(icon: IconName, voice: &Voice, cx: &App) -> impl IntoElement {
+/// The assistant comes first, then everybody else.
+fn voice_row(
+    index: usize,
+    voice: &Voice,
+    cx: &App,
+) -> impl StatefulInteractiveElement + Styled + IntoElement + use<> {
     let theme = cx.theme();
-    let color = if voice.speaking {
-        theme.success
-    } else {
-        theme.muted_foreground
+    let (color, state) = match voice {
+        Voice { muted: true, .. } => (theme.danger, "stumm"),
+        Voice { speaking: true, .. } => (theme.success, "spricht"),
+        _ => (theme.muted_foreground, ""),
+    };
+    let icon = match index {
+        _ if voice.muted => Icon::empty().path(MIC_OFF),
+        0 => Icon::new(IconName::Bot),
+        _ => Icon::new(IconName::User),
     };
     let level = voice.level.clamp(0., 1.);
     h_flex()
+        .id(("voice", index))
+        .test_support()
         .gap_2p5()
-        .child(Icon::new(icon).small().text_color(color))
+        .child(icon.small().text_color(color))
         .child(div().w(px(130.)).truncate().child(voice.name.clone()))
         .child(
             div()
@@ -485,7 +510,7 @@ fn voice_row(icon: IconName, voice: &Voice, cx: &App) -> impl IntoElement {
                 .text_right()
                 .text_xs()
                 .text_color(color)
-                .when(voice.speaking, |label| label.child("spricht")),
+                .child(state),
         )
 }
 
@@ -534,7 +559,9 @@ mod tests {
             "-c",
             r#"echo '{"type":"check","check":"consent","text":""}'
                echo '{"type":"phase","phase":"connected","text":"Verbunden"}'
-               sed -u 's/"mute"/"muted"/'
+               voices='{"type":"voices","assistant":{"name":"Assistent","level":0,"speaking":false},"participants":[{"name":"Anna","level":0,"speaking":false,"muted":'
+               echo "${voices}false}]}"
+               sed -u -e "s/.*\"muted\":\([a-z]*\),\"name\":\"Anna\".*/${voices}\1}]}/" -e 's/"mute"/"muted"/'
                echo '{"type":"phase","phase":"stopped","text":"Aus"}'"#,
         ]);
         BridgeProcess::spawn(command)
@@ -622,6 +649,32 @@ mod tests {
         std::thread::sleep(HOLD);
         view.update(cx, |view, cx| view.release_mute(cx));
         wait_for_muted(&view, false, cx).await;
+    }
+
+    #[gpui_kit::test]
+    async fn a_click_on_a_person_mutes_only_that_person(cx: &mut TestAppContext) {
+        let (window, view) = open_window(start_stand_in, cx).await;
+        click_button(window, cx);
+        let anna_is_muted = |view: &BridgeWindow| view.session.voices.get(1).map(|anna| anna.muted);
+        for expected in [false, true, false] {
+            for _ in 0..200 {
+                cx.run_until_parked();
+                if view.read_with(cx, |view, _| anna_is_muted(view)) == Some(expected) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            view.read_with(cx, |view, _| {
+                assert_eq!(anna_is_muted(view), Some(expected));
+                assert!(!view.session.muted, "everybody else is still heard");
+            });
+            window
+                .update(cx, |_, window, cx| {
+                    window.render_frame(cx);
+                    window.click(("voice", 1usize), cx);
+                })
+                .unwrap();
+        }
     }
 
     #[gpui_kit::test]

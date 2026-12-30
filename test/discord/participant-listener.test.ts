@@ -17,6 +17,7 @@ function setup(present: string[]) {
     floor: new SpeechFloor(),
     bargeIn: { bargeInMs: 400 },
     presentIds: () => present,
+    isMuted: () => false,
     onFrame: (userId, _, passedOn) => heard.push([userId, passedOn]),
   });
   listener.start();

@@ -18,6 +18,7 @@ import {
 } from '../devices/audio-devices.ts';
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
+import type { MuteRequest } from '../shared/mute-request.ts';
 import { AssistantVoice } from './assistant-voice.ts';
 import { ParticipantGuard } from './participant-guard.ts';
 import { ParticipantListener } from './participant-listener.ts';
@@ -68,6 +69,8 @@ export class VoiceBridge {
   #mixer: ParticipantMixer | null = null;
   #listener: ParticipantListener | null = null;
   #assistantVoice: AssistantVoice | null = null;
+  readonly #mutedNames = new Set<string>();
+  #everybodyMuted = false;
   #framesToDiscord = 0;
   #isStopped = false;
   #resolveStopped: (exitCode: number) => void = () => {};
@@ -104,12 +107,22 @@ export class VoiceBridge {
     }
   }
 
-  /** Muted, the assistant hears nobody. What it has not heard yet is thrown away. */
-  setMuted(muted: boolean): void {
+  /**
+   * Muted, the assistant hears nobody, or not this person. What it has not heard yet is thrown
+   * away. Somebody who leaves and comes back stays muted.
+   */
+  mute({ muted, name }: MuteRequest): void {
     if (!this.#listener || this.#isStopped) return;
-    this.#listener.isMuted = muted;
-    if (muted) this.#mixer?.clear();
-    this.#report({ type: 'muted', muted });
+    if (name === undefined) {
+      this.#everybodyMuted = muted;
+      if (muted) this.#mixer?.clear();
+      return this.#report({ type: 'muted', muted });
+    }
+    if (muted) this.#mutedNames.add(name);
+    else this.#mutedNames.delete(name);
+    for (const userId of muted ? this.#config.allowedUserIds : []) {
+      if (this.#nameOf(userId) === name) this.#mixer?.remove(userId);
+    }
   }
 
   stop(reason: string, exitCode = 0): void {
@@ -233,6 +246,7 @@ export class VoiceBridge {
         bargeInThreshold: this.#config.bargeInThreshold,
       },
       presentIds: () => channel.members.keys(),
+      isMuted: (userId) => this.#everybodyMuted || this.#mutedNames.has(this.#nameOf(userId)),
       onFrame: (userId, frame, passedOn) => this.#levels.record(userId, frame, passedOn),
     });
     const assistantVoice = new AssistantVoice({
@@ -276,7 +290,10 @@ export class VoiceBridge {
   #reportVoices(channel: VoiceChannel, mixer: ParticipantMixer): void {
     const participants = [...channel.members.keys()]
       .filter((userId) => mixer.accepts(userId))
-      .map((userId) => ({ name: this.#nameOf(userId), ...this.#levels.read(userId) }));
+      .map((userId) => {
+        const name = this.#nameOf(userId);
+        return { name, ...this.#levels.read(userId), muted: this.#mutedNames.has(name) };
+      });
     this.#report({
       type: 'voices',
       assistant: { name: ASSISTANT, ...this.#levels.read(ASSISTANT) },

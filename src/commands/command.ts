@@ -3,14 +3,14 @@ import type { BridgeEvent, Report } from '../reporting/events.ts';
 import { createJsonReporter } from '../reporting/json-reporter.ts';
 import { TerminalReporter } from '../reporting/terminal-reporter.ts';
 import { errorMessage } from '../shared/errors.ts';
-import { readMuteRequests } from './mute-switch.ts';
+import { type MuteRequest, readMuteRequests } from '../shared/mute-request.ts';
 
 export interface CommandContext {
   report: Report;
   /** Aborted when the user presses Ctrl+C, closes the terminal or stops the window. */
   signal: AbortSignal;
   /** Sets who is told when the window mutes the participants. */
-  onMute: (listener: (muted: boolean) => void) => void;
+  onMute: (listener: (request: MuteRequest) => void) => void;
 }
 
 export interface CommandOptions {
@@ -33,9 +33,9 @@ export async function runCommand(
   }
   process.stdout.on('error', () => {});
   process.stderr.on('error', () => {});
-  let mute: (muted: boolean) => void = () => {};
+  let mute: (request: MuteRequest) => void = () => {};
   if (events) {
-    readMuteRequests(process.stdin, (muted) => mute(muted));
+    readMuteRequests(process.stdin, (request) => mute(request));
     stopWhenInputEnds(stop);
   }
 

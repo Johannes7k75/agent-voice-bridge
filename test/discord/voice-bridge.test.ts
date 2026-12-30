@@ -269,9 +269,9 @@ test('muted, the assistant hears nobody, and nothing of it afterwards', async ()
       await sleep(20);
     }
   };
-  parts.bridge.setMuted(true);
+  parts.bridge.mute({ type: 'mute', muted: true });
   await speak();
-  parts.bridge.setMuted(false);
+  parts.bridge.mute({ type: 'mute', muted: false });
   await sleep(100);
   expect(parts.devices.hasPlayedSound()).toBe(false);
   await speak();
@@ -280,4 +280,23 @@ test('muted, the assistant hears nobody, and nothing of it afterwards', async ()
     { type: 'muted', muted: true },
     { type: 'muted', muted: false },
   ]);
+});
+
+test('one person can be muted while the others are still heard', async () => {
+  const parts = setup(['anna', 'ben']);
+  await connect(parts);
+  const packet = await toOpus(tone(8000));
+  const speak = async (userId: string) => {
+    for (let index = 0; index < 15; index++) {
+      parts.link.connection.receiver.streams.get(userId)?.push(packet);
+      await sleep(20);
+    }
+  };
+  parts.bridge.mute({ type: 'mute', muted: true, name: 'Anna' });
+  await speak('anna');
+  expect(parts.devices.hasPlayedSound()).toBe(false);
+  const last = voicesOf(parts.log).at(-1);
+  expect(last?.participants.map(({ muted }) => muted)).toEqual([true, false]);
+  await speak('ben');
+  expect(parts.devices.hasPlayedSound()).toBe(true);
 });

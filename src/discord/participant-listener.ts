@@ -23,14 +23,13 @@ type BargeInOptions = Pick<ParticipantGateOptions, 'bargeInMs' | 'bargeInThresho
 
 /** Receives everybody in the channel separately and passes on confirmed speech to the mixer. */
 export class ParticipantListener {
-  /** What is said while this is true never gets any further, not even later. */
-  isMuted = false;
   readonly counters = new Map<string, ReceiveCounters>();
   readonly #source: SpeechSource;
   readonly #mixer: ParticipantMixer;
   readonly #floor: SpeechFloor;
   readonly #bargeIn: BargeInOptions;
   readonly #presentIds: () => Iterable<string>;
+  readonly #isMuted: (userId: string) => boolean;
   readonly #onFrame: FrameObserver;
   readonly #subscriptions = new Map<string, () => void>();
   #refreshTimer: ReturnType<typeof setInterval> | undefined;
@@ -42,6 +41,8 @@ export class ParticipantListener {
     bargeIn: BargeInOptions;
     /** Users who are in the channel right now. */
     presentIds: () => Iterable<string>;
+    /** What somebody says while muted never gets any further, not even later. */
+    isMuted: (userId: string) => boolean;
     /** Called with every received frame, for the level display. */
     onFrame: FrameObserver;
   }) {
@@ -50,6 +51,7 @@ export class ParticipantListener {
     this.#floor = options.floor;
     this.#bargeIn = options.bargeIn;
     this.#presentIds = options.presentIds;
+    this.#isMuted = options.isMuted;
     this.#onFrame = options.onFrame;
   }
 
@@ -134,7 +136,7 @@ export class ParticipantListener {
     counters: ReceiveCounters,
   ): void {
     counters.decoded++;
-    if (this.isMuted) return this.#onFrame(userId, frame, false);
+    if (this.#isMuted(userId)) return this.#onFrame(userId, frame, false);
     const confirmed = gate.next(frame, this.#floor.isAssistantTalking());
     this.#onFrame(userId, frame, confirmed.length > 0);
     if (confirmed.length) this.#floor.participantSpoke();

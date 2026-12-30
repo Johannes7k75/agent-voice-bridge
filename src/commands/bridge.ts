@@ -2,8 +2,8 @@
 import { parseArgs } from 'node:util';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
 import { VoiceBridge } from '../discord/voice-bridge.ts';
+import { isMuteRequest } from '../shared/mute-request.ts';
 import { runCommand } from './command.ts';
-import { isMuteRequest } from './mute-switch.ts';
 
 const { values } = parseArgs({
   options: {
@@ -20,9 +20,9 @@ await runCommand({ title: 'Bridge', events: values.events }, async ({ report, si
   }
   const bridge = new VoiceBridge({ config, report });
   signal.addEventListener('abort', () => bridge.stop('auf Wunsch'));
-  onMute((muted) => bridge.setMuted(muted));
+  onMute((request) => bridge.mute(request));
   process.on('message', (message) => {
-    if (isMuteRequest(message)) bridge.setMuted(message.muted);
+    if (isMuteRequest(message)) bridge.mute(message);
   });
   // Never keep running unattended if the mode that started this process is gone.
   process.on('disconnect', () => bridge.stop('Modus beendet'));

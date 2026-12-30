@@ -66,6 +66,9 @@ pub struct Voice {
     pub level: f32,
     /// True while the voice is really passed on.
     pub speaking: bool,
+    /// The assistant does not hear this person.
+    #[serde(default)]
+    pub muted: bool,
 }
 
 /// Anything that is not an event, such as a crash report, is shown as a warning.

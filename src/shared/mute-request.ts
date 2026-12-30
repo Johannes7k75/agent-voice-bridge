@@ -4,6 +4,8 @@ import type { Readable } from 'node:stream';
 export interface MuteRequest {
   type: 'mute';
   muted: boolean;
+  /** Only this person, as shown in the window. Everybody if it is missing. */
+  name?: string;
 }
 
 export function isMuteRequest(message: unknown): message is MuteRequest {
@@ -13,19 +15,20 @@ export function isMuteRequest(message: unknown): message is MuteRequest {
     'type' in message &&
     message.type === 'mute' &&
     'muted' in message &&
-    typeof message.muted === 'boolean'
+    typeof message.muted === 'boolean' &&
+    (!('name' in message) || typeof message.name === 'string')
   );
 }
 
 /** Calls the listener for every request in the input. Anything else is ignored. */
-export function readMuteRequests(input: Readable, onRequest: (muted: boolean) => void): void {
+export function readMuteRequests(input: Readable, onRequest: (request: MuteRequest) => void): void {
   let rest = '';
   input.on('data', (chunk: Buffer | string) => {
     const lines = (rest + chunk.toString()).split('\n');
     rest = lines.pop() ?? '';
     for (const line of lines) {
       const request = parse(line);
-      if (isMuteRequest(request)) onRequest(request.muted);
+      if (isMuteRequest(request)) onRequest(request);
     }
   });
 }

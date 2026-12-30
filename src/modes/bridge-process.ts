@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import type { Assistant } from '../config/settings-file.ts';
 import type { BridgeEvent, Report } from '../reporting/events.ts';
+import type { MuteRequest } from '../shared/mute-request.ts';
 import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
 
 const BRIDGE_COMMAND = projectFile('src/commands/bridge.ts');
@@ -11,7 +12,7 @@ export interface RunningBridge {
   readonly isConnected: boolean;
   readonly hasExited: boolean;
   /** The bridge confirms it with an event. */
-  setMuted(muted: boolean): void;
+  mute(request: MuteRequest): void;
   /** Resolves once the process is gone. */
   stop(): Promise<void>;
 }
@@ -56,8 +57,8 @@ export class BridgeProcess implements RunningBridge {
     return this.#hasExited;
   }
 
-  setMuted(muted: boolean): void {
-    if (!this.#hasExited) this.#child.send({ type: 'mute', muted });
+  mute(request: MuteRequest): void {
+    if (!this.#hasExited) this.#child.send(request);
   }
 
   async stop(): Promise<void> {

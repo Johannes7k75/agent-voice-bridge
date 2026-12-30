@@ -4,6 +4,7 @@ import { readAudioGraph } from '../pipewire/audio-graph.ts';
 import { type AppCall, applyRoute, type RoutePlan, restoreRoute } from '../pipewire/route-plan.ts';
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
+import type { MuteRequest } from '../shared/mute-request.ts';
 import { sleep } from '../shared/sleep.ts';
 import { BridgeProcess, type RunningBridge } from './bridge-process.ts';
 import { assertNoOtherBridge } from './running-bridges.ts';
@@ -61,7 +62,7 @@ interface Context {
   /** Aborted as soon as the user wants to stop. */
   signal: AbortSignal;
   /** Sets who is told when the user mutes the participants. */
-  onMute?: (listener: (muted: boolean) => void) => void;
+  onMute?: (listener: (request: MuteRequest) => void) => void;
   system: CallModeSystem;
 }
 
@@ -99,7 +100,7 @@ export async function runCallMode(
     if (signal.aborted) return;
     const running = system.startBridge(mode.assistant, report);
     bridge = running;
-    onMute?.((muted) => running.setMuted(muted));
+    onMute?.((request) => running.mute(request));
     await accompanyCall(mode, call, plan, bridge, context);
   } finally {
     report({ type: 'phase', phase: 'stopping', text: 'Räume auf …' });

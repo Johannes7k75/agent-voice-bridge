@@ -4,9 +4,11 @@ import { type CallMode, type CallModeSystem, runCallMode } from '../../src/modes
 import { chatGptMode } from '../../src/modes/chatgpt-mode.ts';
 import { createClaudeMode } from '../../src/modes/claude-mode.ts';
 import { AudioGraph } from '../../src/pipewire/audio-graph.ts';
+import type { MuteRequest } from '../../src/shared/mute-request.ts';
 import type { AppCall, RoutePlan } from '../../src/pipewire/route-plan.ts';
 import { EventLog } from '../support/events.ts';
 
+const MUTE_ANNA: MuteRequest = { type: 'mute', muted: true, name: 'Anna' };
 const CALL: AppCall = { outputNode: 1, inputNode: 2, outputSerial: 11, inputSerial: 12 };
 const PLAN: RoutePlan = { desired: [], missing: [], originals: [], portSerials: new Map() };
 const CLEANUP = ['bridge stopped', 'route restored', 'devices removed'];
@@ -66,10 +68,10 @@ async function simulate(scenario: Scenario) {
     routeLostHint: 'Hinweis.',
   };
 
-  let mute: (muted: boolean) => void = () => {};
-  const muteRequests: boolean[] = [];
+  let mute: (request: MuteRequest) => void = () => {};
+  const muteRequests: MuteRequest[] = [];
   const bridge: RunningBridge = {
-    setMuted: (muted) => void muteRequests.push(muted),
+    mute: (request) => void muteRequests.push(request),
     get isConnected() {
       return scenario.bridgeConnects ?? true;
     },
@@ -88,7 +90,7 @@ async function simulate(scenario: Scenario) {
     restoreRoute: async () => step('route restored', 'restore'),
     startBridge: () => {
       step('bridge started');
-      queueMicrotask(() => mute(true));
+      queueMicrotask(() => mute(MUTE_ANNA));
       return bridge;
     },
     sleep: async (ms) => {
@@ -225,5 +227,5 @@ test('it never starts next to another bridge', async () => {
 
 test('muting in the window reaches the running bridge', async () => {
   const { muteRequests } = await simulate({ routeChecks: [true, true, false] });
-  expect(muteRequests).toEqual([true]);
+  expect(muteRequests).toEqual([MUTE_ANNA]);
 });

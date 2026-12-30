@@ -14,6 +14,7 @@ fn main() -> anyhow::Result<()> {
 #[cfg(target_os = "linux")]
 mod screenshot {
     use anyhow::{Context as _, Result};
+    use dot_voice_bridge_app::assets::AppAssets;
     use dot_voice_bridge_app::bridge_event::{BridgeEvent, Voice, parse_line};
     use dot_voice_bridge_app::bridge_process::Update;
     use dot_voice_bridge_app::session::Session;
@@ -70,6 +71,7 @@ mod screenshot {
     fn muted() -> Session {
         let mut session = connected();
         session.apply(Update::Event(event(r#"{"type":"muted","muted":true}"#)));
+        session.voices[2].muted = true;
         session
     }
 
@@ -90,6 +92,7 @@ mod screenshot {
             name: name.into(),
             level: 0.5,
             speaking: true,
+            muted: false,
         };
         session.apply(Update::Event(BridgeEvent::Voices {
             assistant: voice("Assistent"),
@@ -107,7 +110,7 @@ mod screenshot {
     fn draw(mode: ThemeMode, size: Size<Pixels>, session: Session) -> Result<image::RgbaImage> {
         let mut cx = HeadlessAppContext::with_platform(
             platform::current_platform(true).text_system(),
-            Arc::new(gpui_kit::assets::Assets),
+            Arc::new(AppAssets),
             platform::current_headless_renderer,
         );
         let opened: Rc<RefCell<Option<OpenedWindow>>> = Rc::default();

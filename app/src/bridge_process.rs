@@ -4,6 +4,7 @@ use crate::bridge_event::{BridgeEvent, parse_line, warning};
 use crate::mode::Mode;
 use anyhow::{Context as _, Result};
 use async_channel::{Receiver, Sender, unbounded};
+use serde_json::json;
 use std::io::{BufRead, BufReader, Read, Write as _};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -49,11 +50,15 @@ impl BridgeProcess {
         Ok((Self { input }, updates))
     }
 
-    /// Asks for silence, or to end it. Only the event that follows confirms it.
-    pub fn set_muted(&mut self, muted: bool) -> Result<()> {
+    /// Mutes or unmutes everybody or, with a name, one person. Only the events that follow confirm
+    /// it.
+    pub fn set_muted(&mut self, muted: bool, name: Option<&str>) -> Result<()> {
+        let mut request = json!({ "type": "mute", "muted": muted });
+        if let Some(name) = name {
+            request["name"] = name.into();
+        }
         let input = self.input.as_mut().context("Die Bridge läuft nicht")?;
-        writeln!(input, r#"{{"type":"mute","muted":{muted}}}"#)
-            .context("Stummschalten hat nicht funktioniert")
+        writeln!(input, "{request}").context("Stummschalten hat nicht funktioniert")
     }
 
     /// Asks the command to stop. It ends after its cleanup.
@@ -136,6 +141,26 @@ mod tests {
         assert_eq!(updates.recv_blocking(), Ok(phase(Phase::Stopped, "Aus")));
         assert_eq!(updates.recv_blocking(), Ok(Update::Ended { success: true }));
         assert!(updates.recv_blocking().is_err());
+    }
+
+    #[test]
+    fn mute_requests_arrive_as_the_bridge_expects_them() {
+        let (mut bridge, updates) = shell("sed -u 's/^/> /'");
+        bridge.set_muted(true, None).unwrap();
+        bridge.set_muted(false, Some("Anna")).unwrap();
+        for expected in [
+            json!({ "type": "mute", "muted": true }),
+            json!({ "type": "mute", "muted": false, "name": "Anna" }),
+        ] {
+            let Ok(Update::Event(BridgeEvent::Message { text, .. })) = updates.recv_blocking()
+            else {
+                panic!("not repeated");
+            };
+            let request: serde_json::Value = serde_json::from_str(&text[2..]).unwrap();
+            assert_eq!(request, expected);
+        }
+        bridge.stop();
+        assert!(bridge.set_muted(true, None).is_err());
     }
 
     #[test]

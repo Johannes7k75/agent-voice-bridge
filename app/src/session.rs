@@ -185,6 +185,7 @@ mod tests {
             name: name.into(),
             level: 0.5,
             speaking: true,
+            muted: false,
         };
         Update::Event(BridgeEvent::Voices {
             assistant: voice("Assistent"),

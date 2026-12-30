@@ -161,7 +161,7 @@ Ob der Assistent beim Dazwischensprechen von selbst anhält, entscheidet weiterh
 
 ## Stummschalten
 
-Während eines Anrufs hat das Fenster den Knopf „Stummschalten“. Kurz klicken schaltet um, gedrückt halten gilt nur so lange. Solange er rot ist, kommt nichts von den Teilnehmern beim Assistenten an, auch nicht nachträglich. Rot wird er erst, wenn die Bridge es bestätigt hat. Den Assistenten hört man weiter, und jeder neue Anruf beginnt ohne Stummschaltung.
+Während eines Anrufs hat das Fenster den Knopf „Stummschalten“. Kurz klicken schaltet um, gedrückt halten gilt nur so lange. Solange er rot ist, kommt nichts von den Teilnehmern beim Assistenten an, auch nicht nachträglich. Rot wird er erst, wenn die Bridge es bestätigt hat. Ein Klick auf eine Person unter „Stimmen“ schaltet nur sie stumm, auch wenn sie den Kanal verlässt und wiederkommt. Den Assistenten hört man weiter, und jeder neue Anruf beginnt ohne Stummschaltung.
 
 ## Claude über MCP
 
