@@ -21,6 +21,7 @@ test('complete settings are accepted, with the documented defaults', () => {
   expect(config.allowedUserIds.size).toBe(2);
   expect(config.floor).toEqual({ enabled: true, holdMs: 350, maxWaitMs: 1200, turnMs: 900 });
   expect(config.bargeInMs).toBe(400);
+  expect(config.bargeInThreshold).toBe(35);
   expect(config.assistantThreshold).toBe(80);
   expect(config.announceSpeakers).toBe(false);
 });
@@ -42,6 +43,7 @@ test.each([
   ['FLOOR_MAX_WAIT_MS', '9000'],
   ['FLOOR_TURN_MS', 'lang'],
   ['BARGE_IN_MS', '5'],
+  ['BARGE_IN_RMS', '5'],
   ['DOT_VAD_RMS', '0.5'],
 ])('%s=%s is refused', (key, value) => {
   expect(() => parseBridgeConfig({ ...VALID, [key]: value })).toThrow(key);

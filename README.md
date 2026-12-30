@@ -151,6 +151,7 @@ Alle Werte sind optional, in Klammern steht der Standard.
 - Satzpausen bis `FLOOR_TURN_MS` (900) gehören zum selben Beitrag.
 - Geräusche unter etwa 100 Millisekunden werden nicht weitergegeben.
 - Um den Assistenten zu unterbrechen, braucht es `BARGE_IN_MS` (400) Millisekunden Sprache innerhalb von etwa 1,2 Sekunden. Ein kurzes „ja“ stört ihn also nicht, „Stopp, warte mal“ kommt vollständig an.
+- `BARGE_IN_RMS` (35) ist die Lautstärke, die es dafür braucht. Höher heißt: Leise Bemerkungen unterbrechen ihn nicht mehr. Im Claude-Modus passt etwa 1000. Ist eine Unterbrechung erkannt, kommen auch ihre leiseren Wörter an.
 - `DOT_VAD_RMS` (80) ist die Lautstärke, ab der die Ausgabe des Assistenten als Sprache zählt. Nur dann zeigt Discord den Bot als sprechend an.
 
 Ob der Assistent beim Dazwischensprechen von selbst anhält, entscheidet weiterhin seine App.

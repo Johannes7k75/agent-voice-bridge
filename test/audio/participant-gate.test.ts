@@ -76,3 +76,24 @@ test('an old click is not played in front of real speech', () => {
   speak(gate, 2);
   expect(speak(gate, 10, { from: 900 })).toHaveLength(10);
 });
+
+test('quiet remarks do not interrupt the assistant, but are heard while it is silent', () => {
+  const remark = (assistantTalking: boolean) => {
+    const gate = new ParticipantGate({ bargeInThreshold: 1000 });
+    const passed: Buffer[] = [];
+    everyFrame(60, (_, time) => passed.push(...gate.next(tone(500), assistantTalking, time)));
+    return passed;
+  };
+  expect(remark(true)).toHaveLength(0);
+  expect(remark(false)).toHaveLength(60);
+});
+
+test('a loud interruption keeps its quiet beginning and its quiet end', () => {
+  const gate = new ParticipantGate({ bargeInThreshold: 1000 });
+  const passed: Buffer[] = [];
+  everyFrame(60, (index, time) => {
+    const loud = index >= 10 && index < 35;
+    passed.push(...gate.next(tone(loud ? 4000 : 500), true, time));
+  });
+  expect(passed).toHaveLength(60);
+});

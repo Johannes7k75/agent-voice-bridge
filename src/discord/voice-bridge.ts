@@ -204,7 +204,10 @@ export class VoiceBridge {
       source: connection.receiver,
       mixer,
       floor: this.#floor,
-      bargeInMs: this.#config.bargeInMs,
+      bargeIn: {
+        bargeInMs: this.#config.bargeInMs,
+        bargeInThreshold: this.#config.bargeInThreshold,
+      },
       presentIds: () => channel.members.keys(),
       onFrame: (userId, frame, passedOn) => this.#levels.record(userId, frame, passedOn),
     });

@@ -36,6 +36,8 @@ export interface BridgeConfig {
   floor: FloorConfig;
   /** How long others must speak to interrupt the assistant. */
   bargeInMs: number;
+  /** How loud they must be for that. */
+  bargeInThreshold: number;
   /** Level from which the assistant's output counts as speech. */
   assistantThreshold: number;
 }
@@ -89,6 +91,11 @@ export function parseBridgeConfig(
       turnMs: numberSetting(settings, 'FLOOR_TURN_MS', { fallback: 900, min: 200, max: 3000 }),
     },
     bargeInMs: numberSetting(settings, 'BARGE_IN_MS', { fallback: 400, min: 100, max: 2000 }),
+    bargeInThreshold: numberSetting(settings, 'BARGE_IN_RMS', {
+      fallback: 35,
+      min: 35,
+      max: 10_000,
+    }),
     assistantThreshold: numberSetting(settings, 'DOT_VAD_RMS', {
       fallback: 80,
       min: 10,

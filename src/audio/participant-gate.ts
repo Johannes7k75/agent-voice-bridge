@@ -7,17 +7,20 @@ export interface ParticipantGateOptions {
   confirmMs?: number;
   /** Speech needed instead while the assistant is talking. */
   bargeInMs?: number;
+  /** Level this speech must have while the assistant is talking. */
+  bargeInThreshold?: number;
 }
 
 /** So many loud frames are needed within the window. */
 interface OpeningRule {
+  threshold: number;
   loudFrames: number;
   windowMs: number;
 }
 
 interface HeldFrame {
   frame: Buffer;
-  loud: boolean;
+  level: number;
   at: number;
 }
 
@@ -36,7 +39,8 @@ const SAME_UTTERANCE_MS = 500;
 /**
  * Decides for one participant what the assistant hears. Breathing, clicks and coughs must not
  * get through, because they would make the assistant app pause. While the assistant is talking,
- * a longer, deliberate interruption is needed.
+ * a longer and louder, deliberate interruption is needed. Once it is confirmed, its quieter
+ * words get through as well.
  *
  * Loud frames are counted within a time window, since natural speech has gaps between words.
  * Frames are held until the speech is confirmed and then released, so the beginning is kept.
@@ -58,10 +62,12 @@ export class ParticipantGate {
     const bargeInMs = options.bargeInMs ?? 400;
     this.#threshold = options.threshold ?? 35;
     this.#confirmRule = {
+      threshold: this.#threshold,
       loudFrames: Math.ceil(confirmMs / FRAME_MS),
       windowMs: confirmMs * 2.5,
     };
     this.#bargeInRule = {
+      threshold: Math.max(this.#threshold, options.bargeInThreshold ?? 0),
       loudFrames: Math.ceil(bargeInMs / FRAME_MS),
       windowMs: Math.min(HOLD_MS, bargeInMs * 3),
     };
@@ -71,10 +77,11 @@ export class ParticipantGate {
   next(frame: Buffer, assistantTalking = false, now = Date.now()): Buffer[] {
     if (now - this.#lastFrameAt > PACKET_GAP_MS) this.#open = false;
     this.#lastFrameAt = now;
-    const loud = frameLevel(frame) >= this.#threshold;
+    const level = frameLevel(frame);
+    const loud = level >= this.#threshold;
     if (this.#open) return this.#whileOpen(frame, loud, assistantTalking, now);
 
-    this.#hold({ frame, loud, at: now });
+    this.#hold({ frame, level, at: now });
     return loud && this.#isConfirmed(assistantTalking, now)
       ? this.#release(assistantTalking, now)
       : [];
@@ -103,8 +110,11 @@ export class ParticipantGate {
     const goesOn =
       now - this.#lastSpeechAt < SAME_TALK_MS && (!assistantTalking || this.#interruptsAssistant);
     if (goesOn) return true;
-    const { loudFrames, windowMs } = assistantTalking ? this.#bargeInRule : this.#confirmRule;
-    return this.#held.filter(({ loud, at }) => loud && now - at < windowMs).length >= loudFrames;
+    const rule = assistantTalking ? this.#bargeInRule : this.#confirmRule;
+    const loudFrames = this.#held.filter(
+      ({ level, at }) => level >= rule.threshold && now - at < rule.windowMs,
+    );
+    return loudFrames.length >= rule.loudFrames;
   }
 
   #release(assistantTalking: boolean, now: number): Buffer[] {
@@ -132,7 +142,7 @@ export class ParticipantGate {
     for (let index = first - 1; index >= 0; index--) {
       const entry = this.#held[index];
       if (!entry || firstAt - entry.at > SAME_UTTERANCE_MS) break;
-      if (entry.loud) {
+      if (entry.level >= this.#threshold) {
         first = index;
         firstAt = entry.at;
       }

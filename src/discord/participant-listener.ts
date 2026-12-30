@@ -1,7 +1,7 @@
 import type { Readable } from 'node:stream';
 import { EndBehaviorType, type VoiceReceiver } from '@discordjs/voice';
 import prism from 'prism-media';
-import { ParticipantGate } from '../audio/participant-gate.ts';
+import { ParticipantGate, type ParticipantGateOptions } from '../audio/participant-gate.ts';
 import type { ParticipantMixer } from '../audio/participant-mixer.ts';
 import { CHANNELS, SAMPLE_RATE, SAMPLES_PER_FRAME, wholeFrames } from '../audio/pcm.ts';
 import type { SpeechFloor } from '../audio/speech-floor.ts';
@@ -19,13 +19,15 @@ export type FrameObserver = (userId: string, frame: Buffer, passedOn: boolean) =
 /** What is needed from Discord's voice receiver. */
 export type SpeechSource = Pick<VoiceReceiver, 'subscribe' | 'speaking'>;
 
+type BargeInOptions = Pick<ParticipantGateOptions, 'bargeInMs' | 'bargeInThreshold'>;
+
 /** Receives everybody in the channel separately and passes on confirmed speech to the mixer. */
 export class ParticipantListener {
   readonly counters = new Map<string, ReceiveCounters>();
   readonly #source: SpeechSource;
   readonly #mixer: ParticipantMixer;
   readonly #floor: SpeechFloor;
-  readonly #bargeInMs: number;
+  readonly #bargeIn: BargeInOptions;
   readonly #presentIds: () => Iterable<string>;
   readonly #onFrame: FrameObserver;
   readonly #subscriptions = new Map<string, () => void>();
@@ -35,7 +37,7 @@ export class ParticipantListener {
     source: SpeechSource;
     mixer: ParticipantMixer;
     floor: SpeechFloor;
-    bargeInMs: number;
+    bargeIn: BargeInOptions;
     /** Users who are in the channel right now. */
     presentIds: () => Iterable<string>;
     /** Called with every received frame, for the level display. */
@@ -44,7 +46,7 @@ export class ParticipantListener {
     this.#source = options.source;
     this.#mixer = options.mixer;
     this.#floor = options.floor;
-    this.#bargeInMs = options.bargeInMs;
+    this.#bargeIn = options.bargeIn;
     this.#presentIds = options.presentIds;
     this.#onFrame = options.onFrame;
   }
@@ -97,7 +99,7 @@ export class ParticipantListener {
       channels: CHANNELS,
       frameSize: SAMPLES_PER_FRAME,
     });
-    const gate = new ParticipantGate({ bargeInMs: this.#bargeInMs });
+    const gate = new ParticipantGate(this.#bargeIn);
 
     const unsubscribe = () => {
       if (this.#subscriptions.get(userId) !== unsubscribe) return;

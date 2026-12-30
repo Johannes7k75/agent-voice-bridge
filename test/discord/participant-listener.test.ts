@@ -15,7 +15,7 @@ function setup(present: string[]) {
     source: receiver.asSource(),
     mixer,
     floor: new SpeechFloor(),
-    bargeInMs: 400,
+    bargeIn: { bargeInMs: 400 },
     presentIds: () => present,
     onFrame: (userId, _, passedOn) => heard.push([userId, passedOn]),
   });
