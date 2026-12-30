@@ -86,7 +86,7 @@ node ~/Projects/dot-voice-bridge/src/claude-dm.mjs status ID failed "Der Build b
 ```
 
 - `check` und `wait` geben je Nachricht eine JSON-Zeile aus: `id`, `from`, `mayAssignWork`, `time`, `text` und `attachments`. Jede Nachricht kommt nur einmal, auch wenn mehrere Claude-Sitzungen laufen. Beim allerersten Abruf zählt alles vor der letzten Nachricht des Bots als erledigt.
-- `wait` endet bei der ersten neuen Nachricht. Claude startet es im Hintergrund, wird dadurch geweckt und ruft es danach wieder auf. Nachgesehen wird alle 20 Sekunden.
+- `wait` endet bei der ersten neuen Nachricht. Claude startet es im Hintergrund, wird dadurch geweckt und ruft es danach wieder auf. Der Listener von discord.js meldet neue Nachrichten sofort; solange er läuft, ist der Bot online. Zur Sicherheit wird zusätzlich alle fünf Minuten nachgesehen, ohne Listener alle 20 Sekunden.
 - Sprachnachrichten stehen als `transcript` dabei. Dafür werden `ffmpeg` und `handy` gebraucht; alles läuft lokal und die Audiodatei wird danach gelöscht. Klappt es nicht, steht der Grund in `transcriptError`. Andere Anhänge werden nur mit Name, Typ, Größe und Link genannt.
 - `started` sowie `done` oder `failed` gehen je Nachricht nur einmal hinaus, `update` beliebig oft.
 

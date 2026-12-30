@@ -3,9 +3,10 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {parseArgs,parseEnv} from 'node:util';
 import {dmConfig,discordApi,DmState,DirectMessages} from './direct-messages.mjs';
+import {listen,waitForMessages} from './dm-listener.mjs';
 import {transcribe} from './voice-message.mjs';
 
-const POLL_MS=20000,USAGE=`Aufruf: node src/claude-dm.mjs BEFEHL
+const USAGE=`Aufruf: node src/claude-dm.mjs BEFEHL
   check                          neue Direktnachrichten ausgeben, eine JSON-Zeile je Nachricht
   wait [--timeout MINUTEN]       warten, bis eine neue Nachricht da ist (Standard: 60)
   status ID started [TEXT]       dem Absender „Ich arbeite jetzt dran.“ antworten
@@ -14,19 +15,12 @@ const POLL_MS=20000,USAGE=`Aufruf: node src/claude-dm.mjs BEFEHL
   status ID failed [TEXT]        „Hat nicht geklappt.“ antworten`;
 const file=name=>fileURLToPath(new URL(`../${name}`,import.meta.url));
 const print=message=>new Promise((done,fail)=>process.stdout.write(`${JSON.stringify(message)}\n`,e=>e?fail(e):done()));
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
-async function wait(dm,minutes){
-  const deadline=Date.now()+minutes*60000;let problem=null,printed=0;
-  for(;;){
-    try{await dm.check(async m=>{await print(m);printed++;});problem=null;}
-    catch(e){if(!e.temporary)throw e;problem=e;} // Short outages must not end the wait.
-    if(printed)return;
-    if(Date.now()+POLL_MS>deadline)break;
-    await sleep(POLL_MS);
-  }
-  if(problem)throw problem;
-  console.error('Keine neuen Direktnachrichten.');
+async function wait(dm,token,minutes){
+  let printed=0;
+  // Counted here, because a check can fail after it has already printed something.
+  const check=async()=>{try{await dm.check(async m=>{await print(m);printed++;});}catch(e){if(!printed)throw e;}return printed>0;};
+  if(!await waitForMessages({check,startListener:handlers=>listen(token,handlers),timeoutMs:minutes*60000}))console.error('Keine neuen Direktnachrichten.');
 }
 
 try{
@@ -40,7 +34,7 @@ try{
     const cfg=dmConfig(parseEnv(readFileSync(file('.env.claude'),'utf8')));
     const dm=new DirectMessages({cfg,call:discordApi(cfg.token),state:new DmState(file('.dm-state.json')),transcribe});
     if(command==='check'){if(!await dm.check(print))console.error('Keine neuen Direktnachrichten.');}
-    else if(command==='wait')await wait(dm,minutes);
+    else if(command==='wait')await wait(dm,cfg.token,minutes);
     else{const sent=await dm.status(rest[0],rest[1],rest.slice(2).join(' '));console.log(`An ${sent.to} gesendet: ${sent.content}`);}
   }
 }catch(e){console.error('Direktnachrichten:',e.message);process.exitCode=1;}

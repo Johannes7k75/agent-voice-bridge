@@ -1,5 +1,5 @@
 // Direct messages to the Claude bot: read new ones, answer the sender with a status.
-// REST only, so it works without a voice call and next to a running bridge.
+// Plain web requests, so it works without a voice call and next to a running bridge.
 import {readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs';
 import {parseLabels} from './speaker-tags.mjs';
 
