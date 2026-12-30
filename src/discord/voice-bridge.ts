@@ -19,9 +19,9 @@ import {
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
 import { AssistantVoice } from './assistant-voice.ts';
-import { showAssistantName } from './nickname.ts';
 import { ParticipantGuard } from './participant-guard.ts';
 import { ParticipantListener } from './participant-listener.ts';
+import { showAssistant } from './server-profile.ts';
 import { discordVoiceLink, type VoiceLink } from './voice-link.ts';
 
 /** Checked more often than a frame lasts, so that no frame is late. */
@@ -159,19 +159,19 @@ export class VoiceBridge {
       phase: 'connected',
       text: `Verbunden als ${client.user.username}. Nur freigegebene Teilnehmer werden weitergeleitet.`,
     });
-    void this.#showAssistantName(channel);
+    void this.#showAssistant(channel);
   }
 
   /** Only cosmetic, so the call goes on if the bot must not do it. */
-  async #showAssistantName(channel: VoiceChannel): Promise<void> {
+  async #showAssistant(channel: VoiceChannel): Promise<void> {
     try {
-      await showAssistantName(channel.guild, this.#config.assistant);
+      await showAssistant(channel.guild, this.#config.assistant);
     } catch {
       if (this.#isStopped) return;
       this.#report({
         type: 'message',
         level: 'warning',
-        text: 'Der Bot konnte seinen Namen nicht anpassen. Dafür braucht er auf dem Server das Recht „Nickname ändern“.',
+        text: 'Der Bot konnte Namen oder Bild nicht anpassen. Für den Namen braucht er auf dem Server das Recht „Nickname ändern“.',
       });
     }
   }

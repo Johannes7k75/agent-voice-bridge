@@ -51,18 +51,20 @@ export class FakeConnection extends EventEmitter {
 export class FakeClient extends EventEmitter {
   readonly user = { id: 'bot', username: 'Testbot' };
   /** The bot as a member of the server. */
-  readonly member = {
-    nickname: null as string | null,
-    mayRename: true,
-    setNickname: async (nickname: string | null) => {
-      if (!this.member.mayRename) throw new Error('Missing Permissions');
-      this.member.nickname = nickname;
+  readonly member = { nickname: null as string | null, avatar: null as string | null };
+  mayEditItself = true;
+  readonly members = {
+    me: this.member,
+    editMe: async ({ nick, avatar }: { nick?: string | null; avatar?: string | null }) => {
+      if (!this.mayEditItself) throw new Error('Missing Permissions');
+      if (nick !== undefined) this.member.nickname = nick;
+      if (avatar !== undefined) this.member.avatar = avatar;
     },
   };
   readonly channel = {
     id: 'channel',
     guildId: 'guild',
-    guild: { members: { me: this.member } },
+    guild: { members: this.members },
     type: ChannelType.GuildVoice as ChannelType,
     members: new Map<string, unknown>(),
   };

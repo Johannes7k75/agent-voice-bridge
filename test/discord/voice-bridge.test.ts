@@ -253,7 +253,7 @@ test.each([
 
 test('a bot that must not rename itself still makes the call', async () => {
   const parts = setup(['anna'], 'claude');
-  parts.client.member.mayRename = false;
+  parts.client.mayEditItself = false;
   await connect(parts);
   expect(parts.log.texts('message').join()).toContain('Nickname ändern');
   expect(parts.client.isDestroyed).toBe(false);
