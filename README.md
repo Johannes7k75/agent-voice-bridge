@@ -85,6 +85,8 @@ ChatGPT nutzt `.env`, Claude nutzt `.env.claude`.
 | `SPEAKER_TAGS`                           | `yes`: Der Assistent hört vor jedem Sprecherwechsel den Namen. Die Ansage entsteht offline und geht nicht an Discord. |
 | `DM_TASK_USER_IDS`                       | Wer Claude per Direktnachricht Arbeit geben darf                                                                      |
 
+Im Claude-Modus nennt sich der Bot auf dem Server „Claude“, mit ChatGPT heißt er wieder wie sein Account. Dafür braucht seine Rolle das Recht „Nickname ändern“. Ohne das Recht läuft der Anruf trotzdem, es erscheint nur ein Hinweis.
+
 ### Claude Desktop unter Linux
 
 Nur für die App `claude-desktop`, nicht für den Browser. Die Audiogeräte `Claude_Output` und `Claude_Microphone` entstehen beim Start und verschwinden am Ende.

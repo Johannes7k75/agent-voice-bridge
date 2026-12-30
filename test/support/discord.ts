@@ -50,9 +50,19 @@ export class FakeConnection extends EventEmitter {
 /** Stand-in for a bot that is in one server with one voice channel. */
 export class FakeClient extends EventEmitter {
   readonly user = { id: 'bot', username: 'Testbot' };
+  /** The bot as a member of the server. */
+  readonly member = {
+    nickname: null as string | null,
+    mayRename: true,
+    setNickname: async (nickname: string | null) => {
+      if (!this.member.mayRename) throw new Error('Missing Permissions');
+      this.member.nickname = nickname;
+    },
+  };
   readonly channel = {
     id: 'channel',
     guildId: 'guild',
+    guild: { members: { me: this.member } },
     type: ChannelType.GuildVoice as ChannelType,
     members: new Map<string, unknown>(),
   };

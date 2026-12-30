@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { ChannelType } from 'discord.js';
 import { parseBridgeConfig } from '../../src/config/bridge-config.ts';
+import type { Assistant } from '../../src/config/settings-file.ts';
 import { VoiceBridge } from '../../src/discord/voice-bridge.ts';
 import { sleep } from '../../src/shared/sleep.ts';
 import { FakeClient, FakeDevices, FakeVoiceLink, toOpus } from '../support/discord.ts';
@@ -29,14 +30,14 @@ const config = {
 let bridge: VoiceBridge | null = null;
 afterEach(() => bridge?.stop('Testende'));
 
-function setup(present: string[] = ['anna']) {
+function setup(present: string[] = ['anna'], assistant: Assistant = 'chatgpt') {
   const client = new FakeClient();
   for (const userId of present) client.channel.members.set(userId, {});
   const link = new FakeVoiceLink();
   const devices = new FakeDevices();
   const log = new EventLog();
   bridge = new VoiceBridge({
-    config,
+    config: { ...config, assistant },
     report: log.report,
     client: client.asClient(),
     voiceLink: link,
@@ -236,4 +237,24 @@ test('errors never contain the token', async () => {
   expect(await joining.bridge.stopped).toBe(1);
   expect(joining.log.texts('message')).toEqual(['bad [redacted]']);
   expect(JSON.stringify([login.log.events, joining.log.events])).not.toContain(TOKEN);
+});
+
+test.each([
+  ['claude', null, 'Claude'],
+  ['chatgpt', 'Claude', null],
+  ['chatgpt', 'Eigener Name', 'Eigener Name'],
+] as const)('with %s the nickname %p becomes %p', async (assistant, before, after) => {
+  const parts = setup(['anna'], assistant);
+  parts.client.member.nickname = before;
+  await connect(parts);
+  expect(parts.client.member.nickname).toBe(after);
+  expect(parts.log.texts('message')).toEqual([]);
+});
+
+test('a bot that must not rename itself still makes the call', async () => {
+  const parts = setup(['anna'], 'claude');
+  parts.client.member.mayRename = false;
+  await connect(parts);
+  expect(parts.log.texts('message').join()).toContain('Nickname ändern');
+  expect(parts.client.isDestroyed).toBe(false);
 });
