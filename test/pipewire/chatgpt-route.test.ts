@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import {
+  explainMissingChatGptCall,
   findChatGptCall,
   isChatGptRouteIntact,
   planChatGptRoute,
@@ -82,4 +83,45 @@ test('a level meter may listen', () => {
   const meter = node(8, 'PulseAudio Volume Control', { mediaClass: 'Stream/Input/Audio' });
   const measured = graphOf(nodes, ports, bridgeLinks, [meter, link(1, 8, 10, 92)]);
   expect(isChatGptRouteIntact(measured, call, plan)).toBe(true);
+});
+
+/** A stream of the app and the copy of it that pipetron plays. */
+const mirrored = (id: number, state: 'running' | 'idle') => [
+  node(id, 'Chromium', {
+    mediaClass: 'Stream/Output/Audio',
+    mediaName: 'Playback',
+    binary: 'ChatGPT',
+    state,
+  }),
+  node(id + 1, 'ChatGPT', {
+    mediaClass: 'Stream/Output/Audio',
+    mediaName: 'pipetron Playback',
+    binary: 'ChatGPT',
+    group: `ChatGPT-${id}`,
+  }),
+];
+
+test('the copy of a paused stream does not hide the call', () => {
+  const graph = graphOf([microphone()], mirrored(30, 'idle'), mirrored(40, 'running'));
+  expect(findChatGptCall(graph)).toMatchObject({ outputNode: 41, inputNode: 2 });
+  const both = graphOf([microphone()], mirrored(30, 'running'), mirrored(40, 'running'));
+  expect(findChatGptCall(both)).toBeNull();
+});
+
+test('another sound of the app does not end the call, a new microphone does', () => {
+  const plan = planChatGptRoute(usual, call);
+  const withSound = graphOf(nodes, ports, bridgeLinks, mirrored(30, 'running'));
+  expect(isChatGptRouteIntact(withSound, call, plan)).toBe(true);
+  expect(isChatGptRouteIntact(withSound, { ...call, inputSerial: 9 }, plan)).toBe(false);
+});
+
+test('it says what is missing for a call', () => {
+  const explain = (...parts: Parameters<typeof graphOf>) =>
+    explainMissingChatGptCall(graphOf(...parts));
+  expect(explain([])).toBeNull();
+  expect(explain(mirrored(30, 'running'))).toContain('kein Mikrofon');
+  expect(explain([microphone()], mirrored(30, 'idle'))).toContain('keinen Ton');
+  expect(explain([microphone()], mirrored(30, 'running'), mirrored(40, 'running'))).toContain(
+    'mehrere Audiospuren',
+  );
 });

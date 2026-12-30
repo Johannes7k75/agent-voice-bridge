@@ -18,6 +18,8 @@ interface Scenario {
   calls?: (AppCall | null)[];
   /** Results of the route checks. The last one stays. */
   routeChecks?: (boolean | Error)[];
+  /** What the app says while no call is found, one entry per look. */
+  reasons?: (string | null)[];
   toleratedMisses?: number;
   bridgeConnects?: boolean;
   /** Ctrl+C at this moment. */
@@ -36,6 +38,7 @@ async function simulate(scenario: Scenario) {
   const log = new EventLog();
   const user = new AbortController();
   const calls = scenario.calls ?? [CALL];
+  const reasons = scenario.reasons ?? [null];
   const routeChecks = scenario.routeChecks ?? [true];
   let now = 0;
   let checks = 0;
@@ -49,6 +52,7 @@ async function simulate(scenario: Scenario) {
     assistant: 'claude',
     appName: 'Claude',
     findCall: () => next(calls) ?? null,
+    explainMissingCall: () => next(reasons) ?? null,
     planRoute: () => {
       step('route planned', 'plan');
       return PLAN;
@@ -228,4 +232,12 @@ test('it never starts next to another bridge', async () => {
 test('muting in the window reaches the running bridge', async () => {
   const { muteRequests } = await simulate({ routeChecks: [true, true, false] });
   expect(muteRequests).toEqual([MUTE_ANNA]);
+});
+
+test('while waiting it says once what is missing, but not for a short moment', async () => {
+  const short = [null, 'kurz', 'kurz', null];
+  const { log } = await simulate({ calls: [null], reasons: short });
+  expect(log.texts('message')).toEqual(['Kein Claude-Anruf verbunden.']);
+  const lasting = await simulate({ calls: [null], reasons: ['kein Mikrofon'] });
+  expect(lasting.log.texts('message')).toEqual(['kein Mikrofon', 'Kein Claude-Anruf verbunden.']);
 });

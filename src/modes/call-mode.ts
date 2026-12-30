@@ -14,6 +14,8 @@ const WAIT_FOR_CALL_MS = 5 * MINUTE_MS;
 const WAIT_INTERVAL_MS = 500;
 /** The same call must be found this often in a row. */
 const CALL_CONFIRMATIONS = 3;
+/** The reason why no call is found must last this long before it is shown. */
+const EXPLAIN_AFTER_MS = 4_000;
 const ROUTE_SETTLE_MS = 300;
 const CONNECT_TIMEOUT_MS = 35_000;
 const MAX_CALL_MS = 120 * MINUTE_MS;
@@ -24,6 +26,8 @@ export interface CallMode {
   /** Name of the app in messages. */
   appName: string;
   findCall(graph: AudioGraph): AppCall | null;
+  /** Says what is missing if the app is active but no call is found. */
+  explainMissingCall?(graph: AudioGraph): string | null;
   /** Plans the connections. Throws if the audio cannot be routed safely. */
   planRoute(graph: AudioGraph, call: AppCall): RoutePlan;
   isRouteIntact(graph: AudioGraph, call: AppCall, plan: RoutePlan): boolean;
@@ -123,11 +127,23 @@ async function waitForCall(
   const deadline = system.now() + WAIT_FOR_CALL_MS;
   let previous: AppCall | null = null;
   let confirmations = 0;
+  let reason: string | null = null;
+  let reasonSince = 0;
+  let shownReason: string | null = null;
   while (!signal.aborted && system.now() < deadline) {
-    const call = mode.findCall(await system.readGraph());
+    const graph = await system.readGraph();
+    const call = mode.findCall(graph);
     confirmations = call && isSameCall(call, previous) ? confirmations + 1 : 1;
     if (call && confirmations >= CALL_CONFIRMATIONS) return call;
     previous = call;
+    const newReason = call ? null : (mode.explainMissingCall?.(graph) ?? null);
+    if (newReason !== reason) {
+      reason = newReason;
+      reasonSince = system.now();
+    } else if (reason && reason !== shownReason && system.now() - reasonSince >= EXPLAIN_AFTER_MS) {
+      shownReason = reason;
+      report({ type: 'message', level: 'info', text: reason });
+    }
     await system.sleep(WAIT_INTERVAL_MS);
   }
   return null;

@@ -10,6 +10,7 @@ export interface NodeOptions {
   appName?: string;
   state?: 'running' | 'idle';
   clientId?: number;
+  group?: string;
 }
 
 export function node(id: number, name: string, options: NodeOptions = {}): PipeWireObject {
@@ -25,6 +26,7 @@ export function node(id: number, name: string, options: NodeOptions = {}): PipeW
         'application.process.binary': options.binary,
         'application.name': options.appName,
         'client.id': options.clientId,
+        'node.group': options.group,
         'object.serial': 1000 + id,
       },
     },

@@ -96,15 +96,16 @@ Nur für die App `claude-desktop`, nicht für den Browser. Die Audiogeräte `Cla
 
 ### ChatGPT-App unter Linux
 
-1. Einmal je Anmeldung `bash scripts/linux-audio.sh setup` ausführen. Das legt `Dot_Output` und `Dot_Microphone` an; `cleanup` entfernt sie wieder.
-2. In `.env` `AUDIO_BACKEND=pipewire` setzen.
-3. `bun run discord-mode` oder im Fenster „ChatGPT“ starten und den Sprachanruf beginnen.
+1. In `.env` `AUDIO_BACKEND=pipewire` setzen.
+2. `bun run discord-mode` oder im Fenster „ChatGPT“ starten und den Sprachanruf beginnen.
+
+Die Geräte `Dot_Output` und `Dot_Microphone` legt die Bridge für den Anruf selbst an, falls sie fehlen. Findet sie keinen Anruf, obwohl ChatGPT Ton abspielt, steht im Verlauf, was fehlt.
 
 ### ChatGPT im Browser unter Linux
 
 Hier ordnet man den Ton selbst zu, die Bridge läuft mit `bun run start` oder im Fenster unter „Manuell“.
 
-1. Die Geräte wie oben mit `scripts/linux-audio.sh setup` anlegen.
+1. Einmal je Anmeldung `bash scripts/linux-audio.sh setup` ausführen. Das legt `Dot_Output` und `Dot_Microphone` an; `cleanup` entfernt sie wieder.
 2. ChatGPT in einem eigenen Browserfenster starten. In `pavucontrol` unter „Wiedergabe“ dessen Ton auf `Dot_Output` stellen und unter „Aufnahme“ dessen Mikrofon auf den Monitor von `Dot_Microphone`. Standardgeräte nicht ändern.
 3. Den normalen Discord-Client auf dem echten Mikrofon und Kopfhörer lassen.
 
