@@ -1,5 +1,6 @@
 import { type ParticipantMixer, ParticipantQueues } from './participant-mixer.ts';
 import { SILENCE, frameLevel } from './pcm.ts';
+import { isVoiced } from './voicing.ts';
 
 /** A finite buffer buys time for the announcement; older speech is dropped, not delayed forever. */
 const QUEUE_FRAMES = 100;
@@ -7,17 +8,23 @@ const QUEUE_FRAMES = 100;
 const END_OF_TURN_FRAMES = 5;
 /** Longest turn while somebody else is waiting (5 s). */
 const MAX_TURN_FRAMES = 250;
-/** A name is only announced for so many frames (100 ms) of at least this level. */
-const SPEECH_FRAMES = 5;
+/** A name is only announced for so many frames (60 ms) with a voice of at least this level. */
+const SPEECH_FRAMES = 3;
 const SPEECH_LEVEL = 300;
 /** Sound that has not turned out to be speech is kept, and remembered, this long (500 ms). */
 const UNPROVEN_FRAMES = 25;
 
 /** Sound of somebody who would have to be announced, but may only be breathing. */
 interface UnprovenSound {
-  frames: Buffer[];
+  frames: { frame: Buffer; isSpeech: boolean }[];
   lastPushAt: number;
 }
+
+/** Tells speech from other sounds, given the frame before. */
+export type SpeechDetector = (previous: Buffer, frame: Buffer) => boolean;
+
+const detectVoice: SpeechDetector = (previous, frame) =>
+  frameLevel(frame) >= SPEECH_LEVEL && isVoiced(previous, frame);
 
 export type Announcements = ReadonlyMap<string, readonly Buffer[]>;
 
@@ -30,6 +37,7 @@ export class AnnouncingMixer implements ParticipantMixer {
   readonly #queues: ParticipantQueues;
   readonly #announcements: Announcements;
   readonly #onSpeakerChange: (userId: string) => void;
+  readonly #isSpeech: SpeechDetector;
 
   readonly #unproven = new Map<string, UnprovenSound>();
   #framesPlayed = 0;
@@ -44,10 +52,12 @@ export class AnnouncingMixer implements ParticipantMixer {
     ownId: string,
     announcements: Announcements,
     onSpeakerChange: (userId: string) => void = () => {},
+    isSpeech: SpeechDetector = detectVoice,
   ) {
     this.#queues = new ParticipantQueues(allowedIds, ownId, QUEUE_FRAMES);
     this.#announcements = announcements;
     this.#onSpeakerChange = onSpeakerChange;
+    this.#isSpeech = isSpeech;
   }
 
   accepts(userId: string): boolean {
@@ -93,10 +103,11 @@ export class AnnouncingMixer implements ParticipantMixer {
     const before = this.#unproven.get(userId);
     const recent =
       before && this.#framesPlayed - before.lastPushAt < UNPROVEN_FRAMES ? before.frames : [];
-    const frames = [...recent, frame].slice(-UNPROVEN_FRAMES);
-    if (frames.filter((sound) => frameLevel(sound) >= SPEECH_LEVEL).length >= SPEECH_FRAMES) {
+    const isSpeech = this.#isSpeech(recent.at(-1)?.frame ?? SILENCE, frame);
+    const frames = [...recent, { frame, isSpeech }].slice(-UNPROVEN_FRAMES);
+    if (frames.filter((sound) => sound.isSpeech).length >= SPEECH_FRAMES) {
       this.#unproven.delete(userId);
-      return frames;
+      return frames.map((sound) => sound.frame);
     }
     this.#unproven.set(userId, { frames, lastPushAt: this.#framesPlayed });
     return [];

@@ -152,7 +152,7 @@ Alle Werte sind optional, in Klammern steht der Standard.
 - Ein laufender Beitrag des Assistenten wird nie abgeschnitten. Andere können nur seinen **Beginn** verzögern: Er wartet auf `FLOOR_HOLD_MS` (350) Millisekunden Ruhe, aber höchstens `FLOOR_MAX_WAIT_MS` (1200). `FLOOR_ENABLED=no` schaltet das Warten ab.
 - Satzpausen bis `FLOOR_TURN_MS` (900) gehören zum selben Beitrag.
 - Geräusche unter etwa 100 Millisekunden werden nicht weitergegeben.
-- Mit `SPEAKER_TAGS=yes` wird ein neuer Name erst angesagt, wenn mindestens 100 Millisekunden deutliche Sprache da sind. Atmen und Rauschen fallen samt Ansage weg, lautes Lachen nicht.
+- Mit `SPEAKER_TAGS=yes` wird ein neuer Name erst angesagt, wenn eine Stimme mit Tonhöhe zu hören ist. Atmen und Rauschen fallen samt Ansage weg, auch wenn sie laut sind. Lachen hat eine Tonhöhe und wird deshalb weiter angesagt.
 - Um den Assistenten zu unterbrechen, braucht es `BARGE_IN_MS` (400) Millisekunden Sprache innerhalb von etwa 1,2 Sekunden. Ein kurzes „ja“ stört ihn also nicht, „Stopp, warte mal“ kommt vollständig an.
 - `BARGE_IN_RMS` (35) ist die Lautstärke, die es dafür braucht. Höher heißt: Leise Bemerkungen unterbrechen ihn nicht mehr. Im Claude-Modus passt etwa 1000. Ist eine Unterbrechung erkannt, kommen auch ihre leiseren Wörter an.
 - `DOT_VAD_RMS` (80) ist die Lautstärke, ab der die Ausgabe des Assistenten als Sprache zählt. Nur dann zeigt Discord den Bot als sprechend an.

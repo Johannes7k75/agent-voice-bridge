@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
-import { AnnouncingMixer } from '../../src/audio/announcing-mixer.ts';
+import { AnnouncingMixer, type SpeechDetector } from '../../src/audio/announcing-mixer.ts';
 import { FRAME_BYTES } from '../../src/audio/pcm.ts';
 import { createAnnouncements } from '../../src/audio/speaker-announcements.ts';
 import { constantFrame, firstSample } from '../support/pcm.ts';
 
+const isLoud: SpeechDetector = (_, frame) => (firstSample(frame) ?? 0) >= 300;
+
 /** The shortest sound that counts as speech. */
-function say(mixer: AnnouncingMixer, userId: string, level: number, frames = 5): void {
+function say(mixer: AnnouncingMixer, userId: string, level: number, frames = 3): void {
   for (let frame = 0; frame < frames; frame++) mixer.push(userId, constantFrame(level));
 }
 
@@ -18,7 +20,7 @@ function mixerWithNames(): AnnouncingMixer {
     ['anna', [constantFrame(1)]],
     ['ben', [constantFrame(2)]],
   ]);
-  return new AnnouncingMixer(new Set(['anna', 'ben']), 'self', names);
+  return new AnnouncingMixer(new Set(['anna', 'ben']), 'self', names, undefined, isLoud);
 }
 
 test('nobody is announced for mere noise', () => {
@@ -28,7 +30,7 @@ test('nobody is announced for mere noise', () => {
     expect(firstSample(mixer.next())).toBe(0);
   }
   for (let click = 0; click < 10; click++) {
-    say(mixer, 'ben', 2002, 4);
+    say(mixer, 'ben', 2002, 2);
     expect(hear(mixer, 30).every((sample) => sample === 0)).toBe(true);
   }
 });
@@ -37,7 +39,7 @@ test('speech keeps its quiet beginning and is announced once', () => {
   const mixer = mixerWithNames();
   say(mixer, 'anna', 100, 3);
   say(mixer, 'anna', 1001);
-  expect(hear(mixer, 9)).toEqual([1, 100, 100, 100, ...Array<number>(5).fill(1001)]);
+  expect(hear(mixer, 7)).toEqual([1, 100, 100, 100, ...Array<number>(3).fill(1001)]);
 });
 
 test('breathing after somebody else has spoken does not announce the name again', () => {
@@ -60,7 +62,7 @@ test('lasting noise gives way and does not come back with an announcement', () =
     heard.push(firstSample(mixer.next()));
   }
   expect(heard.filter((sample) => sample === 1)).toHaveLength(1);
-  expect(heard.filter((sample) => sample === 2002)).toHaveLength(5);
+  expect(heard.filter((sample) => sample === 2002)).toHaveLength(3);
 });
 
 test('each speaker is announced first, and overlapping speech comes one after the other', () => {
@@ -74,28 +76,29 @@ test('each speaker is announced first, and overlapping speech comes one after th
     'self',
     announcements,
     (userId) => changes.push(userId),
+    isLoud,
   );
   say(mixer, 'anna', 1001);
   say(mixer, 'ben', 2002);
   expect(mixer.push('self', constantFrame(500))).toBe(false);
   expect(mixer.push('outsider', constantFrame(600))).toBe(false);
 
-  const heard = Array.from({ length: 16 }, () => firstSample(mixer.next()));
+  const heard = Array.from({ length: 12 }, () => firstSample(mixer.next()));
   expect(heard).toEqual([
     1,
-    ...Array<number>(5).fill(1001),
+    ...Array<number>(3).fill(1001),
     0,
     0,
     0,
     0,
     2,
-    ...Array<number>(5).fill(2002),
+    ...Array<number>(3).fill(2002),
   ]);
   expect(changes).toEqual(['anna', 'ben']);
 });
 
 test('somebody who keeps talking gives way after five seconds', () => {
-  const mixer = new AnnouncingMixer(new Set(['anna', 'ben']), 'self', new Map());
+  const mixer = new AnnouncingMixer(new Set(['anna', 'ben']), 'self', new Map(), undefined, isLoud);
   say(mixer, 'ben', 2002);
   const heard: (number | undefined)[] = [];
   for (let frame = 0; frame < 600; frame++) {
@@ -103,7 +106,7 @@ test('somebody who keeps talking gives way after five seconds', () => {
     if (frame === 10) say(mixer, 'ben', 2002);
     heard.push(firstSample(mixer.next()));
   }
-  expect(heard.filter((sample) => sample === 2002)).toHaveLength(10);
+  expect(heard.filter((sample) => sample === 2002)).toHaveLength(6);
 });
 
 const canSpeak = Bun.which('espeak-ng') !== null && Bun.which('ffmpeg') !== null;
