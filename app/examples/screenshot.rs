@@ -49,6 +49,7 @@ mod screenshot {
         for (name, mode, size, session) in [
             ("ready", ThemeMode::Dark, usual, Session::default()),
             ("connected", ThemeMode::Dark, usual, connected()),
+            ("muted", ThemeMode::Dark, usual, muted()),
             ("failed", ThemeMode::Light, usual, failed()),
             ("crowded", ThemeMode::Light, smallest, crowded()),
         ] {
@@ -63,6 +64,12 @@ mod screenshot {
         for line in CONNECTED {
             session.apply(Update::Event(event(line)));
         }
+        session
+    }
+
+    fn muted() -> Session {
+        let mut session = connected();
+        session.apply(Update::Event(event(r#"{"type":"muted","muted":true}"#)));
         session
     }
 

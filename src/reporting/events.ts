@@ -7,6 +7,8 @@ export type BridgeEvent =
   | { type: 'check'; check: 'consent' | 'routes'; text: string }
   | { type: 'message'; level: MessageLevel; text: string }
   | { type: 'speaker'; name: string }
+  /** The assistant hears nobody any more, or hears them again. */
+  | { type: 'muted'; muted: boolean }
   | ({ type: 'voices' } & Voices)
   | ({ type: 'statistics' } & Statistics);
 

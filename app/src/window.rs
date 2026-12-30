@@ -7,6 +7,7 @@ use crate::mode::Mode;
 use crate::remote;
 use crate::session::{Entry, Session, Status};
 use anyhow::Result;
+
 use async_channel::Receiver;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -16,9 +17,15 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, Div, FontWeight, Hsla, Task, TitlebarOptions, Window,
-    WindowBounds, WindowOptions, div, px, relative, size,
+    AnyElement, App, Bounds, Context, Div, FontWeight, Hsla, MouseButton, Task,
+    TestSupportExt as _, TitlebarOptions, Window, WindowBounds, WindowOptions, div, px, relative,
+    size,
 };
+
+use std::time::{Duration, Instant};
+
+/// A shorter press switches, a longer one only mutes while it lasts.
+const HOLD: Duration = Duration::from_millis(400);
 
 const TITLE: &str = "Dot Voice Bridge";
 
@@ -72,6 +79,8 @@ pub struct BridgeWindow {
     /// Forwards the updates of the running bridge.
     _updates: Task<()>,
     close_when_ended: bool,
+    /// Since when the mute button is held, if this press has muted.
+    muted_by_press: Option<Instant>,
     /// Another program opened the window and follows the call.
     is_remote: bool,
     _input_end: Task<()>,
@@ -91,6 +100,7 @@ impl BridgeWindow {
             bridge: None,
             _updates: Task::ready(()),
             close_when_ended: false,
+            muted_by_press: None,
             is_remote: false,
             _input_end: Task::ready(()),
         }
@@ -165,6 +175,32 @@ impl BridgeWindow {
         cx.notify();
     }
 
+    /// Mutes at once, not only when the button is released.
+    fn press_mute(&mut self, cx: &mut Context<Self>) {
+        if self.session.muted {
+            self.set_muted(false, cx);
+        } else {
+            self.muted_by_press = Some(Instant::now());
+            self.set_muted(true, cx);
+        }
+    }
+
+    fn release_mute(&mut self, cx: &mut Context<Self>) {
+        let pressed_at = self.muted_by_press.take();
+        if pressed_at.is_some_and(|since| since.elapsed() >= HOLD) {
+            self.set_muted(false, cx);
+        }
+    }
+
+    fn set_muted(&mut self, muted: bool, cx: &mut Context<Self>) {
+        if let Some(bridge) = &mut self.bridge
+            && let Err(error) = bridge.set_muted(muted)
+        {
+            self.session.record(Level::Error, &format!("{error:#}"));
+        }
+        cx.notify();
+    }
+
     /// A running bridge is stopped first, so that problems while cleaning up can still be seen.
     /// Whoever closes the window twice does not have to wait; the bridge cleans up on its own.
     fn may_close(&mut self, cx: &mut Context<Self>) -> bool {
@@ -188,6 +224,10 @@ impl Render for BridgeWindow {
             .gap_5()
             .child(self.render_status(cx))
             .child(self.render_controls(cx))
+            .when(
+                self.session.status == Status::Running(Phase::Connected),
+                |content| content.child(self.render_mute(cx)),
+            )
             .child(self.render_checks(cx))
             .child(
                 v_flex()
@@ -275,6 +315,52 @@ impl BridgeWindow {
                 .icon(IconName::Play)
                 .on_click(cx.listener(|view, _, window, cx| view.start(window, cx))),
         }
+    }
+
+    fn render_mute(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let (label, background, foreground) = if self.session.muted {
+            (
+                "Stumm – der Assistent hört nichts",
+                theme.danger,
+                theme.background,
+            )
+        } else {
+            ("Stummschalten", theme.secondary, theme.secondary_foreground)
+        };
+        v_flex()
+            .gap_1p5()
+            .child(
+                h_flex()
+                    .id("mute")
+                    .test_support()
+                    .justify_center()
+                    .py_2p5()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .bg(background)
+                    .text_color(foreground)
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(label)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|view, _, _, cx| view.press_mute(cx)),
+                    )
+                    .on_mouse_up(
+                        MouseButton::Left,
+                        cx.listener(|view, _, _, cx| view.release_mute(cx)),
+                    )
+                    .on_mouse_up_out(
+                        MouseButton::Left,
+                        cx.listener(|view, _, _, cx| view.release_mute(cx)),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.muted_foreground)
+                    .child("Klicken schaltet um, gedrückt halten gilt nur so lange."),
+            )
     }
 
     fn render_checks(&self, cx: &App) -> impl IntoElement {
@@ -448,7 +534,7 @@ mod tests {
             "-c",
             r#"echo '{"type":"check","check":"consent","text":""}'
                echo '{"type":"phase","phase":"connected","text":"Verbunden"}'
-               cat >/dev/null
+               sed -u 's/"mute"/"muted"/'
                echo '{"type":"phase","phase":"stopped","text":"Aus"}'"#,
         ]);
         BridgeProcess::spawn(command)
@@ -503,6 +589,39 @@ mod tests {
         assert!(view.read_with(cx, |view, _| view.session.consent_confirmed));
         click_button(window, cx);
         wait_for(&view, Status::Ended { success: true }, cx).await;
+    }
+
+    async fn wait_for_muted(view: &Entity<BridgeWindow>, muted: bool, cx: &mut TestAppContext) {
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if view.read_with(cx, |view, _| view.session.muted) == muted {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("muted never became {muted}");
+    }
+
+    #[gpui_kit::test]
+    async fn a_click_switches_and_a_long_press_mutes_only_while_it_lasts(cx: &mut TestAppContext) {
+        let (window, view) = open_window(start_stand_in, cx).await;
+        click_button(window, cx);
+        wait_for(&view, Status::Running(Phase::Connected), cx).await;
+        for muted in [true, false] {
+            window
+                .update(cx, |_, window, cx| {
+                    window.render_frame(cx);
+                    window.click("mute", cx);
+                })
+                .unwrap();
+            wait_for_muted(&view, muted, cx).await;
+        }
+
+        view.update(cx, |view, cx| view.press_mute(cx));
+        wait_for_muted(&view, true, cx).await;
+        std::thread::sleep(HOLD);
+        view.update(cx, |view, cx| view.release_mute(cx));
+        wait_for_muted(&view, false, cx).await;
     }
 
     #[gpui_kit::test]

@@ -10,6 +10,8 @@ const STOP_TIMEOUT_MS = 2000;
 export interface RunningBridge {
   readonly isConnected: boolean;
   readonly hasExited: boolean;
+  /** The bridge confirms it with an event. */
+  setMuted(muted: boolean): void;
   /** Resolves once the process is gone. */
   stop(): Promise<void>;
 }
@@ -52,6 +54,10 @@ export class BridgeProcess implements RunningBridge {
 
   get hasExited(): boolean {
     return this.#hasExited;
+  }
+
+  setMuted(muted: boolean): void {
+    if (!this.#hasExited) this.#child.send({ type: 'mute', muted });
   }
 
   async stop(): Promise<void> {

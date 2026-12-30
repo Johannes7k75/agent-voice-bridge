@@ -23,6 +23,8 @@ type BargeInOptions = Pick<ParticipantGateOptions, 'bargeInMs' | 'bargeInThresho
 
 /** Receives everybody in the channel separately and passes on confirmed speech to the mixer. */
 export class ParticipantListener {
+  /** What is said while this is true never gets any further, not even later. */
+  isMuted = false;
   readonly counters = new Map<string, ReceiveCounters>();
   readonly #source: SpeechSource;
   readonly #mixer: ParticipantMixer;
@@ -132,6 +134,7 @@ export class ParticipantListener {
     counters: ReceiveCounters,
   ): void {
     counters.decoded++;
+    if (this.isMuted) return this.#onFrame(userId, frame, false);
     const confirmed = gate.next(frame, this.#floor.isAssistantTalking());
     this.#onFrame(userId, frame, confirmed.length > 0);
     if (confirmed.length) this.#floor.participantSpoke();

@@ -159,6 +159,10 @@ Alle Werte sind optional, in Klammern steht der Standard.
 
 Ob der Assistent beim Dazwischensprechen von selbst anhält, entscheidet weiterhin seine App.
 
+## Stummschalten
+
+Während eines Anrufs hat das Fenster den Knopf „Stummschalten“. Kurz klicken schaltet um, gedrückt halten gilt nur so lange. Solange er rot ist, kommt nichts von den Teilnehmern beim Assistenten an, auch nicht nachträglich. Rot wird er erst, wenn die Bridge es bestätigt hat. Den Assistenten hört man weiter, und jeder neue Anruf beginnt ohne Stummschaltung.
+
 ## Claude über MCP
 
 Mit dem MCP-Server benutzt jede Claude-Sitzung Discord direkt über Werkzeuge, ohne Befehle im Terminal. Einmal eintragen:

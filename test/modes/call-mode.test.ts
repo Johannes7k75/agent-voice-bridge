@@ -66,7 +66,10 @@ async function simulate(scenario: Scenario) {
     routeLostHint: 'Hinweis.',
   };
 
+  let mute: (muted: boolean) => void = () => {};
+  const muteRequests: boolean[] = [];
   const bridge: RunningBridge = {
+    setMuted: (muted) => void muteRequests.push(muted),
     get isConnected() {
       return scenario.bridgeConnects ?? true;
     },
@@ -85,6 +88,7 @@ async function simulate(scenario: Scenario) {
     restoreRoute: async () => step('route restored', 'restore'),
     startBridge: () => {
       step('bridge started');
+      queueMicrotask(() => mute(true));
       return bridge;
     },
     sleep: async (ms) => {
@@ -96,11 +100,16 @@ async function simulate(scenario: Scenario) {
 
   let error: string | null = null;
   try {
-    await runCallMode(mode, { report: log.report, signal: user.signal, system });
+    await runCallMode(mode, {
+      report: log.report,
+      signal: user.signal,
+      onMute: (listener) => (mute = listener),
+      system,
+    });
   } catch (reason) {
     error = (reason as Error).message;
   }
-  return { steps, error, checks, log, endedAtMs: now };
+  return { steps, error, checks, log, muteRequests, endedAtMs: now };
 }
 
 test('a call is connected step by step and taken down in the reverse order', async () => {
@@ -212,4 +221,9 @@ test('it never starts next to another bridge', async () => {
     expect(error).toBe('läuft bereits');
     expect(steps).toEqual(['devices removed']);
   }
+});
+
+test('muting in the window reaches the running bridge', async () => {
+  const { muteRequests } = await simulate({ routeChecks: [true, true, false] });
+  expect(muteRequests).toEqual([true]);
 });

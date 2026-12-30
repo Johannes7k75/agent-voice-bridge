@@ -104,6 +104,14 @@ export class VoiceBridge {
     }
   }
 
+  /** Muted, the assistant hears nobody. What it has not heard yet is thrown away. */
+  setMuted(muted: boolean): void {
+    if (!this.#listener || this.#isStopped) return;
+    this.#listener.isMuted = muted;
+    if (muted) this.#mixer?.clear();
+    this.#report({ type: 'muted', muted });
+  }
+
   stop(reason: string, exitCode = 0): void {
     if (this.#isStopped) return;
     this.#isStopped = true;

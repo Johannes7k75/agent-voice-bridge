@@ -34,6 +34,8 @@ pub struct Session {
     pub connected_at: Option<Instant>,
     pub consent_confirmed: bool,
     pub routes_verified: bool,
+    /// Confirmed by the bridge: the assistant hears nobody.
+    pub muted: bool,
     /// The assistant first, then everybody in the voice channel.
     pub voices: Vec<Voice>,
     pub history: VecDeque<Entry>,
@@ -48,6 +50,7 @@ impl Default for Session {
             connected_at: None,
             consent_confirmed: false,
             routes_verified: false,
+            muted: false,
             voices: Vec::new(),
             history: VecDeque::new(),
             failed: false,
@@ -106,6 +109,17 @@ impl Session {
                 self.voices = vec![assistant];
                 self.voices.extend(participants);
             }
+            BridgeEvent::Muted { muted } => {
+                self.muted = muted;
+                self.record(
+                    Level::Info,
+                    if muted {
+                        "Stumm: Der Assistent hört nichts."
+                    } else {
+                        "Der Assistent hört wieder zu."
+                    },
+                );
+            }
             // The voices already show who is speaking.
             BridgeEvent::Speaker { .. } | BridgeEvent::Other => {}
         }
@@ -116,6 +130,7 @@ impl Session {
         if phase != Phase::Connected {
             self.voices.clear();
             self.routes_verified = false;
+            self.muted = false;
         }
         // Once stopping, no late event may look like a new start.
         if self.status != Status::Stopping {
@@ -132,10 +147,11 @@ impl Session {
         self.connected_at = None;
         self.consent_confirmed = false;
         self.routes_verified = false;
+        self.muted = false;
         self.voices.clear();
     }
 
-    fn record(&mut self, level: Level, text: &str) {
+    pub fn record(&mut self, level: Level, text: &str) {
         self.failed |= level == Level::Error;
         self.history.push_back(Entry {
             time: Local::now().format("%H:%M").to_string(),

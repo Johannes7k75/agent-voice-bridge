@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
 import { VoiceBridge } from '../discord/voice-bridge.ts';
 import { runCommand } from './command.ts';
+import { isMuteRequest } from './mute-switch.ts';
 
 const { values } = parseArgs({
   options: {
@@ -11,7 +12,7 @@ const { values } = parseArgs({
   },
 });
 
-await runCommand({ title: 'Bridge', events: values.events }, async ({ report, signal }) => {
+await runCommand({ title: 'Bridge', events: values.events }, async ({ report, signal, onMute }) => {
   const config = loadBridgeConfig(values.assistant === 'claude' ? 'claude' : 'chatgpt');
   const isStartedByMode = process.send !== undefined;
   if (!isStartedByMode) {
@@ -19,6 +20,10 @@ await runCommand({ title: 'Bridge', events: values.events }, async ({ report, si
   }
   const bridge = new VoiceBridge({ config, report });
   signal.addEventListener('abort', () => bridge.stop('auf Wunsch'));
+  onMute((muted) => bridge.setMuted(muted));
+  process.on('message', (message) => {
+    if (isMuteRequest(message)) bridge.setMuted(message.muted);
+  });
   // Never keep running unattended if the mode that started this process is gone.
   process.on('disconnect', () => bridge.stop('Modus beendet'));
   await bridge.start();

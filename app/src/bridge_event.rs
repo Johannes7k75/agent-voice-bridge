@@ -20,6 +20,10 @@ pub enum BridgeEvent {
     Speaker {
         name: String,
     },
+    /// The assistant hears nobody any more, or hears them again.
+    Muted {
+        muted: bool,
+    },
     Voices {
         assistant: Voice,
         participants: Vec<Voice>,

@@ -62,6 +62,11 @@ export class TerminalReporter {
         return this.#printEntry(MESSAGES[event.level], event.text);
       case 'speaker':
         return this.#printEntry({ symbol: '♪', style: 'cyan' }, `${event.name} spricht`);
+      case 'muted':
+        return this.#printEntry(
+          { symbol: event.muted ? '■' : '♪', style: 'cyan' },
+          event.muted ? 'Stumm: Der Assistent hört nichts.' : 'Der Assistent hört wieder zu.',
+        );
       case 'voices':
         return this.#updateLiveLine([event.assistant, ...event.participants]);
       case 'statistics':

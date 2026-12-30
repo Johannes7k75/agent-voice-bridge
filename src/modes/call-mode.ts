@@ -60,6 +60,8 @@ interface Context {
   report: Report;
   /** Aborted as soon as the user wants to stop. */
   signal: AbortSignal;
+  /** Sets who is told when the user mutes the participants. */
+  onMute?: (listener: (muted: boolean) => void) => void;
   system: CallModeSystem;
 }
 
@@ -69,7 +71,12 @@ interface Context {
  */
 export async function runCallMode(
   mode: CallMode,
-  { report, signal, system = realSystem }: Omit<Context, 'system'> & { system?: CallModeSystem },
+  {
+    report,
+    signal,
+    onMute,
+    system = realSystem,
+  }: Omit<Context, 'system'> & { system?: CallModeSystem },
 ): Promise<void> {
   const context: Context = { report, signal, system };
   let plan: RoutePlan | undefined;
@@ -90,7 +97,9 @@ export async function runCallMode(
       throw new Error(`${mode.appName}-Audiozuordnung hält nicht. ${mode.routeLostHint}`);
     }
     if (signal.aborted) return;
-    bridge = system.startBridge(mode.assistant, report);
+    const running = system.startBridge(mode.assistant, report);
+    bridge = running;
+    onMute?.((muted) => running.setMuted(muted));
     await accompanyCall(mode, call, plan, bridge, context);
   } finally {
     report({ type: 'phase', phase: 'stopping', text: 'Räume auf …' });

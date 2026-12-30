@@ -4,7 +4,7 @@ use crate::bridge_event::{BridgeEvent, parse_line, warning};
 use crate::mode::Mode;
 use anyhow::{Context as _, Result};
 use async_channel::{Receiver, Sender, unbounded};
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, Read, Write as _};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::thread;
@@ -47,6 +47,13 @@ impl BridgeProcess {
         let (sender, updates) = unbounded();
         thread::spawn(move || follow(child, &sender));
         Ok((Self { input }, updates))
+    }
+
+    /// Asks for silence, or to end it. Only the event that follows confirms it.
+    pub fn set_muted(&mut self, muted: bool) -> Result<()> {
+        let input = self.input.as_mut().context("Die Bridge läuft nicht")?;
+        writeln!(input, r#"{{"type":"mute","muted":{muted}}}"#)
+            .context("Stummschalten hat nicht funktioniert")
     }
 
     /// Asks the command to stop. It ends after its cleanup.

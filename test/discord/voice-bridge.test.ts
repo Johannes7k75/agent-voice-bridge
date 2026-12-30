@@ -258,3 +258,26 @@ test('a bot that must not rename itself still makes the call', async () => {
   expect(parts.log.texts('message').join()).toContain('Nickname ändern');
   expect(parts.client.isDestroyed).toBe(false);
 });
+
+test('muted, the assistant hears nobody, and nothing of it afterwards', async () => {
+  const parts = setup();
+  await connect(parts);
+  const packet = await toOpus(tone(8000));
+  const speak = async () => {
+    for (let index = 0; index < 15; index++) {
+      parts.link.connection.receiver.streams.get('anna')?.push(packet);
+      await sleep(20);
+    }
+  };
+  parts.bridge.setMuted(true);
+  await speak();
+  parts.bridge.setMuted(false);
+  await sleep(100);
+  expect(parts.devices.hasPlayedSound()).toBe(false);
+  await speak();
+  expect(parts.devices.hasPlayedSound()).toBe(true);
+  expect(parts.log.events.filter(({ type }) => type === 'muted')).toEqual([
+    { type: 'muted', muted: true },
+    { type: 'muted', muted: false },
+  ]);
+});
