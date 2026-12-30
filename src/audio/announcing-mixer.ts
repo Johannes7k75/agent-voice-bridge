@@ -1,5 +1,5 @@
 import { type ParticipantMixer, ParticipantQueues } from './participant-mixer.ts';
-import { SILENCE } from './pcm.ts';
+import { SILENCE, frameLevel } from './pcm.ts';
 
 /** A finite buffer buys time for the announcement; older speech is dropped, not delayed forever. */
 const QUEUE_FRAMES = 100;
@@ -7,18 +7,32 @@ const QUEUE_FRAMES = 100;
 const END_OF_TURN_FRAMES = 5;
 /** Longest turn while somebody else is waiting (5 s). */
 const MAX_TURN_FRAMES = 250;
+/** A name is only announced for so many frames (100 ms) of at least this level. */
+const SPEECH_FRAMES = 5;
+const SPEECH_LEVEL = 300;
+/** Sound that has not turned out to be speech is kept, and remembered, this long (500 ms). */
+const UNPROVEN_FRAMES = 25;
+
+/** Sound of somebody who would have to be announced, but may only be breathing. */
+interface UnprovenSound {
+  frames: Buffer[];
+  lastPushAt: number;
+}
 
 export type Announcements = ReadonlyMap<string, readonly Buffer[]>;
 
 /**
  * Passes on one speaker at a time and says their name first, so the assistant knows who is
- * speaking and an announcement is never mixed into another person's voice.
+ * speaking and an announcement is never mixed into another person's voice. Mere noise is left
+ * out, so that no name is announced with nothing behind it.
  */
 export class AnnouncingMixer implements ParticipantMixer {
   readonly #queues: ParticipantQueues;
   readonly #announcements: Announcements;
   readonly #onSpeakerChange: (userId: string) => void;
 
+  readonly #unproven = new Map<string, UnprovenSound>();
+  #framesPlayed = 0;
   #speaker: string | null = null;
   #lastAnnounced: string | null = null;
   #pendingAnnouncement: Buffer[] = [];
@@ -41,11 +55,16 @@ export class AnnouncingMixer implements ParticipantMixer {
   }
 
   push(userId: string, pcm: Buffer): boolean {
-    return this.#queues.push(userId, pcm);
+    if (!this.accepts(userId)) return false;
+    const needsNoProof = userId === this.#lastAnnounced || this.#queues.has(userId);
+    const frames = needsNoProof ? [pcm] : this.#proveSpeech(userId, pcm);
+    for (const frame of frames) this.#queues.push(userId, frame);
+    return true;
   }
 
   remove(userId: string): void {
     this.#queues.remove(userId);
+    this.#unproven.delete(userId);
     if (this.#speaker !== userId) return;
     this.#speaker = null;
     this.#pendingAnnouncement = [];
@@ -53,18 +72,34 @@ export class AnnouncingMixer implements ParticipantMixer {
 
   clear(): void {
     this.#queues.clear();
+    this.#unproven.clear();
     this.#speaker = null;
     this.#lastAnnounced = null;
     this.#pendingAnnouncement = [];
   }
 
   next(): Buffer {
+    this.#framesPlayed++;
     return (
       this.#pendingAnnouncement.shift() ??
       this.#continueTurn() ??
       this.#startTurn(this.#queues.firstWaiting(null)) ??
       SILENCE
     );
+  }
+
+  /** Collects the sound and returns all of it as soon as there is enough speech in it. */
+  #proveSpeech(userId: string, frame: Buffer): Buffer[] {
+    const before = this.#unproven.get(userId);
+    const recent =
+      before && this.#framesPlayed - before.lastPushAt < UNPROVEN_FRAMES ? before.frames : [];
+    const frames = [...recent, frame].slice(-UNPROVEN_FRAMES);
+    if (frames.filter((sound) => frameLevel(sound) >= SPEECH_LEVEL).length >= SPEECH_FRAMES) {
+      this.#unproven.delete(userId);
+      return frames;
+    }
+    this.#unproven.set(userId, { frames, lastPushAt: this.#framesPlayed });
+    return [];
   }
 
   /** Returns nothing as soon as the current speaker's turn is over. */
@@ -90,12 +125,23 @@ export class AnnouncingMixer implements ParticipantMixer {
     this.#silentFrames = 0;
     this.#turnFrames = 0;
     if (this.#lastAnnounced !== userId) {
+      const previous = this.#lastAnnounced;
       this.#lastAnnounced = userId;
+      if (previous !== null) this.#checkRestAgain(previous);
       this.#pendingAnnouncement = [...(this.#announcements.get(userId) ?? [])];
       this.#onSpeakerChange(userId);
       const announcement = this.#pendingAnnouncement.shift();
       if (announcement) return announcement;
     }
     return this.#queues.shift(userId);
+  }
+
+  /** What is left of the previous speaker would need an announcement of its own by now. */
+  #checkRestAgain(userId: string): void {
+    const rest: Buffer[] = [];
+    for (let frame = this.#queues.shift(userId); frame; frame = this.#queues.shift(userId)) {
+      rest.push(frame);
+    }
+    for (const frame of rest) this.push(userId, frame);
   }
 }

@@ -4,6 +4,65 @@ import { FRAME_BYTES } from '../../src/audio/pcm.ts';
 import { createAnnouncements } from '../../src/audio/speaker-announcements.ts';
 import { constantFrame, firstSample } from '../support/pcm.ts';
 
+/** The shortest sound that counts as speech. */
+function say(mixer: AnnouncingMixer, userId: string, level: number, frames = 5): void {
+  for (let frame = 0; frame < frames; frame++) mixer.push(userId, constantFrame(level));
+}
+
+function hear(mixer: AnnouncingMixer, frames: number): (number | undefined)[] {
+  return Array.from({ length: frames }, () => firstSample(mixer.next()));
+}
+
+function mixerWithNames(): AnnouncingMixer {
+  const names = new Map([
+    ['anna', [constantFrame(1)]],
+    ['ben', [constantFrame(2)]],
+  ]);
+  return new AnnouncingMixer(new Set(['anna', 'ben']), 'self', names);
+}
+
+test('nobody is announced for mere noise', () => {
+  const mixer = mixerWithNames();
+  for (let frame = 0; frame < 200; frame++) {
+    mixer.push('anna', constantFrame(100));
+    expect(firstSample(mixer.next())).toBe(0);
+  }
+  for (let click = 0; click < 10; click++) {
+    say(mixer, 'ben', 2002, 4);
+    expect(hear(mixer, 30).every((sample) => sample === 0)).toBe(true);
+  }
+});
+
+test('speech keeps its quiet beginning and is announced once', () => {
+  const mixer = mixerWithNames();
+  say(mixer, 'anna', 100, 3);
+  say(mixer, 'anna', 1001);
+  expect(hear(mixer, 9)).toEqual([1, 100, 100, 100, ...Array<number>(5).fill(1001)]);
+});
+
+test('breathing after somebody else has spoken does not announce the name again', () => {
+  const mixer = mixerWithNames();
+  say(mixer, 'anna', 1001);
+  hear(mixer, 6);
+  say(mixer, 'ben', 2002);
+  hear(mixer, 20);
+  say(mixer, 'anna', 100, 20);
+  expect(hear(mixer, 30).every((sample) => sample === 0)).toBe(true);
+});
+
+test('lasting noise gives way and does not come back with an announcement', () => {
+  const mixer = mixerWithNames();
+  say(mixer, 'anna', 1001);
+  const heard: (number | undefined)[] = [];
+  for (let frame = 0; frame < 600; frame++) {
+    mixer.push('anna', constantFrame(100));
+    if (frame === 10) say(mixer, 'ben', 2002);
+    heard.push(firstSample(mixer.next()));
+  }
+  expect(heard.filter((sample) => sample === 1)).toHaveLength(1);
+  expect(heard.filter((sample) => sample === 2002)).toHaveLength(5);
+});
+
 test('each speaker is announced first, and overlapping speech comes one after the other', () => {
   const changes: string[] = [];
   const announcements = new Map([
@@ -16,26 +75,35 @@ test('each speaker is announced first, and overlapping speech comes one after th
     announcements,
     (userId) => changes.push(userId),
   );
-  mixer.push('anna', constantFrame(101));
-  mixer.push('ben', constantFrame(202));
+  say(mixer, 'anna', 1001);
+  say(mixer, 'ben', 2002);
   expect(mixer.push('self', constantFrame(500))).toBe(false);
   expect(mixer.push('outsider', constantFrame(600))).toBe(false);
 
-  const heard = Array.from({ length: 8 }, () => firstSample(mixer.next()));
-  expect(heard).toEqual([1, 101, 0, 0, 0, 0, 2, 202]);
+  const heard = Array.from({ length: 16 }, () => firstSample(mixer.next()));
+  expect(heard).toEqual([
+    1,
+    ...Array<number>(5).fill(1001),
+    0,
+    0,
+    0,
+    0,
+    2,
+    ...Array<number>(5).fill(2002),
+  ]);
   expect(changes).toEqual(['anna', 'ben']);
 });
 
 test('somebody who keeps talking gives way after five seconds', () => {
   const mixer = new AnnouncingMixer(new Set(['anna', 'ben']), 'self', new Map());
-  mixer.push('ben', constantFrame(2));
+  say(mixer, 'ben', 2002);
   const heard: (number | undefined)[] = [];
   for (let frame = 0; frame < 600; frame++) {
-    mixer.push('anna', constantFrame(1));
-    if (frame === 10) mixer.push('ben', constantFrame(2));
+    mixer.push('anna', constantFrame(1001));
+    if (frame === 10) say(mixer, 'ben', 2002);
     heard.push(firstSample(mixer.next()));
   }
-  expect(heard.filter((sample) => sample === 2)).toHaveLength(2);
+  expect(heard.filter((sample) => sample === 2002)).toHaveLength(10);
 });
 
 const canSpeak = Bun.which('espeak-ng') !== null && Bun.which('ffmpeg') !== null;

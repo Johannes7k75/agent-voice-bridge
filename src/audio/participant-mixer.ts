@@ -47,6 +47,10 @@ export class ParticipantQueues {
     return this.#queues.get(userId)?.shift();
   }
 
+  has(userId: string): boolean {
+    return (this.#queues.get(userId)?.length ?? 0) > 0;
+  }
+
   /** The first participant with queued speech, apart from the given one. */
   firstWaiting(exceptId: string | null): string | undefined {
     for (const [userId, queue] of this.#queues) {
