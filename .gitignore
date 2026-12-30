@@ -1,9 +1,13 @@
 node_modules/
-.env
 .venv/
 __pycache__/
 *.pyc
 *.log
 
-.env.claude
+# Zugangsdaten und Lesestand bleiben lokal.
+.env*
+!.env*.example
 .dm-state.json*
+
+# Rust-Fenster
+app/target/

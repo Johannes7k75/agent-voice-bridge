@@ -1,0 +1,18 @@
+# Bun would load `.env` into every command by itself. Then settings and the token of one
+# bot could slip into the other one, so each command reads exactly its own settings file.
+env = false
+
+[install]
+exact = true
+
+[fmt]
+printWidth = 100
+singleQuote = true
+
+[lint]
+typeAware = true
+
+# Stand-ins in tests are often async only because the real function is.
+[[lint.overrides]]
+files = ["test/**"]
+rules = { "@typescript-eslint/require-await" = "off" }

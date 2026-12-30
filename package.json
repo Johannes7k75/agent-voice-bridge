@@ -1,24 +1,29 @@
 {
   "name": "dot-voice-bridge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "bun": ">=1.5.0"
   },
   "scripts": {
-    "start": "node --env-file=.env src/bridge.mjs",
-    "test": "node --test test/*.test.mjs",
-    "doctor": "node src/doctor.mjs",
-    "discord-mode": "node --env-file=.env src/discord-mode.mjs",
-    "claude-mode": "node src/claude-mode.mjs",
-    "claude-probe": "node src/claude-mode.mjs --probe",
-    "claude-dm": "node src/claude-dm.mjs"
+    "start": "bun src/commands/bridge.ts",
+    "discord-mode": "bun src/commands/discord-mode.ts",
+    "claude-mode": "bun src/commands/claude-mode.ts",
+    "claude-probe": "bun src/commands/claude-mode.ts --probe",
+    "claude-dm": "bun src/commands/claude-dm.ts",
+    "doctor": "bun src/commands/doctor.ts",
+    "app": "cargo run --release --manifest-path app/Cargo.toml",
+    "test": "bun test --parallel=4 test",
+    "verify": "bun check && bun lint && bun fmt --check && bun run test"
   },
   "dependencies": {
-    "discord.js": "14.29.0",
     "@discordjs/voice": "0.19.2",
-    "prism-media": "1.3.5",
-    "opusscript": "0.0.8"
+    "discord.js": "14.29.0",
+    "opusscript": "0.0.8",
+    "prism-media": "1.3.5"
+  },
+  "devDependencies": {
+    "@types/bun": "1.5.0"
   }
 }
