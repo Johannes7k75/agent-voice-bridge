@@ -1,0 +1,138 @@
+import { runProgram } from '../shared/programs.ts';
+
+export type Properties = Readonly<Record<string, unknown>>;
+
+/** One entry of `pw-dump`. Only the parts used here. */
+export interface PipeWireObject {
+  id?: number;
+  type?: string;
+  info?: {
+    state?: string;
+    props?: Properties;
+    'output-node-id'?: number;
+    'input-node-id'?: number;
+    'output-port-id'?: number;
+    'input-port-id'?: number;
+  } | null;
+}
+
+export interface AudioNode {
+  id: number;
+  name: string | undefined;
+  mediaClass: string | undefined;
+  mediaName: string | undefined;
+  /** Stays the same for the life of the node, while ids can be reused. */
+  serial: unknown;
+  running: boolean;
+  properties: Properties;
+}
+
+export interface AudioPort {
+  id: number;
+  nodeId: number;
+  direction: 'in' | 'out';
+  channel: string;
+  serial: unknown;
+}
+
+export interface AudioLink {
+  fromNode: number;
+  toNode: number;
+  ports: PortPair;
+}
+
+/** Output port and input port of one connection. */
+export type PortPair = readonly [output: number, input: number];
+
+/** The read-only level meter of pavucontrol. It may listen everywhere. */
+const LEVEL_METER = 'PulseAudio Volume Control';
+
+/** A snapshot of all PipeWire nodes, ports and links. */
+export class AudioGraph {
+  readonly nodes: readonly AudioNode[];
+  readonly ports: readonly AudioPort[];
+  readonly links: readonly AudioLink[];
+  readonly #clients: ReadonlyMap<number, Properties>;
+
+  constructor(dump: readonly PipeWireObject[]) {
+    this.nodes = ofType(dump, 'Node').map(toNode);
+    this.ports = ofType(dump, 'Port').map(toPort);
+    this.links = ofType(dump, 'Link').map(toLink);
+    this.#clients = new Map(
+      ofType(dump, 'Client').map((client) => [client.id ?? -1, client.info?.props ?? {}]),
+    );
+  }
+
+  node(id: number): AudioNode | undefined {
+    return this.nodes.find((node) => node.id === id);
+  }
+
+  portsOf(nodeId: number, direction: AudioPort['direction']): AudioPort[] {
+    return this.ports.filter((port) => port.nodeId === nodeId && port.direction === direction);
+  }
+
+  /** The program behind a node. Some apps name it only on their PipeWire client. */
+  programOf(node: AudioNode): unknown {
+    const key = 'application.process.binary';
+    const client = this.#clients.get(Number(node.properties['client.id']));
+    return node.properties[key] || client?.[key];
+  }
+}
+
+export async function readAudioGraph(timeoutMs?: number): Promise<AudioGraph> {
+  const dump = JSON.parse(await runProgram('pw-dump', [], timeoutMs)) as PipeWireObject[];
+  return new AudioGraph(dump);
+}
+
+export function isLevelMeter(node: AudioNode | undefined): boolean {
+  return node?.name === LEVEL_METER;
+}
+
+/** Returns the only entry and refuses to guess if there are none or several. */
+export function theOnly<T>(entries: readonly T[], description: string): T {
+  const [entry] = entries;
+  if (entry === undefined || entries.length !== 1) {
+    throw new Error(`Nicht eindeutig: ${description}`);
+  }
+  return entry;
+}
+
+function ofType(dump: readonly PipeWireObject[], type: string): PipeWireObject[] {
+  return dump.filter((object) => object.type?.endsWith(`:${type}`));
+}
+
+function toNode({ id = -1, info }: PipeWireObject): AudioNode {
+  const properties = info?.props ?? {};
+  return {
+    id,
+    name: text(properties['node.name']),
+    mediaClass: text(properties['media.class']),
+    mediaName: text(properties['media.name']),
+    serial: properties['object.serial'],
+    running: info?.state === 'running',
+    properties,
+  };
+}
+
+function toPort({ id = -1, info }: PipeWireObject): AudioPort {
+  const properties = info?.props ?? {};
+  return {
+    id,
+    nodeId: Number(properties['node.id']),
+    direction: properties['port.direction'] === 'in' ? 'in' : 'out',
+    channel: String(properties['audio.channel']),
+    serial: properties['object.serial'],
+  };
+}
+
+function toLink({ info }: PipeWireObject): AudioLink {
+  return {
+    fromNode: info?.['output-node-id'] ?? -1,
+    toNode: info?.['input-node-id'] ?? -1,
+    ports: [info?.['output-port-id'] ?? -1, info?.['input-port-id'] ?? -1],
+  };
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
