@@ -1,0 +1,148 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { loadBridgeConfig } from '../config/bridge-config.ts';
+import type { Assistant } from '../config/settings-file.ts';
+import type { BridgeEvent, Phase } from '../reporting/events.ts';
+import { IN_OWN_GROUP } from '../shared/programs.ts';
+import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
+
+const MODES: Record<Assistant, string> = {
+  claude: 'src/commands/claude-mode.ts',
+  chatgpt: 'src/commands/discord-mode.ts',
+};
+const WINDOW = `app/target/release/dot-voice-bridge-app${process.platform === 'win32' ? '.exe' : ''}`;
+const KEPT_PROBLEMS = 10;
+
+export interface VoiceCallStatus {
+  /** `stopped` when no call is running. */
+  phase: Phase;
+  text: string;
+  /** Everybody else in the voice channel. */
+  participants: string[];
+  /** The latest warnings and errors of the current or last call. */
+  problems: string[];
+}
+
+export interface VoiceCallOptions {
+  /** Program and arguments. It reports its events as JSON lines and stops when its input ends. */
+  chooseCommand?: (assistant: Assistant, showWindow: boolean) => string[];
+  /** Throws if something is missing, above all the consent of all participants. */
+  checkSettings?: (assistant: Assistant) => void;
+}
+
+/** The one voice call that this server can start. It never outlives the server. */
+export class VoiceCall {
+  readonly #chooseCommand: NonNullable<VoiceCallOptions['chooseCommand']>;
+  readonly #checkSettings: NonNullable<VoiceCallOptions['checkSettings']>;
+  #status: VoiceCallStatus = idle('Es läuft kein Anruf.');
+  #program: ChildProcess | null = null;
+  #ended: Promise<void> = Promise.resolve();
+  #onChange = () => {};
+
+  constructor(options: VoiceCallOptions = {}) {
+    this.#chooseCommand = options.chooseCommand ?? chooseCommand;
+    this.#checkSettings = options.checkSettings ?? loadBridgeConfig;
+  }
+
+  get status(): VoiceCallStatus {
+    return this.#status;
+  }
+
+  start(assistant: Assistant, showWindow: boolean): void {
+    if (this.#program) throw new Error('Es läuft schon ein Anruf.');
+    this.#checkSettings(assistant);
+    this.#status = { ...idle('Startet …'), phase: 'starting' };
+
+    const [program = '', ...args] = this.#chooseCommand(assistant, showWindow);
+    // Consent is given in the settings file. One given for another call must not leak in here.
+    const { CLAUDE_CALL_CONSENT: _, ...environment } = process.env;
+    const child = spawn(program, args, {
+      cwd: PROJECT_ROOT,
+      env: environment,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      ...IN_OWN_GROUP,
+    });
+    this.#program = child;
+    child.stdin.on('error', () => {}); // The program may end before its input does.
+    createInterface({ input: child.stdout }).on('line', (line) => this.#read(line));
+    // Often harmless, for example hints of the graphics driver. Only a crash makes it interesting.
+    const errorOutput: string[] = [];
+    createInterface({ input: child.stderr }).on('line', (line) => errorOutput.push(line));
+    this.#ended = new Promise((resolve) => {
+      child.on('error', (error) => this.#addProblem(error.message));
+      child.on('close', (code) => {
+        this.#program = null;
+        if (code !== 0 && !this.#status.problems.length) errorOutput.forEach(this.#addProblem);
+        this.#status = { ...this.#status, phase: 'stopped', participants: [] };
+        this.#onChange();
+        resolve();
+      });
+    });
+  }
+
+  /** Resolves with true once the call is connected, and with false if it ended before. */
+  async waitUntilConnected(): Promise<boolean> {
+    while (this.#program && this.#status.phase !== 'connected') {
+      await new Promise<void>((resolve) => {
+        this.#onChange = resolve;
+      });
+    }
+    return this.#status.phase === 'connected';
+  }
+
+  /** Resolves after the program has put the audio connections back. */
+  async stop(): Promise<void> {
+    this.#program?.stdin?.end();
+    await this.#ended;
+  }
+
+  #read(line: string): void {
+    const event = parseEvent(line);
+    if (!event) return this.#addProblem(line);
+    switch (event.type) {
+      case 'phase':
+        this.#status = { ...this.#status, phase: event.phase, text: event.text };
+        break;
+      case 'message':
+        if (event.level !== 'info') this.#addProblem(event.text);
+        break;
+      case 'voices': {
+        const participants = event.participants.map(({ name }) => name);
+        this.#status = { ...this.#status, participants };
+        break;
+      }
+    }
+    this.#onChange();
+  }
+
+  readonly #addProblem = (text: string): void => {
+    if (!text.trim()) return;
+    const problems = [...this.#status.problems, text.trim()].slice(-KEPT_PROBLEMS);
+    this.#status = { ...this.#status, problems };
+  };
+}
+
+function idle(text: string): VoiceCallStatus {
+  return { phase: 'stopped', text, participants: [], problems: [] };
+}
+
+/** The window shows the call to the user. Without a built window or a screen it runs unseen. */
+function chooseCommand(assistant: Assistant, showWindow: boolean): string[] {
+  const window = projectFile(WINDOW);
+  if (showWindow && hasScreen() && existsSync(window)) return [window, '--remote', assistant];
+  return [process.execPath, projectFile(MODES[assistant]), '--events'];
+}
+
+function hasScreen(): boolean {
+  const { DISPLAY, WAYLAND_DISPLAY } = process.env;
+  return process.platform !== 'linux' || Boolean(DISPLAY || WAYLAND_DISPLAY);
+}
+
+function parseEvent(line: string): BridgeEvent | null {
+  try {
+    return JSON.parse(line) as BridgeEvent;
+  } catch {
+    return null;
+  }
+}
