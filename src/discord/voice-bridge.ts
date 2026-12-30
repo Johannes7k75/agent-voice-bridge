@@ -1,0 +1,294 @@
+import { type VoiceConnection, VoiceConnectionStatus } from '@discordjs/voice';
+import { ChannelType, Client, Events, GatewayIntentBits, type VoiceChannel } from 'discord.js';
+import { AnnouncingMixer } from '../audio/announcing-mixer.ts';
+import { FrameClock } from '../audio/frame-clock.ts';
+import { FrameQueue } from '../audio/frame-queue.ts';
+import { LevelMeter } from '../audio/level-meter.ts';
+import { type ParticipantMixer, PlainMixer } from '../audio/participant-mixer.ts';
+import { SILENCE } from '../audio/pcm.ts';
+import { PlaybackWriter } from '../audio/playback-writer.ts';
+import { createAnnouncements } from '../audio/speaker-announcements.ts';
+import { SpeechFloor } from '../audio/speech-floor.ts';
+import type { BridgeConfig } from '../config/bridge-config.ts';
+import { speakerName } from '../config/speaker-names.ts';
+import {
+  type AudioDevices,
+  type OpenAudioDevices,
+  openAudioDevices,
+} from '../devices/audio-devices.ts';
+import type { Report } from '../reporting/events.ts';
+import { errorMessage } from '../shared/errors.ts';
+import { AssistantVoice } from './assistant-voice.ts';
+import { ParticipantGuard } from './participant-guard.ts';
+import { ParticipantListener } from './participant-listener.ts';
+import { discordVoiceLink, type VoiceLink } from './voice-link.ts';
+
+/** Checked more often than a frame lasts, so that no frame is late. */
+const CLOCK_MS = 10;
+const VOICES_MS = 100;
+const STATISTICS_MS = 10_000;
+const CAPTURE_QUEUE_FRAMES = 8;
+const ASSISTANT = 'Assistent';
+
+export interface VoiceBridgeOptions {
+  config: BridgeConfig;
+  report: Report;
+  client?: Client;
+  voiceLink?: VoiceLink;
+  openDevices?: OpenAudioDevices;
+}
+
+/**
+ * Connects one assistant with one Discord voice channel:
+ *
+ *   assistant's voice → capture device → AssistantVoice → Discord
+ *   Discord → ParticipantListener → mixer → playback device → assistant's microphone
+ *
+ * If anything is not as agreed, the bridge stops for good. It never reconnects by itself.
+ */
+export class VoiceBridge {
+  /** Resolves with the exit code once the bridge has stopped. */
+  readonly stopped: Promise<number>;
+
+  readonly #config: BridgeConfig;
+  readonly #report: Report;
+  readonly #client: Client;
+  readonly #voiceLink: VoiceLink;
+  readonly #openDevices: OpenAudioDevices;
+
+  readonly #floor: SpeechFloor;
+  readonly #recorded = new FrameQueue(CAPTURE_QUEUE_FRAMES);
+  readonly #levels = new LevelMeter();
+  readonly #timers: ReturnType<typeof setInterval>[] = [];
+
+  #guard: ParticipantGuard | null = null;
+  #connection: VoiceConnection | null = null;
+  #devices: AudioDevices | null = null;
+  #mixer: ParticipantMixer | null = null;
+  #listener: ParticipantListener | null = null;
+  #assistantVoice: AssistantVoice | null = null;
+  #framesToDiscord = 0;
+  #isStopped = false;
+  #resolveStopped: (exitCode: number) => void = () => {};
+
+  constructor(options: VoiceBridgeOptions) {
+    this.#config = options.config;
+    this.#report = options.report;
+    this.#client =
+      options.client ??
+      new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+    this.#voiceLink = options.voiceLink ?? discordVoiceLink;
+    this.#openDevices = options.openDevices ?? openAudioDevices;
+    this.#floor = new SpeechFloor(options.config.floor);
+    this.stopped = new Promise((resolve) => {
+      this.#resolveStopped = resolve;
+    });
+  }
+
+  async start(): Promise<void> {
+    this.#report({ type: 'phase', phase: 'connecting', text: 'Verbinde mit Discord …' });
+    this.#client.on(Events.Error, () => this.stop('Discord-Verbindung fehlgeschlagen.', 1));
+    this.#client.on(Events.VoiceStateUpdate, (before, after) =>
+      this.#handleMove(after.id, before.channelId, after.channelId),
+    );
+    this.#client.once(Events.ClientReady, (client) => {
+      this.#connect(client).catch((error: unknown) => {
+        this.stop(this.#withoutToken(errorMessage(error)) || 'Verbindung fehlgeschlagen.', 1);
+      });
+    });
+    try {
+      await this.#client.login(this.#config.token);
+    } catch {
+      this.stop('Bot-Anmeldung fehlgeschlagen. Token und Netzwerk lokal prüfen.', 1);
+    }
+  }
+
+  stop(reason: string, exitCode = 0): void {
+    if (this.#isStopped) return;
+    this.#isStopped = true;
+    for (const timer of this.#timers) clearInterval(timer);
+    this.#listener?.close();
+    this.#assistantVoice?.close();
+    this.#devices?.close();
+    this.#recorded.clear();
+    this.#mixer?.clear();
+    this.#floor.clear();
+    if (this.#connection?.state.status !== VoiceConnectionStatus.Destroyed) {
+      this.#connection?.destroy();
+    }
+    void this.#client.destroy();
+    if (exitCode) this.#report({ type: 'message', level: 'error', text: reason });
+    this.#report({
+      type: 'phase',
+      phase: 'stopped',
+      text: exitCode ? 'Bridge beendet.' : `Bridge beendet: ${reason}`,
+    });
+    this.#resolveStopped(exitCode);
+  }
+
+  async #connect(client: Client<true>): Promise<void> {
+    const ownId = client.user.id;
+    const guard = new ParticipantGuard(this.#config, ownId);
+    this.#guard = guard;
+    const channel = await this.#fetchChannel(client);
+    if (guard.hasStranger(channel.members.keys())) {
+      throw new Error('Nicht freigegebene Teilnehmer im Sprachkanal.');
+    }
+    const mixer = await this.#createMixer(ownId);
+    this.#mixer = mixer;
+    if (this.#isStopped) return;
+
+    const connection = this.#voiceLink.join(channel);
+    this.#connection = connection;
+    connection.on('error', () => this.stop('Discord-Sprachverbindung fehlgeschlagen.', 1));
+    await this.#voiceLink.waitUntilReady(connection);
+    if (this.#isStopped) return;
+    if (guard.hasStranger(channel.members.keys())) {
+      throw new Error('Nicht freigegebener Teilnehmer ist beigetreten.');
+    }
+    connection.on(VoiceConnectionStatus.Disconnected, () =>
+      this.stop('Sprachverbindung getrennt; bewusst kein unbeaufsichtigter Reconnect.', 1),
+    );
+
+    const devices = await this.#openVerifiedDevices();
+    if (this.#isStopped) return;
+    this.#forwardAudio(channel, connection, devices, mixer);
+    this.#report({
+      type: 'phase',
+      phase: 'connected',
+      text: `Verbunden als ${client.user.username}. Nur freigegebene Teilnehmer werden weitergeleitet.`,
+    });
+  }
+
+  async #fetchChannel(client: Client<true>): Promise<VoiceChannel> {
+    const channel = await client.channels.fetch(this.#config.channelId);
+    if (channel?.type !== ChannelType.GuildVoice || channel.guildId !== this.#config.guildId) {
+      throw new Error('Nur der ausdrücklich konfigurierte normale Sprachkanal ist erlaubt.');
+    }
+    return channel;
+  }
+
+  async #createMixer(ownId: string): Promise<ParticipantMixer> {
+    const { allowedUserIds, announceSpeakers, speakerNames } = this.#config;
+    if (!announceSpeakers) return new PlainMixer(allowedUserIds, ownId);
+    const announcements = await createAnnouncements(allowedUserIds, speakerNames);
+    return new AnnouncingMixer(allowedUserIds, ownId, announcements, (userId) =>
+      this.#report({ type: 'speaker', name: this.#nameOf(userId) }),
+    );
+  }
+
+  /** No recorded audio is kept until the real audio connections are verified. */
+  async #openVerifiedDevices(): Promise<AudioDevices> {
+    const devices = this.#openDevices(this.#config.audio, (reason) => this.stop(reason, 1));
+    this.#devices = devices;
+    let verified = false;
+    devices.capture.on('data', (chunk: Buffer) => {
+      if (verified && !this.#isStopped) this.#recorded.push(chunk);
+    });
+    devices.capture.on('error', () => this.stop('Audioaufnahme unterbrochen.', 1));
+    await devices.ready;
+    verified = true;
+    if (!this.#isStopped) {
+      this.#report({ type: 'check', check: 'routes', text: 'Audiowege geprüft' });
+    }
+    return devices;
+  }
+
+  #forwardAudio(
+    channel: VoiceChannel,
+    connection: VoiceConnection,
+    devices: AudioDevices,
+    mixer: ParticipantMixer,
+  ): void {
+    const listener = new ParticipantListener({
+      source: connection.receiver,
+      mixer,
+      floor: this.#floor,
+      bargeInMs: this.#config.bargeInMs,
+      presentIds: () => channel.members.keys(),
+      onFrame: (userId, frame, passedOn) => this.#levels.record(userId, frame, passedOn),
+    });
+    const assistantVoice = new AssistantVoice({
+      floor: this.#floor,
+      threshold: this.#config.assistantThreshold,
+      onFrameSent: () => this.#framesToDiscord++,
+      onFailure: () => this.stop('Discord-Audioausgabe fehlgeschlagen.', 1),
+    });
+    const playback = new PlaybackWriter(devices.playback);
+    this.#listener = listener;
+    this.#assistantVoice = assistantVoice;
+
+    listener.start();
+    connection.subscribe(assistantVoice.player);
+    const clock = new FrameClock();
+    this.#every(CLOCK_MS, () => {
+      for (let due = clock.framesDue(); due > 0 && !this.#isStopped; due--) {
+        const recorded = this.#recorded.shift() ?? SILENCE;
+        assistantVoice.tick(recorded);
+        this.#levels.record(ASSISTANT, recorded, this.#floor.isTransmitting);
+        playback.write(mixer.next());
+      }
+    });
+    this.#every(VOICES_MS, () => this.#reportVoices(channel, mixer));
+    this.#every(STATISTICS_MS, () => this.#reportStatistics(listener, playback));
+  }
+
+  #handleMove(userId: string, from: string | null, to: string | null): void {
+    if (!this.#connection || this.#isStopped) return;
+    switch (this.#guard?.judge({ userId, from, to })) {
+      case 'bot-moved':
+        return this.stop('Bot hat den vereinbarten Sprachkanal verlassen.', 1);
+      case 'stranger-joined':
+        return this.stop('Nicht freigegebener Teilnehmer im Sprachkanal. Audio gestoppt.', 1);
+      case 'participant-left':
+        this.#mixer?.remove(userId);
+        this.#listener?.remove(userId);
+    }
+  }
+
+  #reportVoices(channel: VoiceChannel, mixer: ParticipantMixer): void {
+    const participants = [...channel.members.keys()]
+      .filter((userId) => mixer.accepts(userId))
+      .map((userId) => ({ name: this.#nameOf(userId), ...this.#levels.read(userId) }));
+    this.#report({
+      type: 'voices',
+      assistant: { name: ASSISTANT, ...this.#levels.read(ASSISTANT) },
+      participants,
+    });
+    this.#levels.reset();
+  }
+
+  #reportStatistics(listener: ParticipantListener, playback: PlaybackWriter): void {
+    const participants = [...listener.counters].map(([userId, counters]) => ({
+      name: this.#nameOf(userId),
+      ...counters,
+    }));
+    this.#report({
+      type: 'statistics',
+      framesToDiscord: this.#framesToDiscord,
+      framesToAssistant: participants.reduce((sum, { forwarded }) => sum + forwarded, 0),
+      droppedCapture: this.#recorded.dropped,
+      skippedPlayback: playback.skipped,
+      droppedWaiting: this.#floor.dropped,
+      participants,
+    });
+    this.#framesToDiscord = 0;
+    this.#recorded.dropped = 0;
+    playback.skipped = 0;
+    for (const counters of listener.counters.values()) {
+      Object.assign(counters, { decoded: 0, forwarded: 0, errors: 0 });
+    }
+  }
+
+  #every(ms: number, action: () => void): void {
+    this.#timers.push(setInterval(action, ms));
+  }
+
+  #nameOf(userId: string): string {
+    return speakerName(userId, this.#config.speakerNames);
+  }
+
+  #withoutToken(text: string): string {
+    return text.replaceAll(this.#config.token, '[redacted]');
+  }
+}

@@ -1,0 +1,239 @@
+import { afterEach, expect, test } from 'bun:test';
+import { ChannelType } from 'discord.js';
+import { parseBridgeConfig } from '../../src/config/bridge-config.ts';
+import { VoiceBridge } from '../../src/discord/voice-bridge.ts';
+import { sleep } from '../../src/shared/sleep.ts';
+import { FakeClient, FakeDevices, FakeVoiceLink, toOpus } from '../support/discord.ts';
+import { EventLog } from '../support/events.ts';
+import { constantFrame, tone } from '../support/pcm.ts';
+
+const TOKEN = 'very-secret-token';
+const ID = '123456789012345678';
+const config = {
+  ...parseBridgeConfig({
+    DISCORD_BOT_TOKEN: TOKEN,
+    DISCORD_GUILD_ID: ID,
+    DISCORD_CHANNEL_ID: ID,
+    ALLOWED_USER_IDS: ID,
+    CONSENT_CONFIRMED: 'yes',
+    AUDIO_BACKEND: 'pulse',
+    CAPTURE_DEVICE: 'a',
+    PLAYBACK_DEVICE: 'b',
+  }),
+  guildId: 'guild',
+  channelId: 'channel',
+  allowedUserIds: new Set(['anna', 'ben']),
+  speakerNames: new Map([['anna', 'Anna']]),
+};
+
+let bridge: VoiceBridge | null = null;
+afterEach(() => bridge?.stop('Testende'));
+
+function setup(present: string[] = ['anna']) {
+  const client = new FakeClient();
+  for (const userId of present) client.channel.members.set(userId, {});
+  const link = new FakeVoiceLink();
+  const devices = new FakeDevices();
+  const log = new EventLog();
+  bridge = new VoiceBridge({
+    config,
+    report: log.report,
+    client: client.asClient(),
+    voiceLink: link,
+    openDevices: devices.open,
+  });
+  return { bridge, client, link, devices, log };
+}
+
+/** Lets everything run up to the moment when the bridge forwards audio. */
+async function connect(parts: ReturnType<typeof setup>): Promise<void> {
+  await parts.bridge.start();
+  parts.link.ready.resolve();
+  parts.devices.verified.resolve();
+  await sleep(5);
+  expect(parts.log.phases()).toEqual(['connecting', 'connected']);
+}
+
+const voicesOf = ({ events }: EventLog) =>
+  events.flatMap((event) => (event.type === 'voices' ? [event] : []));
+
+function expectStopped({ client, link, devices, log }: ReturnType<typeof setup>): void {
+  expect(client.isDestroyed).toBe(true);
+  if (link.joins) expect(link.connection.state.status).toBe('destroyed');
+  if (devices.isOpen) expect(devices.isClosed).toBe(true);
+  expect(log.phases().at(-1)).toBe('stopped');
+}
+
+test('with a stranger in the channel the bot does not even join', async () => {
+  const parts = setup(['anna', 'eve']);
+  await parts.bridge.start();
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.link.joins).toBe(0);
+  expect(parts.devices.isOpen).toBe(false);
+  expect(parts.log.texts('message')).toEqual(['Nicht freigegebene Teilnehmer im Sprachkanal.']);
+  expectStopped(parts);
+});
+
+test('a stranger who comes while the bot joins stops it before any audio device opens', async () => {
+  const parts = setup();
+  await parts.bridge.start();
+  await sleep(5);
+  parts.client.move('eve', 'channel');
+  parts.link.ready.resolve();
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.devices.isOpen).toBe(false);
+  expectStopped(parts);
+});
+
+test('a stranger whose arrival was not announced is still noticed after joining', async () => {
+  const parts = setup();
+  await parts.bridge.start();
+  await sleep(5);
+  parts.client.channel.members.set('eve', {});
+  parts.link.ready.resolve();
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.devices.isOpen).toBe(false);
+});
+
+test('a stranger during the call stops everything at once', async () => {
+  const parts = setup();
+  await connect(parts);
+  parts.client.move('eve', 'channel');
+  expectStopped(parts);
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.log.texts('message').at(-1)).toContain('Nicht freigegebener Teilnehmer');
+});
+
+test('people on the list may come and go', async () => {
+  const parts = setup();
+  await connect(parts);
+  parts.client.move('ben', 'channel');
+  parts.client.move('anna', null);
+  parts.client.move('eve', 'another-channel');
+  expect(parts.client.isDestroyed).toBe(false);
+});
+
+test('a bot that was moved to another channel stops', async () => {
+  const parts = setup();
+  await connect(parts);
+  parts.client.move('bot', 'another-channel');
+  expect(await parts.bridge.stopped).toBe(1);
+  expectStopped(parts);
+});
+
+test('after a lost voice connection it does not come back by itself', async () => {
+  const parts = setup();
+  await connect(parts);
+  parts.link.connection.emit('disconnected');
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.link.joins).toBe(1);
+  expectStopped(parts);
+});
+
+test('a problem with the audio routes stops the bridge', async () => {
+  const parts = setup();
+  await connect(parts);
+  parts.devices.fail('PipeWire-Routing umgeleitet');
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.log.texts('message')).toEqual(['PipeWire-Routing umgeleitet']);
+  expectStopped(parts);
+});
+
+test('no audio is forwarded in any direction before the routes are verified', async () => {
+  const parts = setup();
+  await parts.bridge.start();
+  parts.link.ready.resolve();
+  await sleep(5);
+  expect(parts.devices.isOpen).toBe(true);
+  for (let index = 0; index < 20; index++) parts.devices.capture.write(tone(5000));
+  await sleep(60);
+  expect(parts.log.phases()).toEqual(['connecting']);
+  expect(parts.link.connection.player).toBeNull();
+  expect(parts.link.connection.receiver.subscriptions).toBe(0);
+  expect(parts.devices.played).toHaveLength(0);
+
+  // What was said before the check is not made up for afterwards either.
+  parts.devices.verified.resolve();
+  await sleep(150);
+  expect(parts.log.phases()).toEqual(['connecting', 'connected']);
+  expect(voicesOf(parts.log).some(({ assistant }) => assistant.speaking)).toBe(false);
+});
+
+test('routes that can not be verified prevent the start', async () => {
+  const parts = setup();
+  await parts.bridge.start();
+  parts.link.ready.resolve();
+  await sleep(5);
+  parts.devices.verified.reject(new Error('nicht sicher bestätigt'));
+  expect(await parts.bridge.stopped).toBe(1);
+  expect(parts.log.texts('message')).toEqual(['nicht sicher bestätigt']);
+  expectStopped(parts);
+});
+
+test('the voice of a participant reaches the assistant and is shown with the name', async () => {
+  const parts = setup(['anna', 'ben']);
+  await connect(parts);
+  const packet = await toOpus(tone(8000));
+  const anna = parts.link.connection.receiver.streams.get('anna');
+  for (let index = 0; index < 15; index++) {
+    anna?.push(packet);
+    await sleep(20);
+  }
+  expect(parts.devices.hasPlayedSound()).toBe(true);
+  const voices = voicesOf(parts.log);
+  expect(voices[0]?.participants.map(({ name }) => name)).toEqual(['Anna', 'Teilnehmer ben']);
+  expect(voices.some(({ participants }) => participants[0]?.speaking)).toBe(true);
+  expect(voices.some(({ participants }) => participants[1]?.speaking)).toBe(false);
+  expect(voices.some(({ assistant }) => assistant.speaking)).toBe(false);
+});
+
+test('the voice of the assistant reaches Discord', async () => {
+  const parts = setup();
+  await connect(parts);
+  for (let index = 0; index < 15; index++) {
+    parts.devices.capture.write(tone(5000));
+    await sleep(20);
+  }
+  expect(parts.link.connection.player).not.toBeNull();
+  expect(voicesOf(parts.log).some(({ assistant }) => assistant.speaking)).toBe(true);
+  expect(parts.devices.hasPlayedSound()).toBe(false);
+});
+
+test('nothing is played any more after the stop', async () => {
+  const parts = setup();
+  await connect(parts);
+  await sleep(50);
+  parts.bridge.stop('auf Wunsch');
+  expect(await parts.bridge.stopped).toBe(0);
+  const played = parts.devices.played.length;
+  parts.devices.capture.write(constantFrame(9000));
+  await sleep(50);
+  expect(parts.devices.played).toHaveLength(played);
+  expect(parts.log.texts('phase').at(-1)).toBe('Bridge beendet: auf Wunsch');
+});
+
+test('only the configured normal voice channel is accepted', async () => {
+  const stage = setup();
+  stage.client.channel.type = ChannelType.GuildStageVoice;
+  await stage.bridge.start();
+  expect(await stage.bridge.stopped).toBe(1);
+  const elsewhere = setup();
+  elsewhere.client.channel.guildId = 'another-guild';
+  await elsewhere.bridge.start();
+  expect(await elsewhere.bridge.stopped).toBe(1);
+  expect(elsewhere.link.joins).toBe(0);
+});
+
+test('errors never contain the token', async () => {
+  const login = setup();
+  login.client.loginError = new Error(`bad ${TOKEN}`);
+  await login.bridge.start();
+  expect(await login.bridge.stopped).toBe(1);
+
+  const joining = setup();
+  await joining.bridge.start();
+  joining.link.ready.reject(new Error(`bad ${TOKEN}`));
+  expect(await joining.bridge.stopped).toBe(1);
+  expect(joining.log.texts('message')).toEqual(['bad [redacted]']);
+  expect(JSON.stringify([login.log.events, joining.log.events])).not.toContain(TOKEN);
+});

@@ -1,0 +1,129 @@
+import { EventEmitter, once } from 'node:events';
+import { PassThrough, Readable, Writable } from 'node:stream';
+import type { AudioPlayer, VoiceConnection } from '@discordjs/voice';
+import { ChannelType, type Client } from 'discord.js';
+import prism from 'prism-media';
+import type { AudioDevices, FailureHandler } from '../../src/devices/audio-devices.ts';
+import type { SpeechSource } from '../../src/discord/participant-listener.ts';
+import type { VoiceLink } from '../../src/discord/voice-link.ts';
+
+/** Encodes one frame as Opus, like the packets that arrive from Discord. */
+export async function toOpus(frame: Buffer): Promise<Buffer> {
+  const encoder = new prism.opus.Encoder({ rate: 48_000, channels: 2, frameSize: 960 });
+  const packet = once(encoder, 'data') as Promise<[Buffer]>;
+  encoder.write(frame);
+  return (await packet)[0];
+}
+
+/** Stand-in for Discord's voice receiver. */
+export class FakeReceiver {
+  readonly speaking = new EventEmitter();
+  readonly streams = new Map<string, Readable>();
+  subscriptions = 0;
+
+  subscribe(userId: string): Readable {
+    this.subscriptions++;
+    const stream = new Readable({ objectMode: true, read() {} });
+    this.streams.set(userId, stream);
+    return stream;
+  }
+
+  asSource(): SpeechSource {
+    return this as unknown as SpeechSource;
+  }
+}
+
+export class FakeConnection extends EventEmitter {
+  readonly receiver = new FakeReceiver();
+  readonly state = { status: 'ready' };
+  player: AudioPlayer | null = null;
+
+  subscribe(player: AudioPlayer): void {
+    this.player = player;
+  }
+
+  destroy(): void {
+    this.state.status = 'destroyed';
+  }
+}
+
+/** Stand-in for a bot that is in one server with one voice channel. */
+export class FakeClient extends EventEmitter {
+  readonly user = { id: 'bot', username: 'Testbot' };
+  readonly channel = {
+    id: 'channel',
+    guildId: 'guild',
+    type: ChannelType.GuildVoice as ChannelType,
+    members: new Map<string, unknown>(),
+  };
+  readonly channels = { fetch: async () => this.channel };
+  isDestroyed = false;
+  loginError: Error | null = null;
+
+  async login(): Promise<void> {
+    if (this.loginError) throw this.loginError;
+    this.emit('clientReady', this);
+  }
+
+  async destroy(): Promise<void> {
+    this.isDestroyed = true;
+  }
+
+  /** Somebody joins, leaves or changes the channel. */
+  move(userId: string, to: string | null): void {
+    const from = this.channel.members.has(userId) ? this.channel.id : null;
+    if (to === this.channel.id) this.channel.members.set(userId, {});
+    else this.channel.members.delete(userId);
+    this.emit('voiceStateUpdate', { channelId: from }, { id: userId, channelId: to });
+  }
+
+  asClient(): Client {
+    return this as unknown as Client;
+  }
+}
+
+export class FakeVoiceLink implements VoiceLink {
+  readonly connection = new FakeConnection();
+  readonly ready = Promise.withResolvers<void>();
+  joins = 0;
+
+  join(): VoiceConnection {
+    this.joins++;
+    return this.connection as unknown as VoiceConnection;
+  }
+
+  waitUntilReady(): Promise<void> {
+    return this.ready.promise;
+  }
+}
+
+/** Stand-in for the audio programs. Keeps everything that would be played. */
+export class FakeDevices implements AudioDevices {
+  readonly capture = new PassThrough();
+  readonly played: Buffer[] = [];
+  readonly playback = new Writable({
+    write: (chunk: Buffer, _, done) => {
+      this.played.push(chunk);
+      done();
+    },
+  });
+  readonly verified = Promise.withResolvers<void>();
+  readonly ready = this.verified.promise;
+  isOpen = false;
+  isClosed = false;
+  fail: FailureHandler = () => {};
+
+  open = (_: unknown, onFailure: FailureHandler): AudioDevices => {
+    this.isOpen = true;
+    this.fail = onFailure;
+    return this;
+  };
+
+  close(): void {
+    this.isClosed = true;
+  }
+
+  hasPlayedSound(): boolean {
+    return this.played.some((frame) => frame.some((byte) => byte !== 0));
+  }
+}
