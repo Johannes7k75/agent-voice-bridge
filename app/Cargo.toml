@@ -1,0 +1,23 @@
+[package]
+name = "dot-voice-bridge-app"
+version = "0.3.0"
+edition = "2024"
+description = "Fenster für die Dot Voice Bridge"
+publish = false
+
+[dependencies]
+anyhow = "1"
+async-channel = "2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+gpui-kit = "1.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+gpui-kit = { version = "1.2", features = ["test-support"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# The window waits for the bridge most of the time, so a small and quickly built program is enough.
+[profile.release]
+debug = false
+strip = true
