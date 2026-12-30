@@ -1,21 +1,41 @@
 #!/usr/bin/env bash
+# Creates or removes the two virtual audio devices for ChatGPT. They exist until the next login.
+# Default devices are never changed.
 set -euo pipefail
-# Only temporary per-user PipeWire/PulseAudio sinks. No default device changes.
+
+create_sink() {
+  local name=$1 label=$2
+  if pactl list short sinks | cut -f2 | grep -Fxq "$name"; then
+    echo "Schon vorhanden: $label"
+    return
+  fi
+  pactl load-module module-null-sink "sink_name=$name" "sink_properties=device.description=$label" >/dev/null
+  echo "Angelegt: $label"
+}
+
+setup() {
+  create_sink dot_bridge_out Dot_Output
+  create_sink dot_bridge_in Dot_Microphone
+  echo
+  echo 'Ausgabe von ChatGPT:  Dot_Output'
+  echo 'Mikrofon von ChatGPT: Monitor von Dot_Microphone'
+}
+
+# Matches only the two exact names created above.
+cleanup() {
+  pactl list short modules |
+    awk '$2 == "module-null-sink" && /(^|[[:space:]])sink_name=dot_bridge_(out|in)([[:space:]]|$)/ { print $1 }' |
+    while read -r module_id; do
+      pactl unload-module "$module_id"
+      echo "Entfernt: Modul $module_id"
+    done
+}
+
 case "${1:-setup}" in
- setup)
-  for name in dot_bridge_out dot_bridge_in; do
-   if pactl list short sinks | cut -f2 | grep -Fxq "$name"; then echo "Already exists: $name"; continue; fi
-   if [ "$name" = dot_bridge_out ]; then label=Dot_Output; else label=Dot_Microphone; fi
-   pactl load-module module-null-sink sink_name="$name" sink_properties=device.description="$label" >/dev/null
-  done
-  echo 'Dot output -> Dot_Output; Dot microphone -> Monitor of Dot_Microphone.'
-  echo 'Bridge capture dot_bridge_out.monitor; playback dot_bridge_in.'
-  pactl list short sinks
-  pactl list short sources
-  ;;
- cleanup)
-  # Match only the two exact module-owned sink names created above.
-  pactl list short modules | awk '$2=="module-null-sink" && $0 ~ /(^|[[:space:]])sink_name=dot_bridge_(out|in)([[:space:]]|$)/ {print $1}' | while read -r id; do pactl unload-module "$id"; done
-  ;;
- *) echo "Usage: $0 setup|cleanup" >&2; exit 2;;
+  setup) setup ;;
+  cleanup) cleanup ;;
+  *)
+    echo "Aufruf: $0 setup|cleanup" >&2
+    exit 2
+    ;;
 esac
