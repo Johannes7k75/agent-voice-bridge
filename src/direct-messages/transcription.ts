@@ -1,0 +1,88 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { isMissingProgram, runProgram } from '../shared/programs.ts';
+import type { DiscordAttachment } from './discord-api.ts';
+
+const DISCORD_HOSTS = ['cdn.discordapp.com', 'media.discordapp.net'];
+const MAX_BYTES = 25e6;
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+const CONVERT_TIMEOUT_MS = 60_000;
+const TRANSCRIBE_TIMEOUT_MS = 180_000;
+
+type RunProgram = typeof runProgram;
+type Download = (url: URL, init: RequestInit) => Promise<Pick<Response, 'ok' | 'arrayBuffer'>>;
+
+/** Turns a voice message into text on this computer. The audio is deleted afterwards. */
+export async function transcribe(
+  file: Pick<DiscordAttachment, 'url' | 'size'>,
+  { download = fetch, run = runQuietly }: { download?: Download; run?: RunProgram } = {},
+): Promise<string> {
+  const url = new URL(file.url);
+  if (url.protocol !== 'https:' || !DISCORD_HOSTS.includes(url.hostname)) {
+    throw new Error('Die Audiodatei liegt nicht bei Discord.');
+  }
+  if (file.size > MAX_BYTES) throw new Error('Die Audiodatei ist größer als 25 MB.');
+
+  const directory = await mkdtemp(join(tmpdir(), 'dot-voice-bridge-dm-'));
+  try {
+    const original = join(directory, 'input');
+    const wav = join(directory, 'input.wav');
+    await writeFile(original, await downloadAudio(url, download));
+    await run('ffmpeg', convertArgs(original, wav), CONVERT_TIMEOUT_MS).catch(() => {
+      throw new Error('ffmpeg konnte die Audiodatei nicht umwandeln.');
+    });
+    const result = await run(
+      'handy',
+      ['--transcribe-file', wav, '--json'],
+      TRANSCRIBE_TIMEOUT_MS,
+    ).catch(() => {
+      throw new Error('handy konnte die Audiodatei nicht in Text umwandeln.');
+    });
+    return parseTranscript(result);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+async function downloadAudio(url: URL, download: Download): Promise<Uint8Array> {
+  const response = await download(url, {
+    redirect: 'error',
+    signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+  }).catch(() => null);
+  if (!response?.ok) throw new Error('Die Audiodatei konnte nicht geladen werden.');
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** ffmpeg may read only this one file and never open a network address named inside it. */
+function convertArgs(input: string, output: string): string[] {
+  return [
+    ...['-hide_banner', '-loglevel', 'error', '-nostdin', '-protocol_whitelist', 'file'],
+    ...['-i', input, '-vn', '-ar', '16000', '-ac', '1', output],
+  ];
+}
+
+function parseTranscript(output: string): string {
+  let text: unknown;
+  try {
+    ({ text } = JSON.parse(output) as { text?: unknown });
+  } catch {
+    // Reported below.
+  }
+  if (typeof text !== 'string') throw new Error('handy hat keinen Text geliefert.');
+  return text.trim();
+}
+
+/** `quiet-run` keeps the work away from a running game; without it the program runs normally. */
+async function runQuietly(
+  program: string,
+  args: readonly string[],
+  timeoutMs?: number,
+): Promise<string> {
+  try {
+    return await runProgram('quiet-run', [program, ...args], timeoutMs);
+  } catch (error) {
+    if (!isMissingProgram(error)) throw error;
+    return runProgram(program, args, timeoutMs);
+  }
+}
