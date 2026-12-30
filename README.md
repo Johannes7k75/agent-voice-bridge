@@ -1,172 +1,249 @@
-# Dot Voice Bridge 0.2.0 — Discord-Prototyp
+# Dot Voice Bridge
 
-Ziel: zwei Menschen und ihre vorhandenen ChatGPT-Dots als vier sichtbare Teilnehmer in **einem privaten Discord-Sprachkanal**. Beide Menschen sprechen wie gewohnt über ihr eigenes Discord-Konto. Die beiden Dots laufen in ihren normalen ChatGPT-Sprachsitzungen; je ein lokaler Bot übersetzt zwischen den virtuellen Audiogeräten und Discord. Kein zusätzlicher OpenAI-API-Key, keine Benutzerkonto-Automatisierung und keine Änderung an ChatGPT.
+Bringt die Sprachanrufe von **ChatGPT** und **Claude** in einen privaten **Discord-Sprachkanal**. Menschen sprechen ganz normal mit ihrem Discord-Konto, der Assistent nimmt als Bot teil. Alles läuft auf dem eigenen Rechner: kein API-Schlüssel, keine Änderung an den Apps, keine Aufnahmen.
 
-**Status:** Prototyp. PCM-Pufferung, Mix-minus, Teilnehmerfilter, Opus und installierte DAVE-Abhängigkeit wurden mit synthetischen Testdaten geprüft. Noch kein echter Discord-Call mit zwei Bot-Tokens, kein tatsächliches Windows-Audiogerät und kein Dot-Voice-End-to-End-Test. Discords Voice-Receive-Schnittstelle ist nicht offiziell stabil dokumentiert; auch DAVE-Sitzungswechsel können in Bibliotheken Probleme verursachen. Die Bridge verwendet `@discordjs/voice 0.19.2` mit DAVE (`@snazzah/davey`), da normale Discord-Voice-Channels seit März 2026 verschlüsselt sein müssen. Sie versucht nicht, Verschlüsselung zu umgehen. Die Dots können sich gegenseitig unterbrechen; die normale ChatGPT-Spracherkennung und Turn-Taking bleiben unverändert. Kein Dauerbetrieb garantiert.
-
-## 1. Architektur
+<img src="docs/window.png" alt="Das Fenster während eines Anrufs" width="360">
 
 ```text
- Mensch A ── normaler Discord-Client ─┐
- Mensch B ── normaler Discord-Client ─┼─ gemeinsamer privater Discord-Kanal
- Bot Miča ───────────────────────────┤
- Bot Kollege-Dot ─────────────────────┘
-
- Pro Rechner (zwei getrennte lokale Audiopfade):
- Dot-Ausgabe → virtuelles Gerät A → Bridge-Capture → eigener Bot
- Discord (alle anderen freigegebenen Teilnehmer) → Bridge-Mix →
- virtuelles Gerät B → Dot-Mikrofon
+Stimme des Assistenten ─→ virtuelles Gerät ─→ Bridge ─→ Bot ─→ Discord
+Mikrofon des Assistenten ←─ virtuelles Gerät ←─ Bridge ←─ alle anderen im Kanal
 ```
 
-Jeder Rechner führt genau **eine** Bridge mit **seinem** Bot-Token aus. Beide Bridges benutzen denselben Git-/ZIP-Code. Die Audio-Geräte A/B dürfen nicht miteinander gekoppelt werden. Der normale Discord-Client bleibt auf dem echten Mikrofon und Kopfhörer; die Dot-Sitzung läuft vorzugsweise in einem separaten Browser/Browserprofil. So dürft ihr alle vier sprechen und hören. Kopfhörer verhindern akustische Rückkopplung.
+Der Assistent hört alle freigegebenen Personen, aber nie sich selbst.
 
-## 2. Zustimmung, Kosten und Zugang
+## Schnellstart (Linux)
 
-Discord-Audio wird live an die jeweilige ChatGPT-Sprachsitzung weitergegeben. Nutzt einen eigenen, privaten Voice-Channel, nur für die zwei nachweislich einwilligenden Menschen und zwei Bots. Kein Audio von anderen Personen ohne ausdrückliche Zustimmung weiterleiten. Discord und ChatGPT verarbeiten Audio nach ihren eigenen Bedingungen; die Bridge speichert kein Gesprächsaudio, hat kein Telemetrie-Modul und schreibt keine Gesprächsinhalte oder Tokens in Logs. Sie puffert kurz im RAM. Die Bridge stoppt, wenn nicht freigegebene Teilnehmer den Kanal betreten; Discord-Kanalrechte sollten den Kanal zusätzlich auf die vier Konten beschränken. Die Bots brauchen keine Administratorrechte und keine Message-Content-Privileged-Intents.
-
-Kein separater OpenAI-API-Aufruf; die gewöhnlichen ChatGPT-Sprachlimits gelten weiterhin. Discord-Bot-Konto und Node-Bibliotheken sind ohne API-Billing für diesen Einsatz nutzbar. Voicemeeter Banana ist Donationware; siehe Hersteller.
-
-### Zwei Discord-Apps erstellen (einer von euch braucht die Server-Admin-Rechte)
-
-1. Öffnet [Discord Developer Portal](https://discord.com/developers/applications). Erstellt zwei Apps mit eindeutigen Namen, z. B. `Miča` und `Kollege-Dot`.
-2. Unter Bot den offiziellen Bot-Token erzeugen bzw. anzeigen/resetten. Token lokal behalten, getrennt für jeden Rechner. Keine normalen Benutzer-Tokens, keine ChatGPT-Passwörter, keine Tokens in einen Chat senden. Bei versehentlicher Offenlegung sofort rotieren.
-3. Unter Installation/OAuth2 einen Guild Install mit Scope `bot` und den minimalen Rechten **View Channel, Connect, Speak** auswählen. Öffnet den Install-Link und ladet beide Bots auf euren eigenen Server ein; wenn nötig, muss der Server-Admin den Schritt selbst bestätigen. Kein Administratorrecht.
-4. Erstellt einen normalen privaten Voice-Channel, keine Stage. Erlaubt Zugriff nur euren beiden Konten und den beiden Bots. Schaltet in Discord unter Einstellungen → Erweitert den Entwicklermodus ein. Kopiert Server-ID, Kanal-ID, beide menschliche Benutzer-IDs und beide Bot-Benutzer-IDs; IDs sind nicht geheim. Die andere Bot-ID ist je Rechner verschieden.
-5. Beide Menschen stimmen der Weiterleitung an die Dots zu. Die Bridge startet ohne `CONSENT_CONFIRMED=yes` nicht.
-
-Discord: [Bots und Setup](https://docs.discord.com/developers/bots/overview), [Voice-Verbindung und DAVE](https://docs.discord.com/developers/topics/voice-connections), [E2EE für Voice](https://support.discord.com/hc/de/articles/38025123604631-Mindestanforderungen-an-die-Client-Version-f%C3%BCr-den-Sprachchat).
-
-## 3. CachyOS / Arch Linux
-
-Voraussetzungen: Node.js ≥22.12, npm, laufendes PipeWire mit PipeWire-Pulse, `pactl`, `parec`, `pacat`, `pavucontrol`. Prüfen, bevor ihr installiert: `node -v; command -v pactl parec pacat pavucontrol; pactl info`. Auf Arch kommen die Pulse-CLI-Programme meist aus `libpulse`; falls wirklich nötig, installiere nach eigener Freigabe die fehlenden Pakete über pacman (nicht das funktionierende PipeWire-System ersetzen).
+Gebraucht werden [Bun](https://bun.com) ab 1.5, PipeWire mit `pipewire-pulse` und für Namensansagen `espeak-ng` und `ffmpeg`. Das Fenster braucht zum Bauen zusätzlich [Rust](https://rustup.rs).
 
 ```bash
-cd dot-voice-bridge
-npm ci
-npm test
-bash scripts/linux-audio.sh setup
-cp .env.example .env
-chmod 600 .env
-npm run doctor
+bun install
+cp .env.claude.example .env.claude   # für Claude
+cp .env.example .env                 # für ChatGPT
+chmod 600 .env .env.claude
+bun run doctor                       # zeigt, ob noch etwas fehlt
 ```
 
-1. Im normalen Discord-Client echte Kopfhörer und physisches Mikrofon wählen. Nicht die virtuellen Geräte.
-2. Dot-Sprachchat in einem separaten Browser starten. In `pavucontrol` unter **Wiedergabe** dessen Audiostream auf `Dot_Output` umstellen. Unter **Aufnahme** dessen Mikrofon auf den Monitor von `Dot_Microphone` (`dot_bridge_in.monitor`) stellen. Das ist *nicht* die Hardware-Aufnahme des Benutzers. Gegebenenfalls im Browser die Mikrofon-Berechtigung erteilen und den Call nach Umstellung neu starten. Die Auswahl nur für den Dot-Stream treffen, keine systemweiten Standardgeräte ändern.
-3. Bridge-Einstellungen lokal in `.env` vervollständigen. `AUDIO_BACKEND=pulse`, `CAPTURE_DEVICE=dot_bridge_out.monitor`, `PLAYBACK_DEVICE=dot_bridge_in`. Die beiden menschlichen IDs und die **andere** Bot-ID in `ALLOWED_USER_IDS` (kommagetrennt). Eigener Bot wird immer ausgeschlossen. `CONSENT_CONFIRMED=yes` nur bei vorliegender Zustimmung.
-4. In den vereinbarten Discord-Kanal wechseln, dann `npm start` in der Bridge. Strg+C trennt den Bot. Der Bot sendet nur den speziellen Dot-Output; nicht das Mikrofon oder den sonstigen Desktop-Ton. Die Dot-Mikrofonquelle empfängt nur die Discord-Mischung ohne den eigenen Bot.
-5. Zum Rückbau erst Bridge und Dot-Call beenden, Audio-Routing in `pavucontrol` zurückstellen, dann `bash scripts/linux-audio.sh cleanup`. Es entfernt nur die beiden namentlich angelegten Null-Sinks, nicht andere Geräte.
+Danach die Einstellungen ausfüllen, siehe [Einrichtung](#einrichtung), und starten:
 
-### Claude Desktop (separater, experimenteller Modus)
-
-Nur für die offizielle Linux-Desktop-App `claude-desktop`, nicht den Browser. Miča verwendet weiter `npm run discord-mode` und `.env`. Claude bekommt `.env.claude`, zwei eigene temporäre PipeWire-Geräte und dieselbe Teilnehmer-/Audio-Schutzlogik. Die Modi nicht gleichzeitig starten. Kein Bot oder Routing wird durch den lesenden Probe-Befehl gestartet:
-
-```sh
-npm run claude-probe   # bei geöffnetem Claude-Sprachanruf; nur Audio-Metadaten
+```bash
+bun run app                          # Fenster
+bun run claude-mode                  # oder direkt im Terminal
 ```
 
-Für einen echten Test (erst wenn der Nutzer dafür bereit ist):
+## Befehle
 
-1. Einen eigenen Bot für Claude in Discord erstellen und ihm im privaten Sprachkanal nur Kanal ansehen, Verbinden und Sprechen erlauben. Einen eigenen Token ausschließlich lokal in `.env.claude` eintragen. Kanal und Teilnehmerliste kontrollieren. Alle Anwesenden müssen der Weiterleitung an **Claude/Anthropic** ausdrücklich zustimmen; erst dann `CONSENT_CONFIRMED=yes` setzen. Der Miča-Token und `.env` bleiben unverändert.
-2. In Nativecast, sofern aktiv, Claude Desktop sowie Claude_Output und Claude_Microphone aus der Audiofreigabe ausschließen; bei OpenXLR nur Claude Desktop gegebenenfalls auf Not Managed setzen. Normalen Discord-Client, Headset und Standardgeräte unverändert lassen.
-3. `npm run claude-mode` ausdrücklich starten. Einen regulären Claude-Sprachanruf starten und gegebenenfalls Claude kurz antworten lassen. Der Modus wartet bis zu fünf Minuten auf einen eindeutigen aktiven Claude-Ein-/Ausgang. Er erstellt und entfernt die eigenen virtuellen Geräte erst beim tatsächlichen Test. Bei Verbindungsänderungen oder zusätzlichen Audioabgriffen stoppt er; beim Beenden stellt er die ursprünglichen Links wieder her. Strg+C beendet ihn ebenfalls.
+| Befehl                 | Was er tut                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `bun run app`          | Öffnet das Fenster zum Starten, Stoppen und Zusehen                               |
+| `bun run claude-mode`  | Begleitet einen Sprachanruf in Claude Desktop (Linux)                             |
+| `bun run discord-mode` | Begleitet einen Sprachanruf in der ChatGPT-App (Linux)                            |
+| `bun run start`        | Verbindet die in `.env` eingestellten Audiogeräte, bis man stoppt                 |
+| `bun run claude-probe` | Zeigt nur, ob ein Claude-Anruf erkannt wird                                       |
+| `bun run claude-dm …`  | [Direktnachrichten an Claude](#direktnachrichten-an-claude) lesen und beantworten |
+| `bun run mcp-server`   | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet       |
+| `bun run doctor`       | Prüft Einstellungen, Programme und Audiogeräte                                    |
 
-Die Erkennung und Stereo-/Mono-Zuordnung sind synthetisch getestet. Ein echter Claude-Desktop-Anruf wurde am 28.12.2026 mit vier direkten PipeWire-Links und komplettem Rückbau lokal verifiziert; der Discord-End-to-End-Test steht noch aus. Der Probe-Modus zeigt die tatsächlichen Stream-Namen ohne Audioinhalte zu lesen, aufzuzeichnen oder weiterzuleiten.
+Strg+C beendet jeden Befehl sauber. Es darf immer nur eine Bridge laufen.
 
-### Direktnachrichten an Claude
+**Die beiden Modi** warten höchstens fünf Minuten auf einen eindeutigen Anruf, verbinden nur dessen Ton mit der Bridge und stellen am Ende alles wieder her. Sie enden beim Auflegen, bei jeder Änderung der Audiowege und spätestens nach zwei Stunden.
 
-Claude kann Direktnachrichten an seinen Bot (`.env.claude`) lesen und dem Absender einen Status schicken. Das braucht keinen Sprachanruf und stört einen laufenden nicht. Gelesen werden nur Nachrichten der Personen aus `SPEAKER_LABELS`. Der Aufruf geht aus jedem Ordner:
+**Das Fenster** startet dieselben Befehle. Wird es geschlossen oder stürzt es ab, beendet sich die Bridge und räumt auf.
 
-```sh
-node ~/Projects/dot-voice-bridge/src/claude-dm.mjs check              # neue Nachrichten ausgeben
-node ~/Projects/dot-voice-bridge/src/claude-dm.mjs wait --timeout 60  # höchstens 60 Minuten auf eine warten
-node ~/Projects/dot-voice-bridge/src/claude-dm.mjs status ID started  # „Ich arbeite jetzt dran.“
-node ~/Projects/dot-voice-bridge/src/claude-dm.mjs status ID update "Die Tests laufen noch."
-node ~/Projects/dot-voice-bridge/src/claude-dm.mjs status ID done "Der Plan ist umgesetzt."
-node ~/Projects/dot-voice-bridge/src/claude-dm.mjs status ID failed "Der Build bricht ab."
-```
+## Schutzregeln
 
-- `check` und `wait` geben je Nachricht eine JSON-Zeile aus: `id`, `from`, `mayAssignWork`, `time`, `text` und `attachments`. Jede Nachricht kommt nur einmal, auch wenn mehrere Claude-Sitzungen laufen. Beim allerersten Abruf zählt alles vor der letzten Nachricht des Bots als erledigt.
-- `wait` endet bei der ersten neuen Nachricht. Claude startet es im Hintergrund, wird dadurch geweckt und ruft es danach wieder auf. Der Listener von discord.js meldet neue Nachrichten sofort; solange er läuft, ist der Bot online. Zur Sicherheit wird zusätzlich alle fünf Minuten nachgesehen, ohne Listener alle 20 Sekunden.
-- Sprachnachrichten stehen als `transcript` dabei. Dafür werden `ffmpeg` und `handy` gebraucht; alles läuft lokal und die Audiodatei wird danach gelöscht. Klappt es nicht, steht der Grund in `transcriptError`. Andere Anhänge werden nur mit Name, Typ, Größe und Link genannt.
-- `started` sowie `done` oder `failed` gehen je Nachricht nur einmal hinaus, `update` beliebig oft.
+Die Bridge beendet sich lieber einmal zu viel, als Ton falsch weiterzugeben:
 
-**Wer Claude Arbeit geben darf:** nur wer mit seiner ID in `DM_TASK_USER_IDS` (`.env.claude`) steht. Ohne Eintrag darf es niemand. Wer dort steht, bekommt auch die Statusmeldungen; an alle anderen verweigert `status` das Senden. Ihre Nachrichten erscheinen mit `mayAssignWork: false` und sind für Claude nur zur Kenntnis. Auch ein Auftrag von der Liste ersetzt keine Freigabe des Nutzers: Veröffentlichen, Löschen, Zugangsdaten, geänderte Rechte und Nachrichten an Dritte muss er selbst in der Sitzung bestätigen.
+- **Zustimmung:** Ohne `CONSENT_CONFIRMED=yes` startet nichts. Der Eintrag gilt je Assistent und erst, wenn alle Teilnehmer der Weiterleitung an ChatGPT oder an Claude zugestimmt haben.
+- **Teilnehmerliste:** Betritt jemand den Kanal, der nicht in `ALLOWED_USER_IDS` steht, verlässt der Bot ihn sofort. Dasselbe gilt, wenn der Bot verschoben wird.
+- **Audiowege (Linux):** Ton fließt erst, wenn die echten Verbindungen mehrmals hintereinander geprüft sind. Danach wird viermal je Sekunde nachgesehen. Greift ein anderes Programm den Ton ab oder leitet ihn um, ist Schluss.
+- **Kein Wiederverbinden:** Reißt die Verbindung ab, bleibt der Bot weg, bis jemand die Bridge neu startet.
+- **Keine Inhalte:** Gesprochenes, Nachrichtentexte und Tokens stehen nie in Ausgaben oder Dateien. Ton liegt nur kurz im Arbeitsspeicher.
+- **Getrennte Einstellungen:** Jeder Assistent liest ausschließlich seine eigene Datei. Umgebungsvariablen zählen nicht. Einzige Ausnahme: `CLAUDE_CALL_CONSENT=yes` bestätigt die Zustimmung für genau einen Claude-Anruf.
 
-`.dm-state.json` merkt sich nur IDs und den gemeldeten Status, keine Texte.
+## Einrichtung
 
-### Nativecast parallel verwenden (Linux)
+### Discord-Bot
 
-Nativecast darf weiterhin Spiel- und Desktop-Audio übertragen, aber nicht die Dot-/Discord-Tonwege. Im Nativecast-Profil unter „Ganzes System ohne“ **Discord**, **ChatGPT**, **Discord Dot Voice Bridge**, **Dot_Output** und **Dot_Microphone** ausschließen. Bestehende Ausschlüsse beibehalten. Die beiden Dot-Geräte sind Kanäle/Geräte, nicht Anwendungen. Nach einer Änderung des gespeicherten Profils Nativecast neu öffnen und das Profil auswählen; eine bereits gestartete Freigabe neu starten. Bei „Nur“ ausschließlich die gewünschten Spiel-/Audioquellen auswählen.
+1. Im [Discord Developer Portal](https://discord.com/developers/applications) je Assistent eine eigene App anlegen und unter „Bot“ den Token erzeugen. Der Token gehört nur in die Einstellungsdatei, nie in einen Chat. Bei Verdacht sofort erneuern. Niemals den Token eines Nutzerkontos verwenden.
+2. Unter „Installation“ einen Guild Install mit dem Scope `bot` und nur diesen Rechten wählen: **View Channel, Connect, Speak**. Den Link öffnen und den Bot einladen. Administratorrechte und Privileged Intents braucht er nicht.
+3. Einen normalen privaten Sprachkanal anlegen (keine Stage), den nur die vorgesehenen Konten und Bots sehen.
+4. In Discord unter Einstellungen → Erweitert den Entwicklermodus einschalten. Danach lassen sich Server-, Kanal- und Benutzer-IDs per Rechtsklick kopieren.
 
-Die PipeWire-Wiedergabe der Bridge meldet sich als `Discord Dot Voice Bridge`, damit Nativecast sie bereits über den üblichen Discord-Ausschluss erkennt. Die Sicherheitsprüfung bleibt aktiv und trennt bei unerwarteten Audioverbindungen weiterhin den Bot. Nicht die Prüfung abschalten, sondern den Audioabgriff korrigieren.
+### Einstellungen
 
-## 4. Windows (Kollege)
+ChatGPT nutzt `.env`, Claude nutzt `.env.claude`.
 
-Voraussetzungen: Node.js ≥22.12 mit npm, Python 3 (3.12 empfohlen), Voicemeeter **Banana**. [Offizieller Download](https://vb-audio.com/Voicemeeter/banana.htm). Installation/Treiberänderung und ggf. Neustart brauchen die Erlaubnis des Windows-Besitzers. Bei der Einrichtung keine globale Windows-Audiokonfiguration überschreiben. [Hersteller-Handbuch, Routing B1/B2](https://vb-audio.com/Voicemeeter/VoicemeeterBanana_UserManual.pdf).
+| Eintrag                                  | Bedeutung                                                                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `DISCORD_BOT_TOKEN`                      | Token des eigenen Bots                                                                                                |
+| `DISCORD_GUILD_ID`, `DISCORD_CHANNEL_ID` | Server und Sprachkanal                                                                                                |
+| `ALLOWED_USER_IDS`                       | Alle erlaubten Menschen und anderen Bots, mit Komma getrennt                                                          |
+| `CONSENT_CONFIRMED`                      | `yes`, sobald alle zugestimmt haben                                                                                   |
+| `AUDIO_BACKEND`                          | `pipewire` (für beide Modi nötig), `pulse` oder `windows`                                                             |
+| `CAPTURE_DEVICE`, `PLAYBACK_DEVICE`      | Audiogeräte; die Vorlagen enthalten die passenden für Linux                                                           |
+| `SPEAKER_LABELS`                         | Namen als `ID:Name`, mit Komma getrennt                                                                               |
+| `SPEAKER_TAGS`                           | `yes`: Der Assistent hört vor jedem Sprecherwechsel den Namen. Die Ansage entsteht offline und geht nicht an Discord. |
+| `DM_TASK_USER_IDS`                       | Wer Claude per Direktnachricht Arbeit geben darf                                                                      |
 
-Nach Entpacken im PowerShell-Terminal im Projektordner:
+### Claude Desktop unter Linux
+
+Nur für die App `claude-desktop`, nicht für den Browser. Die Audiogeräte `Claude_Output` und `Claude_Microphone` entstehen beim Start und verschwinden am Ende.
+
+1. `bun run claude-mode` oder im Fenster „Claude“ starten.
+2. In Claude Desktop einen Sprachanruf beginnen und Claude gegebenenfalls kurz antworten lassen, damit seine Stimme erkannt wird.
+
+### ChatGPT-App unter Linux
+
+1. Einmal je Anmeldung `bash scripts/linux-audio.sh setup` ausführen. Das legt `Dot_Output` und `Dot_Microphone` an; `cleanup` entfernt sie wieder.
+2. In `.env` `AUDIO_BACKEND=pipewire` setzen.
+3. `bun run discord-mode` oder im Fenster „ChatGPT“ starten und den Sprachanruf beginnen.
+
+### ChatGPT im Browser unter Linux
+
+Hier ordnet man den Ton selbst zu, die Bridge läuft mit `bun run start` oder im Fenster unter „Manuell“.
+
+1. Die Geräte wie oben mit `scripts/linux-audio.sh setup` anlegen.
+2. ChatGPT in einem eigenen Browserfenster starten. In `pavucontrol` unter „Wiedergabe“ dessen Ton auf `Dot_Output` stellen und unter „Aufnahme“ dessen Mikrofon auf den Monitor von `Dot_Microphone`. Standardgeräte nicht ändern.
+3. Den normalen Discord-Client auf dem echten Mikrofon und Kopfhörer lassen.
+
+### Zwei Assistenten im selben Kanal
+
+Jeder Rechner führt eine Bridge mit eigenem Bot aus. Beide Seiten tragen die ID des jeweils anderen Bots in `ALLOWED_USER_IDS` ein. Am besten erst mit einem Bot testen, dann mit beiden. Reden sich die Assistenten gegenseitig ins Wort, hilft die Bitte, nur zu antworten, wenn sie angesprochen werden.
+
+### Neben OpenXLR und Nativecast
+
+- In **OpenXLR** nur ChatGPT oder Claude auf „Not Managed“ stellen, wenn die App ihre Verbindung nicht behält.
+- In **Nativecast** unter „Ganzes System ohne“ diese Quellen ausschließen: Discord, ChatGPT, Claude Desktop, `Discord Dot Voice Bridge`, `Dot_Output`, `Dot_Microphone`, `Claude_Output`, `Claude_Microphone`. Danach die Freigabe neu starten.
+
+Meldet die Bridge einen zusätzlichen Abgriff, bitte die Freigabe ändern und nicht die Prüfung.
+
+### Windows
+
+Unter Windows gibt es die manuelle Bridge, im Terminal und im Fenster. Gebraucht werden [Bun](https://bun.com) ab 1.5, Python 3 und [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm).
 
 ```powershell
-npm ci
+bun install
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-npm test
 Copy-Item .env.example .env
-npm run doctor
+bun run doctor
 ```
 
-In Voicemeeter Banana ggf. **A1** auf die eigenen Kopfhörer stellen, damit die Engine läuft. Die zwei virtuellen Eingangs-Strips separat konfigurieren:
+In Voicemeeter Banana zwei getrennte Wege einrichten und auf beiden Strips alle anderen Tasten ausschalten:
 
-| Audiostrom | Virtueller Windows-Playback-Endpunkt | Voicemeeter-Routing | Virtueller Aufnahme-Endpunkt |
-|---|---|---|---|
-| Dot spricht | Voicemeeter Input (VAIO) | **nur B1** | Voicemeeter Out B1 / Voicemeeter Output |
-| Bridge spielt Discord-Empfang | Voicemeeter AUX Input | **nur B2** | Voicemeeter Out B2 / Voicemeeter AUX Output |
+| Ton                      | Ausgabegerät             | Taste      | Aufnahmegerät      |
+| ------------------------ | ------------------------ | ---------- | ------------------ |
+| ChatGPT spricht          | Voicemeeter Input (VAIO) | nur **B1** | Voicemeeter Out B1 |
+| Bridge spielt Discord ab | Voicemeeter AUX Input    | nur **B2** | Voicemeeter Out B2 |
 
-Auf diesen beiden Strips jeweils *alle anderen* Bus-Tasten ausschalten, insbesondere B2 am ersten und B1 am zweiten. Keine Hardware-Mikrofon-Strips in B1/B2 mischen. Die normalen menschlichen Discord-Lautsprecher und Mikrofone bleiben physisch. Der Mensch hört den Bot über seinen normalen Discord-Client, nicht durch A1-Monitoring des Dot-Outputs.
+1. Im Windows-Lautstärkemixer den Browser mit ChatGPT auf `Voicemeeter Input` ausgeben lassen und dort als Mikrofon `Voicemeeter Out B2` wählen. Am besten einen eigenen Browser nur dafür nehmen.
+2. `bun run doctor` zeigt die Audiogeräte mit Nummern. In `.env` eintragen: `AUDIO_BACKEND=windows`, `CAPTURE_DEVICE` mit der Nummer von Out B1 und `PLAYBACK_DEVICE` mit der Nummer von AUX Input, möglichst die WASAPI-Variante mit zwei Kanälen und 48 kHz. Die Nummern können sich nach einem Neustart ändern.
+3. Den normalen Discord-Client auf dem echten Mikrofon und Kopfhörer lassen.
+4. `bun run start` ausführen. Für das Fenster (`bun run app`) zusätzlich [Rust](https://rustup.rs) mit den Visual Studio Build Tools installieren.
 
-1. In Windows Einstellungen → System → Sound → Lautstärkemixer den Dot-Browser auf `Voicemeeter Input` als Ausgabe routen. Im Browser für den Dot als Mikrofon `Voicemeeter Out B2` / `Voicemeeter AUX Output` wählen. Wenn der Browser die Auswahl nicht im Call anbietet, die per-App Eingabe oder die Website-Mikrofoneinstellung verwenden; möglicherweise muss der Call neu gestartet werden. Ein Browser nur für den Dot verhindert, dass andere Browser-Tabs übertragen werden. Discord-App auf echten Kopfhörer/Mikrofon lassen.
-2. `npm run doctor` zeigt die PortAudio-Geräte mit **numerischen IDs**; wählt ausdrücklich Aufnahme B1 und Ausgabe AUX Input, möglichst WASAPI-Varianten mit 2 Kanälen und 48 kHz. Die Indizes unterscheiden sich je Rechner und können sich nach Neustart ändern. In `.env` auf `AUDIO_BACKEND=windows` umstellen, `CAPTURE_DEVICE=<B1-Aufnahmeindex>`, `PLAYBACK_DEVICE=<AUX-Playbackindex>` (ohne spitze Klammern). `PYTHON` ist optional, standardmäßig `.venv\Scripts\python.exe`. Nicht die echten Mikrofone oder den normalen Desktop auswählen.
-3. Die IDs und den **eigenen Bot-Token** lokal in `.env` ergänzen. Teilnehmerliste wie unter Punkt 2. `CONSENT_CONFIRMED=yes` nach Zustimmung.
-4. In Discord den privaten Kanal betreten, Dot-Call öffnen, `npm start` im Projektordner. Der Bot verbindet sich. Strg+C stoppt ihn. Kein automatischer Reconnect.
-5. Beim Beenden Dot-Call schließen, Bridge stoppen und die bisherigen per-App Audiogeräte wiederherstellen. Voicemeeter kann weiter installiert bleiben; die Konfiguration kann bei Bedarf gespeichert werden.
+Die Prüfung der Audiowege während des Anrufs gibt es nur unter Linux. Unter Windows bitte vorher selbst kontrollieren, dass nur ChatGPT über B1 läuft. [PROMPT-WINDOWS.md](PROMPT-WINDOWS.md) enthält einen fertigen Auftrag, mit dem ein Assistent beim Einrichten hilft.
 
-Falls PortAudio einen Gerätefehler meldet: erst `npm run doctor`, 48-kHz-Format und die tatsächlichen B1-/AUX-Endpunkte prüfen. Keine echten Mikrofone als Workaround aktivieren. Wenn der Dot in der Browser-Sitzung keine virtuellen Ein-/Ausgänge unterstützt, dort stoppen statt die Integration als funktionsfähig zu behaupten.
+## Dazwischensprechen
 
-## 5. Gemeinsamer Test (wichtig)
+Alle Werte sind optional, in Klammern steht der Standard.
 
-1. Zunächst nur ein Bot auf einem Rechner, beide Menschen im Kanal. Überprüft, dass der Dot nicht den gesamten Desktop, sondern ausschließlich den eigenen Dot-Output sendet. Der Dot hört die andere Person, nicht sich selbst. Beide Menschen hören ihn im normalen Discord. Prüft dabei ausdrücklich Einwilligung und dass keine weiteren Teilnehmer im Kanal sind.
-2. Dann zweiten Bot starten. Beide Dots hören die zwei Menschen und jeweils den anderen Dot. Keine Doppelwiedergabe, kein Echo. Wenn ein Dot zu häufig unterbricht, beide Dots im Voice-Chat bitten, erst zu antworten, wenn sie angesprochen werden. Wenn es trotzdem in eine Schleife gerät, eine Bridge mit Strg+C stoppen.
-3. Die Konsole zeigt nur Zahlen der transportierten Frames (alle 10 Sekunden), keine Mitschrift. Das Aktivitätssymbol eines Bots kann aufgrund kontinuierlicher PCM-Stille sichtbar bleiben. Wenn nur eine Richtung Frames zählt: falsches virtuelles Gerät oder Discord-Receive/DAVE-Problem prüfen; keine Verschlüsselung abschalten. Wenn ein nicht freigegebener Teilnehmer beitritt, stoppt die Bridge absichtlich.
-4. Nach dem Gespräch beide Bridges stoppen. Ohne ChatGPT-Sprachsession läuft kein Dot-Gespräch; der Bot ist ein Audioadapter, nicht das Dot-Modell selbst.
+- Ein laufender Beitrag des Assistenten wird nie abgeschnitten. Andere können nur seinen **Beginn** verzögern: Er wartet auf `FLOOR_HOLD_MS` (350) Millisekunden Ruhe, aber höchstens `FLOOR_MAX_WAIT_MS` (1200). `FLOOR_ENABLED=no` schaltet das Warten ab.
+- Satzpausen bis `FLOOR_TURN_MS` (900) gehören zum selben Beitrag.
+- Geräusche unter etwa 100 Millisekunden werden nicht weitergegeben.
+- Um den Assistenten zu unterbrechen, braucht es `BARGE_IN_MS` (400) Millisekunden Sprache innerhalb von etwa 1,2 Sekunden. Ein kurzes „ja“ stört ihn also nicht, „Stopp, warte mal“ kommt vollständig an.
+- `DOT_VAD_RMS` (80) ist die Lautstärke, ab der die Ausgabe des Assistenten als Sprache zählt. Nur dann zeigt Discord den Bot als sprechend an.
 
-**Geltungsbereich:** Es ist keine Discord-Integration direkt in ChatGPT und keine Cloud-Verbindung, sondern eine lokal gestartete Brücke. Sie funktioniert nur während der jeweiligen vorhandenen Dot-Sprachsitzung, die Browser-Audio-Geräte tatsächlich unterstützt. Discord-Voice-Receive kann je nach Client/Netzwerk instabil sein. Ein echter Live-Test steht noch aus.
+Ob der Assistent beim Dazwischensprechen von selbst anhält, entscheidet weiterhin seine App.
+
+## Claude über MCP
+
+Mit dem MCP-Server benutzt jede Claude-Sitzung Discord direkt über Werkzeuge, ohne Befehle im Terminal. Einmal eintragen:
+
+```bash
+claude mcp add --scope user dot-voice-bridge -- "$(which bun)" ~/Projects/dot-voice-bridge-bun/src/commands/mcp-server.ts
+```
+
+| Werkzeug            | Was es tut                                             |
+| ------------------- | ------------------------------------------------------ |
+| `check_messages`    | Neue Direktnachrichten lesen                           |
+| `wait_for_message`  | Auf die nächste warten, während Claude weiterarbeitet  |
+| `send_status`       | Den Stand einer Aufgabe an den Absender melden         |
+| `send_message`      | Jemandem aus `DM_TASK_USER_IDS` von sich aus schreiben |
+| `start_voice_call`  | Den Sprachanruf in den Discord-Sprachkanal holen       |
+| `voice_call_status` | Zeigen, ob der Anruf verbunden ist und wer dabei ist   |
+| `stop_voice_call`   | Den Sprachkanal verlassen                              |
+
+**„Ich möchte dich in Discord haben“** genügt dann: Claude startet die Bridge, das Fenster öffnet sich, und man beginnt innerhalb von fünf Minuten den Sprachanruf in der App. Ein schon laufender Anruf wird sofort verbunden. Claude meldet, sobald der Bot verbunden ist oder warum nicht. Das gilt nur für den Nutzer in der Sitzung: Bittet jemand per Direktnachricht darum, muss er es dort erst bestätigen. Das Fenster muss dafür einmal mit `bun run app` gebaut worden sein, sonst läuft die Bridge unsichtbar. Der Anruf endet mit der Claude-Sitzung, die ihn gestartet hat.
+
+Dabei gelten alle Schutzregeln weiter. Die Zustimmung kann nur in der Einstellungsdatei stehen, der Server bietet keinen Weg daran vorbei, und die Tokens verlassen ihn nie.
+
+Der Server nutzt zwei Erweiterungen von MCP: Lange Aufgaben laufen als [Task](https://modelcontextprotocol.io/extensions/tasks/overview) im Hintergrund, und der [Skill](skills/discord/SKILL.md) erklärt Claude den Ablauf und die Regeln. Das braucht [Claude Code ab 2.1.331](https://code.claude.com/docs/en/mcp). Andere Programme bekommen dieselben Werkzeuge, warten aber höchstens 50 Sekunden je Aufruf.
+
+## Direktnachrichten an Claude
+
+Claude kann Direktnachrichten an seinen Bot lesen und dem Absender einen Status schicken. Das braucht keinen Sprachanruf und stört keinen laufenden. Das geht über [MCP](#claude-über-mcp) oder mit einem Befehl aus jedem Ordner:
+
+```bash
+DM=~/Projects/dot-voice-bridge-bun/src/commands/claude-dm.ts
+bun $DM check                                # neue Nachrichten ausgeben
+bun $DM wait --timeout 60                    # höchstens 60 Minuten auf eine warten
+bun $DM status ID started                    # „Ich arbeite jetzt dran.“
+bun $DM status ID update "Die Tests laufen." # Zwischenstand oder Rückfrage
+bun $DM status ID done "Der Plan steht."     # „Fertig. Der Plan steht.“
+bun $DM status ID failed "Der Build bricht." # „Hat nicht geklappt. Der Build bricht.“
+```
+
+- Gelesen werden nur Nachrichten der Personen aus `SPEAKER_LABELS`. Jede kommt genau einmal als JSON-Zeile, auch wenn mehrere Claude-Sitzungen warten. Beim allerersten Abruf gilt alles vor der letzten Nachricht des Bots als erledigt.
+- `wait` endet mit der ersten neuen Nachricht. Claude startet es im Hintergrund und wird dadurch geweckt. Für stundenlanges Warten ist das der erprobte Weg.
+- Sprachnachrichten stehen als `transcript` dabei. Das macht `handy` zusammen mit `ffmpeg` auf dem eigenen Rechner, die Audiodatei wird danach gelöscht. Andere Anhänge erscheinen nur mit Name, Typ, Größe und Link.
+- `started` sowie `done` oder `failed` gehen je Nachricht nur einmal hinaus.
+
+**Wer Claude Arbeit geben darf,** steht mit seiner ID in `DM_TASK_USER_IDS`. Diese Liste ist absichtlich eine eigene: Wer im Sprachkanal erlaubt ist, darf noch keine Aufträge geben. Nachrichten von allen anderen tragen `mayAssignWork: false`, sind für Claude nur zur Kenntnis und bekommen keine Antwort. Auch ein Auftrag von der Liste ersetzt keine Freigabe des Nutzers: Veröffentlichen, Löschen, Zugangsdaten, geänderte Rechte, Nachrichten an Dritte und Sprachanrufe bestätigt er selbst in der Sitzung.
+
+`.dm-state.json` enthält nur IDs und den gemeldeten Status, keine Texte.
+
+## Aufbau
+
+```text
+src/
+  commands/         die Befehle aus der Tabelle oben
+  modes/            Ablauf eines Anrufs: warten, verbinden, überwachen, zurückstellen
+  discord/          Bot, Teilnehmerprüfung, Empfang und Senden im Sprachkanal
+  audio/            Ton mischen, Sprache erkennen, Regeln fürs Dazwischensprechen
+  devices/          Aufnahme und Wiedergabe über PipeWire, PulseAudio oder Windows
+  pipewire/         Audiowege von ChatGPT und Claude finden, planen und prüfen
+  direct-messages/  Direktnachrichten lesen und beantworten
+  mcp/              dasselbe und der Sprachanruf als Werkzeuge für Claude
+  reporting/        Meldungen für Terminal und Fenster
+  config/           Einstellungen lesen und prüfen
+skills/             Anleitung für Claude, wird vom MCP-Server mitgeschickt
+app/                das Fenster (Rust mit GPUI)
+scripts/            Audiogeräte unter Linux, Audiohelfer für Windows
+test/               Tests, gleich aufgeteilt wie src/
+```
+
+Guter Einstieg: [`voice-bridge.ts`](src/discord/voice-bridge.ts) verbindet Ton und Discord, [`call-mode.ts`](src/modes/call-mode.ts) beschreibt den Ablauf eines Anrufs.
+
+Alle Teile melden sich über dieselben Ereignisse ([`events.ts`](src/reporting/events.ts)). Das Terminal zeigt sie als Text, das Fenster liest sie mit `--events` als JSON-Zeilen. Es enthält selbst keinen Audio- oder Discord-Code.
 
 ## Entwicklung
 
-`npm ci`, `npm test` (Audiotests: PCM-Frames, Queue-Latenz, Mix-minus inklusive Peer-Bot, Clipping, Konfig-/Consent-Gates, Opus/DAVE-Abhängigkeit, Direktnachrichten). `npm run doctor` zeigt Audiogeräte und Versionen; `npm start` liest die lokale `.env`. Windows: Python-PortAudio-Helfer, Linux: Pulse-kompatible CLI. Die Bridge schreibt keine Audio-Dateien; nur Sprachnachrichten an Claude liegen zum Umwandeln kurz in einem privaten temporären Ordner. Die Nutzenden behalten vollständige Kontrolle über Start und Stopp.
-
-## Linux: optionaler automatischer Discord-Modus und Sprecheransagen
-
-Auf CachyOS mit der ChatGPT-Desktop-App und dem getesteten direkten PipeWire-Backend: `AUDIO_BACKEND=pipewire` in `.env`, ChatGPT in OpenXLR auf **Not Managed**, Nativecast-Systemaudio-Freigabe beenden. `SPEAKER_TAGS=yes` aktiviert offline erzeugte Namensansagen (espeak-ng und ffmpeg nötig). `SPEAKER_LABELS` ist eine kommagetrennte Zuordnung `Discord-ID:Name`; die zugelassenen IDs müssen auch in `ALLOWED_USER_IDS` stehen. Ansagen gehen nur in den Dot-Mikrofonpfad, nicht an Discord; überlappende Äußerungen werden nacheinander weitergegeben. Der Dot erhält weiterhin gewöhnliches Audio, keine separaten authentifizierten Voice-Metadaten. Die Ansage erzeugt zusätzliche kurze Verzögerung; `SPEAKER_TAGS=no` deaktiviert sie.
-
 ```bash
-# Falls die manuelle Bridge noch läuft:
-systemctl --user stop dot-voice-bridge
-cd ~/Projects/dot-voice-bridge
-npm run discord-mode
+bun run verify                                      # Typen, Lint, Format und Tests
+bun run test                                        # nur die Tests
+cargo test --manifest-path app/Cargo.toml           # Tests des Fensters
 ```
 
-Das aktiviert bewusst einen einzigen Discord-Anruf. Innerhalb von fünf Minuten die ChatGPT-App-Sprachsitzung starten (oder eine bereits laufende Sprachsitzung verwenden). Der Modus prüft die exakten App-Links, routet nur diese beiden Streams, startet den zugelassenen Bot und beendet ihn beim Auflegen, bei einem neuen/unklaren Audio-Routing oder spätestens nach zwei Stunden. Strg+C beendet den Modus und stellt noch vorhandene, zuvor gespeicherte Links wieder her. Kein Autostart für beliebige private ChatGPT-Anrufe, keine automatisch freigegebenen Sprecher. Die automatische Erkennung und Namensansage wurden separat getestet; der kombinierte Live-Test steht noch aus.
+Typprüfung, Lint und Formatierung sind in Bun eingebaut (`bun check`, `bun lint`, `bun fmt`). Deshalb dürfen Skripte in `package.json` nicht so heißen, sie würden die eingebauten Befehle verdecken.
 
-## Verhalten beim Dazwischensprechen
+Das Bild oben entsteht ohne sichtbares Fenster mit `cargo run --example screenshot -- ORDNER` im Ordner `app`.
 
-Gilt für beide Modi (Dot und Claude), da beide `src/bridge.mjs` nutzen. Alle Werte sind optional; ohne Eintrag gelten die Standardwerte.
+## Stand
 
-- Ein laufender Beitrag wird von der Bridge nie abgeschnitten. Andere können nur den **Beginn** eines neuen Beitrags verzögern, höchstens um `FLOOR_MAX_WAIT_MS` (1200). `FLOOR_HOLD_MS` (350) ist die Ruhe, auf die dabei gewartet wird; `FLOOR_ENABLED=no` schaltet das Warten ab.
-- Satzpausen bis `FLOOR_TURN_MS` (900) gehören zum selben Beitrag.
-- Geräusche mit weniger als etwa 100 ms Ton werden nicht weitergegeben. Während der Assistent spricht, braucht es insgesamt `BARGE_IN_MS` (400) Ton innerhalb von etwa 1,2 Sekunden, um ihn zu unterbrechen; Wortpausen sind erlaubt und der Anfang bleibt erhalten. Einzelne kurze Einwürfe wie „ja“ oder ein knappes „Stopp“ erreichen ihn dann nicht, „Stopp, warte mal“ schon. Kleinerer Wert: leichter zu unterbrechen, aber empfindlicher für Geräusche.
-- Spricht jemand länger dazwischen, kann die Claude- oder ChatGPT-App weiterhin selbst anhalten. Das ist deren eigene Gesprächssteuerung.
+Version 0.3.0 ist eine vollständige Neufassung der Node-Version 0.2.0 in TypeScript für Bun.
 
-## Stimme nur bei tatsächlichem Ton
+**Geprüft:** alle Regeln mit automatischen Tests, die Tonmischung und die Erkennung der Audiowege zusätzlich mit Millionen zufälliger Fälle gegen die alte Version, die ganze Bridge gegen einen nachgebildeten Discord-Server auf dem eigenen Rechner, das Lesen und Senden von Direktnachrichten mit dem echten Bot und die Verbindung von Claude Code zum MCP-Server.
 
-Die Bridge sendet keine durchgehenden stillen Audiopakete mehr. Ein kurzer PCM-Pegeltest öffnet bei Sprache die Discord-Audioressource; nach ca. 200 ms Ruhe wird sie beendet. Ein kurzer Vorpuffer verhindert abgeschnittene Silben. `DOT_VAD_RMS=80` ist der Standard, kleinere Werte reagieren empfindlicher, höhere Werte auf lauteren Ton. Das ist eine Pegelerkennung für den sauberen Dot-Ausgang, keine sprachliche KI-Erkennung. Der tatsächliche Discord-Sprechanzeiger muss beim nächsten Gespräch noch gegengeprüft werden.
+**Noch nicht geprüft:** ein echter Anruf mit dieser Version, stundenlanges Warten auf Direktnachrichten, Tasks und Skill in einer offenen Claude-Code-Sitzung (vor allem, ob `wait_for_message` eine untätige Sitzung weckt), verschlüsselter Sprachempfang (DAVE) mit echten Teilnehmern unter Bun und alles unter Windows. Das Empfangen von Sprache ist bei Discord außerdem nicht offiziell dokumentiert und kann sich ändern.
+
+**Umstieg von der alten Version:** Nie beide Versionen gleichzeitig mit demselben Bot verwenden. Die neue erkennt eine laufende alte Bridge und startet dann nicht, umgekehrt geht das nicht. Bei den Direktnachrichten zuerst das alte `wait` beenden, dann `.dm-state.json` in diesen Ordner kopieren. Sonst kommen Nachrichten doppelt an.
