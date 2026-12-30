@@ -245,6 +245,8 @@ Version 0.3.0 ist eine vollständige Neufassung der Node-Version 0.2.0 in TypeSc
 
 **Geprüft:** alle Regeln mit automatischen Tests, die Tonmischung und die Erkennung der Audiowege zusätzlich mit Millionen zufälliger Fälle gegen die alte Version, die ganze Bridge gegen einen nachgebildeten Discord-Server auf dem eigenen Rechner, das Lesen und Senden von Direktnachrichten mit dem echten Bot, das Wecken einer wartenden Claude-Sitzung durch eine echte Nachricht (nach zehn Minuten Warten) und die Verbindung von Claude Code zum MCP-Server.
 
-**Noch nicht geprüft:** ein echter Anruf mit dieser Version, Warten auf Direktnachrichten über viele Stunden, Tasks und Skill in einer offenen Claude-Code-Sitzung (vor allem, ob `wait_for_message` eine untätige Sitzung weckt), verschlüsselter Sprachempfang (DAVE) mit echten Teilnehmern unter Bun und alles unter Windows. Das Empfangen von Sprache ist bei Discord außerdem nicht offiziell dokumentiert und kann sich ändern.
+**Mit einem echten Anruf geprüft** (Claude-Modus unter Linux, zwei Teilnehmer, gut elf Minuten): verschlüsselter Ton in beide Richtungen, getrennte Sprecher, Abbruch bei einer Audiofreigabe, die Claude mit abgreift, und Zurückstellen der Audiowege danach.
+
+**Noch nicht geprüft:** ein echter Anruf mit ChatGPT, Warten auf Direktnachrichten über viele Stunden, Tasks und Skill in einer offenen Claude-Code-Sitzung (vor allem, ob `wait_for_message` eine untätige Sitzung weckt), die Wirkung von `BARGE_IN_RMS` im Gespräch und alles unter Windows. Das Empfangen von Sprache ist bei Discord außerdem nicht offiziell dokumentiert und kann sich ändern.
 
 **Umstieg von der alten Version:** Nie beide Versionen gleichzeitig mit demselben Bot verwenden. Die neue erkennt eine laufende alte Bridge und startet dann nicht, umgekehrt geht das nicht. Bei den Direktnachrichten zuerst das alte `wait` beenden, dann `.dm-state.json` in diesen Ordner kopieren. Sonst kommen Nachrichten doppelt an.
