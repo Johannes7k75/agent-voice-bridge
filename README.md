@@ -40,9 +40,29 @@ The [platform overview](docs/platforms.md) shows what is implemented and what ha
 
 ## Quick start
 
-Or let your agent set up this app: [AI setup guide](docs/ai-setup.md).
+### With an AI agent
+
+Copy this into an agent that can run commands on your computer, such as Claude Code. It does the rest and asks you when it needs something.
+
+```text
+Set up Agent Voice Bridge on this computer for me:
+https://github.com/Johannes7k75/agent-voice-bridge
+
+1. Clone the repository, unless we are already in it.
+2. Read docs/ai-setup.md in it and follow it step by step, including its rules.
+3. Do everything you can do yourself. Ask me before you install system packages
+   or drivers, or change my audio devices.
+4. Guide me through the parts only I can do: creating the Discord bot, entering
+   its token in the app and confirming that everybody in the channel agreed.
+   Never ask me for the token in this chat.
+5. At the end, test the setup with me and tell me how to start and stop it.
+```
+
+### By hand
 
 ```bash
+git clone https://github.com/Johannes7k75/agent-voice-bridge.git
+cd agent-voice-bridge
 bun install --frozen-lockfile
 bun run app
 ```

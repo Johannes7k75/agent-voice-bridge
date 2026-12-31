@@ -12,7 +12,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 - Shorter README with a language switch, also in German (`README.de.md`). The details moved to [usage](docs/usage.md), [MCP](docs/mcp.md), [Windows](docs/windows.md) and the [German guide](docs/de/guide.md).
 - Messages use the words of the window instead of the names from `.env`. A new [configuration guide](docs/configuration.md) explains all settings.
 - The shell variables are now called `AGENT_VOICE_BRIDGE_LANGUAGE`, `AGENT_VOICE_BRIDGE_DIR` and `AGENT_VOICE_BRIDGE_CONFIG`; the old names no longer count. `DOT_VAD_RMS` became `AGENT_VAD_RMS` (`agent_vad_rms` in `config.toml`); existing files with the old name still work.
-- `PROMPT-WINDOWS.md` became [docs/ai-setup.md](docs/ai-setup.md), a setup guide for AI agents on Linux and Windows.
+- `PROMPT-WINDOWS.md` became [docs/ai-setup.md](docs/ai-setup.md), a setup guide for AI agents on Linux and Windows. The README has a prompt to copy into your agent.
 - The app is now called **Agent Voice Bridge**. Folders, settings, commands and audio stream names keep their former names, so existing setups go on working.
 - Choosing another mode during a call no longer switches at once. **Restart with …** applies the choice, and the card below already shows how it will look on Discord.
 - Opening the audio settings of KDE Plasma no longer stops the bridge. Their level meters only get 25 peak values per second. Everything else that listens still stops it.

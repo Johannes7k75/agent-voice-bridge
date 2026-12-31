@@ -1,10 +1,6 @@
-# Let your agent set up the app
+# Setup guide for AI agents
 
-For an AI agent that can run commands on your computer, such as Claude Code. Open this repository in it and send:
-
-> Set up Agent Voice Bridge for me. Follow docs/ai-setup.md step by step.
-
-Everything below is for the agent.
+These are instructions for an AI agent that sets up the app for its user. As a user, copy the prompt from the [quick start](../README.md#with-an-ai-agent) into your agent instead. Talk to the user in their language.
 
 ## Rules
 
@@ -27,6 +23,8 @@ Find out the operating system and what is installed. The [requirements](platform
 Windows support is experimental; see the [platform matrix](platforms.md).
 
 ## 2. Install
+
+In the folder of the repository:
 
 ```bash
 bun install --frozen-lockfile
