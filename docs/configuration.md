@@ -35,6 +35,20 @@ These are only in the file:
 
 A bot that is allowed in the voice channel may not assign work: that is a separate switch for each person.
 
+The name and picture of each app are under its ID. Claude (`claude-desktop`) and ChatGPT (`chatgpt`) are always there:
+
+```toml
+[mappings.apps.claude-desktop]
+name = "Claude"
+icon = "/path/to/picture.png"
+
+[mappings.apps.chatgpt]
+# The bot keeps the name and picture of its own account.
+use_default = true
+```
+
+Without a name or picture, those of the installed app are taken. On Windows they are not looked up, so enter a picture if you want one.
+
 ## Without the window
 
 The window needs Rust. Without it, create the file yourself:

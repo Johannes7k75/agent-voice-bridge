@@ -634,8 +634,8 @@ impl BridgeWindow {
 
     fn bar_label(&self, item: &BarItem, mappings: &ProfileSettings) -> String {
         let entry = match item {
-            BarItem::Claude => Some(&mappings.claude),
-            BarItem::ChatGpt => Some(&mappings.chatgpt),
+            BarItem::Claude => mappings.apps.get(Assistant::Claude.app_id()),
+            BarItem::ChatGpt => mappings.apps.get(Assistant::ChatGpt.app_id()),
             BarItem::App(id) => {
                 find_same_app(mappings, id, self.app_name(id)).map(|(_, entry)| entry)
             }

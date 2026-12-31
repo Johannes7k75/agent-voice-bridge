@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Guild } from 'discord.js';
@@ -20,17 +20,28 @@ function withTempIcons(
   );
 }
 
+/** Claude Desktop is installed with this picture, or not at all. */
+function installed(dir?: string) {
+  return {
+    stateFile: null,
+    configFile: null,
+    searchPaths: { applicationDirs: [], iconDirs: dir ? [dir] : [] },
+  };
+}
+
 function setup(guildId?: string) {
   const { member, members } = new FakeClient();
   return { member, guild: { id: guildId, members } as unknown as Guild };
 }
 
 test('Claude brings its name and picture, and ChatGPT removes both', async () => {
-  await withTempIcons(async (_dir, iconA) => {
+  await withTempIcons(async (dir, iconA) => {
+    const icon = join(dir, 'claude-desktop.png');
+    copyFileSync(iconA, icon);
     const { member, guild } = setup();
-    await showAssistant(guild, 'claude', iconA);
-    expect(member).toEqual({ nickname: 'Claude', avatar: iconA });
-    await showAssistant(guild, 'chatgpt', iconA);
+    await showAssistant(guild, 'claude', installed(dir));
+    expect(member).toEqual({ nickname: 'Claude', avatar: icon });
+    await showAssistant(guild, 'chatgpt', installed(dir));
     expect(member).toEqual({ nickname: null, avatar: null });
   });
 });
@@ -39,12 +50,12 @@ test('nothing is sent if everything is right already', async () => {
   const { member, guild } = setup();
   Object.assign(member, { nickname: 'Claude', avatar: 'picture' });
   guild.members.editMe = () => Promise.reject(new Error('Unnecessary change'));
-  await showAssistant(guild, 'claude', '/does/not/exist.png');
+  await showAssistant(guild, 'claude', installed());
 });
 
 test('without the icon only the name changes', async () => {
   const { member, guild } = setup();
-  await showAssistant(guild, 'claude', '/does/not/exist.png');
+  await showAssistant(guild, 'claude', installed());
   expect(member).toEqual({ nickname: 'Claude', avatar: null });
 });
 
@@ -113,7 +124,8 @@ test('reads custom Claude and ChatGPT overrides from config file', async () => {
     await showAssistant(guild, 'claude', { stateFile, configFile });
     expect(member).toEqual({ nickname: 'Claude Custom', avatar: iconA });
 
-    await showAssistant(guild, 'chatgpt', { stateFile, configFile });
+    const { searchPaths } = installed();
+    await showAssistant(guild, 'chatgpt', { stateFile, configFile, searchPaths });
     expect(member).toEqual({ nickname: 'GPT Custom', avatar: null });
   });
 });

@@ -482,7 +482,7 @@ async fn settings_cancel_discards_and_save_commits_users_and_mappings(cx: &mut T
                     .update(cx, |s, cx| s.set_value("AGY Bot", window, cx));
                 view.save_settings(window, cx);
                 assert!(view.show_settings, "the new app is not lost silently");
-                assert!(view.draft_config.mappings.apps.is_empty());
+                assert_eq!(view.draft_config.mappings, ProfileSettings::default());
                 view.add_new_app(window, cx);
                 view.save_settings(window, cx);
 
@@ -976,7 +976,11 @@ async fn saving_never_overwrites_a_file_that_was_edited_by_hand(cx: &mut TestApp
 #[gpui_kit::test]
 async fn escape_drops_an_edited_name_and_a_click_elsewhere_keeps_it(cx: &mut TestAppContext) {
     let (window, view) = open_settings_with_token("token", cx).await;
-    let name = |view: &BridgeWindow| view.draft_config.mappings.claude.name.clone();
+    let name = |view: &BridgeWindow| {
+        view.draft_config.mappings.apps["claude-desktop"]
+            .name
+            .clone()
+    };
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |view, _| view.settings_tab = SettingsTab::Mappings);
@@ -1035,7 +1039,7 @@ async fn an_unknown_app_gets_a_plain_card_that_can_be_discarded(cx: &mut TestApp
             window.click("discard-app", cx);
             view.read_with(cx, |view, _| {
                 assert!(view.new_app.card.is_none());
-                assert!(view.draft_config.mappings.apps.is_empty());
+                assert_eq!(view.draft_config.mappings, ProfileSettings::default());
             });
         })
         .unwrap();
@@ -1348,17 +1352,17 @@ async fn a_click_on_the_name_of_an_assistant_edits_its_nickname(cx: &mut TestApp
             view.update(cx, |view, cx| {
                 assert_eq!(view.name_input.read(cx).value(), "Claude");
                 assert!(view.finish_name(cx));
-                let claude = &view.draft_config.mappings.claude;
+                let claude = &view.draft_config.mappings.apps["claude-desktop"];
                 assert_eq!(*claude, ProfileOverride::default(), "unchanged");
 
-                let key = mappings::MappingKey::Assistant(Assistant::Claude);
+                let key = mappings::MappingKey::App("claude-desktop".into());
                 view.edit_name(EditedName::Mapping(key.clone()), window, cx);
                 view.name_input
                     .update(cx, |s, cx| s.set_value("Clawd", window, cx));
                 assert!(view.finish_name(cx));
                 view.set_avatar(&key, std::path::Path::new("/not/there.png"), cx);
                 assert!(view.settings_error.is_some());
-                let claude = &view.draft_config.mappings.claude;
+                let claude = &view.draft_config.mappings.apps["claude-desktop"];
                 assert_eq!(claude.name.as_deref(), Some("Clawd"));
             });
         })

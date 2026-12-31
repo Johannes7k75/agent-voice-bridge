@@ -15,7 +15,6 @@ const RASTER_EXTENSIONS: &[&str] = &["png", "webp", "jpg", "jpeg", "gif"];
 const DESKTOP_ENTRIES_AGE: Duration = Duration::from_secs(5);
 const MAX_AVATAR_BYTES: u64 = 8 * 1024 * 1024;
 const HICOLOR_SIZES: &[&str] = &["512x512/apps", "256x256/apps", "128x128/apps", "64x64/apps"];
-const CLAUDE_DEFAULT_ICON: &str = "/usr/share/icons/hicolor/256x256/apps/claude-desktop.png";
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileOverride {
@@ -52,14 +51,53 @@ impl ProfileOverride {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "StoredSettings")]
 pub struct ProfileSettings {
-    #[serde(default)]
-    pub claude: ProfileOverride,
-    #[serde(default)]
-    pub chatgpt: ProfileOverride,
-    #[serde(default)]
+    /// By the ID of the app. Those of the assistants are always there.
     pub apps: BTreeMap<String, ProfileOverride>,
+}
+
+impl Default for ProfileSettings {
+    fn default() -> Self {
+        let ids = Assistant::ALL.iter().map(|assistant| assistant.app_id());
+        Self {
+            apps: ids.map(|id| (id.to_string(), usual_look(id))).collect(),
+        }
+    }
+}
+
+/// Older files keep the assistants beside the apps.
+#[derive(Deserialize)]
+struct StoredSettings {
+    claude: Option<ProfileOverride>,
+    chatgpt: Option<ProfileOverride>,
+    #[serde(default)]
+    apps: BTreeMap<String, ProfileOverride>,
+}
+
+impl From<StoredSettings> for ProfileSettings {
+    fn from(stored: StoredSettings) -> Self {
+        let mut apps = Self::default().apps;
+        if let Some(entry) = stored.claude {
+            apps.insert(Assistant::Claude.app_id().into(), entry);
+        }
+        if let Some(mut entry) = stored.chatgpt {
+            // There, no name and no picture meant the look of the bot account.
+            entry.use_default |= entry.name.is_none() && entry.icon.is_none();
+            apps.insert(Assistant::ChatGpt.app_id().into(), entry);
+        }
+        apps.extend(stored.apps);
+        Self { apps }
+    }
+}
+
+/// How an app looks as long as nobody has changed it: with ChatGPT, like the bot account.
+pub fn usual_look(app_id: &str) -> ProfileOverride {
+    ProfileOverride {
+        use_default: app_id == Assistant::ChatGpt.app_id(),
+        ..ProfileOverride::default()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,61 +189,7 @@ pub fn resolve_assistant_preview(
     assistant: Assistant,
     settings: &ProfileSettings,
 ) -> ResolvedProfilePreview {
-    let entry = match assistant {
-        Assistant::Claude => &settings.claude,
-        Assistant::ChatGpt => &settings.chatgpt,
-    };
-    if entry.use_default {
-        return ResolvedProfilePreview {
-            name: None,
-            icon: None,
-            use_default: true,
-        };
-    }
-    match assistant {
-        Assistant::Claude => {
-            let name = entry
-                .name
-                .as_deref()
-                .and_then(clean_text)
-                .map(|value| clamp_nickname(&value))
-                .unwrap_or_else(|| "Claude".to_string());
-            let icon = entry
-                .icon
-                .as_deref()
-                .and_then(|value| resolve_icon_candidate(value, &default_icon_dirs()))
-                .or_else(|| valid_avatar_path(Path::new(CLAUDE_DEFAULT_ICON)));
-            ResolvedProfilePreview {
-                name: Some(name),
-                icon,
-                use_default: false,
-            }
-        }
-        Assistant::ChatGpt => {
-            let name = entry
-                .name
-                .as_deref()
-                .and_then(clean_text)
-                .map(|value| clamp_nickname(&value));
-            let icon = entry
-                .icon
-                .as_deref()
-                .and_then(|value| resolve_icon_candidate(value, &default_icon_dirs()));
-            if name.is_none() && icon.is_none() {
-                ResolvedProfilePreview {
-                    name: None,
-                    icon: None,
-                    use_default: true,
-                }
-            } else {
-                ResolvedProfilePreview {
-                    name: name.or_else(|| Some("ChatGPT".to_string())),
-                    icon,
-                    use_default: false,
-                }
-            }
-        }
-    }
+    resolve_app_preview(assistant.app_id(), Some(assistant.name()), settings)
 }
 
 pub fn resolve_app_preview(
@@ -576,11 +560,11 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("dot-voice-bridge-prof-{}", std::process::id()));
         let path = dir.join("profiles.json");
-        let mut settings = ProfileSettings {
-            claude: ProfileOverride::normalized("Claude Live", "/tmp/c.png", false),
-            ..Default::default()
-        };
-        settings.chatgpt.use_default = true;
+        let mut settings = ProfileSettings::default();
+        settings.apps.insert(
+            "claude-desktop".into(),
+            ProfileOverride::normalized("Claude Live", "/tmp/c.png", false),
+        );
         settings.apps.insert(
             "antigravity".into(),
             ProfileOverride::normalized("AGY", "/tmp/agy.png", false),
@@ -590,10 +574,21 @@ mod tests {
         assert!(text.contains("\"use_default\""));
         let loaded = load_from(&path);
         assert_eq!(loaded, settings);
-        let legacy: ProfileSettings =
-            serde_json::from_str(r#"{"chatgpt":{"useDefault":true}}"#).unwrap();
-        assert!(legacy.chatgpt.use_default);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn older_files_with_the_assistants_beside_the_apps_keep_their_meaning() {
+        let read = |text: &str| serde_json::from_str::<ProfileSettings>(text).unwrap();
+        assert_eq!(read("{}"), ProfileSettings::default());
+        let unchanged = r#"{"claude":{"use_default":false},"chatgpt":{"use_default":false}}"#;
+        assert_eq!(read(unchanged), ProfileSettings::default());
+        assert!(read(r#"{"chatgpt":{"useDefault":true}}"#).apps["chatgpt"].use_default);
+        let named = read(r#"{"claude":{"name":"Clawd"},"chatgpt":{"name":"GPT"}}"#);
+        assert_eq!(named.apps["claude-desktop"].name.as_deref(), Some("Clawd"));
+        assert!(!named.apps["chatgpt"].use_default);
+        let shown = read(r#"{"apps":{"chatgpt":{"use_default":false}}}"#);
+        assert!(!shown.apps["chatgpt"].use_default);
     }
 
     #[test]

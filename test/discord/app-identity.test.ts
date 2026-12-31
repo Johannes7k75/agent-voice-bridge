@@ -50,7 +50,7 @@ Exec=/usr/bin/antigravity --new-window
       'antigravity',
       'Fallback',
       { applicationDirs: [appDir], iconDirs: [iconDir] },
-      {},
+      { apps: {} },
     );
     expect(profile).toEqual({ name: 'Antigravity', icon: pngPath });
   });
@@ -69,7 +69,7 @@ test('ignores SVG-only icons, respects custom overrides and useDefault, and clam
         'vector-only',
         'A very long application display name exceeding thirty two chars',
         { applicationDirs: [appDir], iconDirs: [iconDir] },
-        {},
+        { apps: {} },
       ),
     ).toEqual({ name: 'A very long application display' });
 

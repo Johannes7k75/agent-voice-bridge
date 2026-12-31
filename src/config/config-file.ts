@@ -61,7 +61,7 @@ export function readTomlConfig(
   } catch {
     throw new Error(t`config.toml could not be parsed.`);
   }
-  if (!isRecord(parsed)) return { profiles: {}, mappings: {} };
+  if (!isRecord(parsed)) return { profiles: {}, mappings: parseMappings({}) };
 
   const defaultProfile = textOf(parsed.default_profile);
   const profiles: Record<string, BotProfileEntry> = {};

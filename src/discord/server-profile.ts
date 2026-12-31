@@ -3,14 +3,14 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Guild } from 'discord.js';
 import type { Assistant } from '../config/settings-file.ts';
-import { isRecord, textOf } from '../shared/values.ts';
-import { isValidAvatarFile } from './app-identity.ts';
-import type { ProfileConfig } from '../config/app-mappings.ts';
+import { isRecord, textOf, withoutUndefined } from '../shared/values.ts';
+import {
+  type AppIdentitySearchPaths,
+  isValidAvatarFile,
+  resolveAppIdentity,
+} from './app-identity.ts';
+import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import { type BotProfile, clampNickname, readProfileConfig } from './profile-config.ts';
-
-const CLAUDE = 'Claude';
-/** Comes with Claude Desktop on Linux. Without it the bot keeps its own picture. */
-const CLAUDE_ICON = '/usr/share/icons/hicolor/256x256/apps/claude-desktop.png';
 
 interface ManagedProfile {
   nick: string;
@@ -19,7 +19,8 @@ interface ManagedProfile {
 
 export interface ShowAssistantOptions {
   profile?: BotProfile;
-  claudeIcon?: string;
+  /** Where installed apps and their pictures are looked for. */
+  searchPaths?: AppIdentitySearchPaths;
   /** Path to persist bridge-managed profile per guild; `null` disables disk state. */
   stateFile?: string | null;
   /** Path to user-configured profile overrides; `null` skips reading disk config. */
@@ -34,24 +35,17 @@ export interface ShowAssistantOptions {
 export async function showAssistant(
   guild: Guild,
   assistant: Assistant,
-  optionsOrIcon?: string | ShowAssistantOptions,
+  options: ShowAssistantOptions = {},
 ): Promise<void> {
-  const options: ShowAssistantOptions =
-    typeof optionsOrIcon === 'string'
-      ? { claudeIcon: optionsOrIcon, stateFile: null, configFile: null }
-      : (optionsOrIcon ?? {});
-
   const stateFile = options.stateFile === undefined ? defaultStateFile(guild) : options.stateFile;
-  const profileConfig: ProfileConfig =
-    options.configFile === null ? {} : readProfileConfig(options.configFile);
-  const target = resolveTarget(assistant, options, profileConfig);
+  const target = resolveTarget(assistant, options);
 
   const { nickname, avatar } = guild.members.me ?? (await guild.members.fetchMe());
   const managed = guild.id && stateFile ? readManagedProfile(stateFile, guild.id) : null;
 
   if (target === null) {
     const shouldReset =
-      nickname === CLAUDE ||
+      nickname === ASSISTANT_APPS.claude.name ||
       (managed !== null && (nickname === managed.nick || (nickname === null && avatar !== null)));
     if (shouldReset) {
       await guild.members.editMe({ nick: null, avatar: null });
@@ -76,34 +70,16 @@ export async function showAssistant(
   }
 }
 
+/** Returns nothing if the bot is to look like its own account. */
 function resolveTarget(
   assistant: Assistant,
-  options: ShowAssistantOptions,
-  profileConfig: ProfileConfig,
+  { profile, searchPaths, configFile }: ShowAssistantOptions,
 ): { name: string; icon?: string } | null {
-  if (options.profile) {
-    if (options.profile.useDefault) return null;
-    const name = options.profile.name ? clampNickname(options.profile.name) : '';
-    if (!name) return null;
-    if (assistant === 'chatgpt' && name.toLowerCase() === 'chatgpt' && !options.profile.icon) {
-      return null;
-    }
-    return options.profile.icon ? { name, icon: options.profile.icon } : { name };
-  }
-
-  const override = assistant === 'claude' ? profileConfig.claude : profileConfig.chatgpt;
-  if (override?.useDefault) return null;
-
-  if (assistant === 'claude') {
-    const name = clampNickname(override?.name?.trim() || CLAUDE);
-    const icon = override?.icon?.trim() || options.claudeIcon || CLAUDE_ICON;
-    return { name, icon };
-  }
-
-  const customName = override?.name ? clampNickname(override.name) : '';
-  const customIcon = override?.icon?.trim();
-  if (!customName && !customIcon) return null;
-  return customIcon ? { name: customName || 'ChatGPT', icon: customIcon } : { name: customName };
+  const app = ASSISTANT_APPS[assistant];
+  const { name, icon, useDefault } =
+    profile ?? resolveAppIdentity(app.id, app.name, searchPaths, readProfileConfig(configFile));
+  if (useDefault || !name?.trim()) return null;
+  return withoutUndefined({ name: clampNickname(name), icon });
 }
 
 function defaultStateFile(guild: Guild): string | null {

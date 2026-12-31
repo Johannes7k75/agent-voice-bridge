@@ -91,6 +91,18 @@ impl Assistant {
         }
     }
 
+    /// ID of the desktop app, as in the settings.
+    pub fn app_id(self) -> &'static str {
+        match self {
+            Assistant::ChatGpt => "chatgpt",
+            Assistant::Claude => "claude-desktop",
+        }
+    }
+
+    pub fn from_app_id(id: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|one| one.app_id() == id)
+    }
+
     /// The value passed to the bridge command's `--assistant` option.
     pub fn argument(self) -> &'static str {
         match self {

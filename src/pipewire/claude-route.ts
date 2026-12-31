@@ -1,3 +1,4 @@
+import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import { t } from '../i18n.ts';
 import {
   type AudioGraph,
@@ -20,7 +21,7 @@ export function claudeStreams(graph: AudioGraph): AudioNode[] {
   return graph.nodes.filter(
     (node) =>
       (node.mediaClass === 'Stream/Output/Audio' || node.mediaClass === 'Stream/Input/Audio') &&
-      graph.programOf(node) === 'claude-desktop',
+      graph.programOf(node) === ASSISTANT_APPS.claude.id,
   );
 }
 

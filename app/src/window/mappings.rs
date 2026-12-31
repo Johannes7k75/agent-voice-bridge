@@ -3,6 +3,7 @@
 use super::*;
 use crate::active_apps::{OTHER_APP, OfferedApp};
 use crate::discord_directory::is_speaker_name;
+use crate::profile_settings::usual_look;
 use gpui_kit::canvas;
 use gpui_kit::component::input::Escape;
 use std::collections::BTreeMap;
@@ -60,7 +61,6 @@ impl NewApp {
 /// Whose look on Discord is meant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum MappingKey {
-    Assistant(Assistant),
     App(String),
     /// The app that is not in the list yet.
     NewApp,
@@ -81,8 +81,6 @@ impl BridgeWindow {
     fn mapping(&self, key: &MappingKey) -> ProfileOverride {
         let mappings = &self.draft_config.mappings;
         match key {
-            MappingKey::Assistant(Assistant::Claude) => mappings.claude.clone(),
-            MappingKey::Assistant(Assistant::ChatGpt) => mappings.chatgpt.clone(),
             MappingKey::App(id) => mappings.apps.get(id).cloned().unwrap_or_default(),
             MappingKey::NewApp => match &self.new_app.card {
                 Some((_, entry)) => entry.clone(),
@@ -94,8 +92,6 @@ impl BridgeWindow {
     fn set_mapping(&mut self, key: &MappingKey, entry: ProfileOverride) {
         let mappings = &mut self.draft_config.mappings;
         match key {
-            MappingKey::Assistant(Assistant::Claude) => mappings.claude = entry,
-            MappingKey::Assistant(Assistant::ChatGpt) => mappings.chatgpt = entry,
             MappingKey::App(id) => {
                 mappings.apps.insert(id.clone(), entry);
             }
@@ -110,13 +106,11 @@ impl BridgeWindow {
     fn mapping_preview(&self, key: &MappingKey) -> ResolvedProfilePreview {
         let mappings = &self.draft_config.mappings;
         match key {
-            MappingKey::Assistant(assistant) => resolve_assistant_preview(*assistant, mappings),
             MappingKey::App(id) => resolve_app_preview(id, self.app_name(id), mappings),
             MappingKey::NewApp => {
                 let (id, entry) = self.new_app.card.clone().unwrap_or_default();
                 let only_this = ProfileSettings {
                     apps: [(id.clone(), entry)].into(),
-                    ..ProfileSettings::default()
                 };
                 resolve_app_preview(&id, self.app_name(&id), &only_this)
             }
@@ -126,11 +120,7 @@ impl BridgeWindow {
     fn mapping_bar_name(&self, key: &MappingKey) -> String {
         let mappings = &self.draft_config.mappings;
         match key {
-            MappingKey::Assistant(Assistant::Claude) => self.bar_label(&BarItem::Claude, mappings),
-            MappingKey::Assistant(Assistant::ChatGpt) => {
-                self.bar_label(&BarItem::ChatGpt, mappings)
-            }
-            MappingKey::App(id) => self.bar_label(&BarItem::App(id.clone()), mappings),
+            MappingKey::App(id) => self.bar_label(&BarItem::for_app(id), mappings),
             MappingKey::NewApp => {
                 let (id, entry) = self.new_app.card.clone().unwrap_or_default();
                 let name = entry.bar_name.or_else(|| self.mapping_preview(key).name);
@@ -140,6 +130,9 @@ impl BridgeWindow {
     }
 
     pub(super) fn app_name(&self, id: &str) -> Option<&str> {
+        if let Some(assistant) = Assistant::from_app_id(id) {
+            return Some(assistant.name());
+        }
         let app = self.active_apps.iter().find(|app| app.id == id)?;
         Some(&app.name)
     }
@@ -442,12 +435,13 @@ impl BridgeWindow {
     }
 
     pub(super) fn render_mappings_tab(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let apps = &self.draft_config.mappings.apps;
-        let keys = [Assistant::Claude, Assistant::ChatGpt]
-            .map(MappingKey::Assistant)
+        let assistants = [Assistant::Claude, Assistant::ChatGpt].map(Assistant::app_id);
+        let ids = self.draft_config.mappings.apps.keys().map(String::as_str);
+        let others = ids.filter(|id| !assistants.contains(id));
+        let cards: Vec<_> = assistants
             .into_iter()
-            .chain(apps.keys().cloned().map(MappingKey::App));
-        let cards: Vec<_> = keys
+            .chain(others)
+            .map(|id| MappingKey::App(id.into()))
             .enumerate()
             .map(|(index, key)| self.render_mapping_card(index, key, cx).into_any_element())
             .collect();
@@ -550,7 +544,6 @@ impl BridgeWindow {
             .name
             .unwrap_or_else(|| t("Name of the bot account").to_string());
         let app = match &key {
-            MappingKey::Assistant(assistant) => format!("{} {}", t("Shown with"), assistant.name()),
             MappingKey::App(id) => {
                 let mut ids = vec![id.as_str()];
                 ids.extend(
@@ -569,8 +562,12 @@ impl BridgeWindow {
             },
         };
         let (avatar_key, default_key, last_key) = (key.clone(), key.clone(), key.clone());
-        let is_app = matches!(key, MappingKey::App(_));
-        let is_changed = key != MappingKey::NewApp && entry != ProfileOverride::default();
+        let assistant_id = match &key {
+            MappingKey::App(id) => Assistant::from_app_id(id).map(Assistant::app_id),
+            MappingKey::NewApp => None,
+        };
+        let is_removable = assistant_id.is_none() && key != MappingKey::NewApp;
+        let is_changed = assistant_id.is_some_and(|id| entry != usual_look(id));
         let accent = cx.theme().primary;
         let bar_name = self.render_name(
             ("mapping-bar-name", index),
@@ -635,8 +632,8 @@ impl BridgeWindow {
                         })),
                 )
             })
-            .when(is_app || is_changed, |card| {
-                let (icon, tooltip) = if is_app {
+            .when(is_removable || is_changed, |card| {
+                let (icon, tooltip) = if is_removable {
                     (TRASH, t("Remove"))
                 } else {
                     (UNDO, t("Reset"))
@@ -649,12 +646,12 @@ impl BridgeWindow {
                         .tooltip(tooltip)
                         .on_click(cx.listener(move |view, _, window, cx| {
                             view.edited_name = None;
-                            if let MappingKey::App(id) = &last_key {
+                            if let Some(id) = assistant_id {
+                                view.set_mapping(&last_key, usual_look(id));
+                            } else if let MappingKey::App(id) = &last_key {
                                 view.draft_config.mappings.apps.remove(id);
                                 let item = BarItem::App(id.clone());
                                 mode_bar::set_shown(&mut view.draft_config, &item, false);
-                            } else {
-                                view.set_mapping(&last_key, ProfileOverride::default());
                             }
                             view.sync_new_apps(window, cx);
                         })),

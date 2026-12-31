@@ -71,8 +71,8 @@ use_default = false
   expect(claude.audio.playbackDevice).toBe('claude_bridge_in');
 
   const mappings = readProfileConfig(tomlPath);
-  expect(mappings.claude?.name).toBe('Claude Live');
-  expect(mappings.apps?.antigravity).toEqual({
+  expect(mappings.apps['claude-desktop']?.name).toBe('Claude Live');
+  expect(mappings.apps.antigravity).toEqual({
     name: 'AGY Bot',
     icon: '/tmp/agy.png',
     useDefault: false,

@@ -1,7 +1,7 @@
 //! What can be chosen directly at the top of the window: the modes and apps of the user's choice.
 
 use crate::config_file::AppConfig;
-use crate::mode::Mode;
+use crate::mode::{Assistant, Mode};
 
 const APP_PREFIX: &str = "app:";
 
@@ -26,6 +26,15 @@ impl From<Mode> for BarItem {
 }
 
 impl BarItem {
+    /// The assistants have modes of their own.
+    pub fn for_app(id: &str) -> Self {
+        match Assistant::from_app_id(id) {
+            Some(Assistant::Claude) => BarItem::Claude,
+            Some(Assistant::ChatGpt) => BarItem::ChatGpt,
+            None => BarItem::App(id.into()),
+        }
+    }
+
     pub fn mode(&self) -> Mode {
         match self {
             BarItem::Claude => Mode::Claude,
@@ -85,9 +94,12 @@ pub fn items(config: &AppConfig) -> Vec<BarItem> {
 
 /// Everything that can be shown: the modes, the apps with a mapping and whatever is shown already.
 pub fn candidates(config: &AppConfig) -> Vec<BarItem> {
-    let apps = config.mappings.apps.keys().cloned().map(BarItem::App);
     let mut all = usual();
-    all.extend(apps.filter(BarItem::is_available));
+    for item in config.mappings.apps.keys().map(|id| BarItem::for_app(id)) {
+        if item.is_available() && !all.contains(&item) {
+            all.push(item);
+        }
+    }
     for item in items(config) {
         if !all.contains(&item) {
             all.push(item);

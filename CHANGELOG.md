@@ -6,6 +6,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ### Changed
 
+- Claude and ChatGPT are ordinary entries under `[mappings.apps]` in `config.toml`, with a default. Older files are still read. In manual mode, their apps use the same name and picture. Pictures are found through the installed app instead of a fixed path.
 - The automatic audio devices are named after the app, for example `chatgpt_bridge_out` and `firefox_bridge_in`. If you exclude them in an audio sharing app such as Nativecast, add the new names there.
 - The explanations of the audio settings appear at a question mark, and stay open after a click.
 - Shorter README with a language switch, also in German (`README.de.md`). The details moved to [usage](docs/usage.md), [MCP](docs/mcp.md), [Windows](docs/windows.md) and the [German guide](docs/de/guide.md).
