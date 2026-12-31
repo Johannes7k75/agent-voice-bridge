@@ -25,7 +25,7 @@ cargo test --locked --manifest-path app/Cargo.toml
 cargo build --locked --release --manifest-path app/Cargo.toml
 ```
 
-The style rules are in `.oxfmtrc.json` and `.oxlintrc.json`, for example braces around every `if`. `bun lint --fix` applies most of them. Use `bun fmt` and `cargo fmt --manifest-path app/Cargo.toml` to apply formatting. Linux speaker-announcement integration tests require `espeak-ng` and `ffmpeg`; they explicitly skip when those tools are absent. Windows skips POSIX signal tests and POSIX file-permission assertions, not protocol or audio-mixing coverage. GUI subprocess tests using `sh` are Unix-only. Hosted CI must be observed green before a release; its presence alone is not validation.
+The style rules are in `.oxfmtrc.json` and `.oxlintrc.json`, for example braces around every `if`. `bun lint --fix` applies most of them. Use `bun fmt` and `cargo fmt --manifest-path app/Cargo.toml` to apply formatting. Linux speaker-announcement integration tests require `espeak-ng` and `ffmpeg`; they explicitly skip when those tools are absent. Windows skips POSIX signal tests and POSIX file-permission assertions, not protocol or audio-mixing coverage. The GUI tests use `sh`, on Windows the one of Git for Windows; those for modes that only Linux has are skipped there. Hosted CI must be observed green before a release; its presence alone is not validation.
 
 Python helper syntax can be checked with `python -m py_compile scripts/audio_windows.py`. On Windows also install `requirements.txt` in the documented virtual environment and run the helper's `list` command. Neither proves real capture/playback behavior.
 

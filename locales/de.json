@@ -1,8 +1,10 @@
 {
   "windowsAudio": {
     "numericIdNeeded": "Verwende die explizite numerische Audiogeräte-ID aus der Geräteliste.",
+    "hostApiNotUsable": "Nur Geräte über WASAPI und MME funktionieren. Wähle eine Nummer aus der Geräteliste.",
     "stereoNeeded": "Das ausgewählte Gerät bietet keine zwei Kanäle.",
     "captureOverflow": "Aufnahmepuffer übergelaufen",
+    "libraryNotLoaded": "Die Audiobibliothek konnte nicht geladen werden. Installiere requirements.txt in .venv, und lege das Projekt in einen Ordner mit kurzem Pfad.",
     "error": "Audiofehler"
   },
   "doctor": {
@@ -176,6 +178,7 @@
     "targetMissing": "Zielgerät fehlt: {name}",
     "processNotStarted": "Audioprozess konnte nicht gestartet werden: {program}",
     "processEnded": "Audioprozess beendet ({code}): {program}",
+    "playbackInterrupted": "Audiowiedergabe unterbrochen.",
     "notCreated": "Audiogerät konnte nicht eindeutig erstellt werden.",
     "defaultChanged": "Standard-Audiogerät wurde geändert; Abbruch und Rückbau der neu erstellten Geräte.",
     "claudeDevicesExist": "Claude-Audiogeräte existieren bereits. Kein automatischer Eingriff.",

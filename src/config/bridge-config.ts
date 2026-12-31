@@ -150,6 +150,10 @@ function parseAudioConfig(settings: Settings): AudioConfig {
   if (!captureDevice || !playbackDevice) {
     throw new Error(t('config.devicesMissing'));
   }
+  // Found out here, before the bot joins the channel.
+  if (backend === 'windows' && ![captureDevice, playbackDevice].every((id) => /^\d+$/.test(id))) {
+    throw new Error(t('windowsAudio.numericIdNeeded'));
+  }
   return { backend, captureDevice, playbackDevice, python: pythonProgram(settings) };
 }
 

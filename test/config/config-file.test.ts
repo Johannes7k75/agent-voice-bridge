@@ -92,6 +92,7 @@ bot_token = "tok-1"
 guild_id = "111111111111111111"
 channel_id = "222222222222222222"
 consent_confirmed = true
+audio_backend = "pipewire"
 users = [{ id = "333333333333333333" }]
 
 [profiles.secondary]
@@ -100,6 +101,7 @@ bot_token = "tok-2"
 guild_id = "555555555555555555"
 channel_id = "666666666666666666"
 consent_confirmed = true
+audio_backend = "pipewire"
 users = [{ id = "777777777777777777" }]
 `,
   );
@@ -128,7 +130,8 @@ test('the example file only needs its placeholders replaced', () => {
     .replace('SERVER ID', '111111111111111111')
     .replace('VOICE CHANNEL ID', '222222222222222222')
     .replace('USER ID', '333333333333333333')
-    .replace('consent_confirmed = false', 'consent_confirmed = true');
+    .replace('consent_confirmed = false', 'consent_confirmed = true')
+    .replaceAll(/^# (?=(?:capture|playback)_device)/gm, '');
   writeFileSync(path, filled);
   const config = loadBridgeConfig('chatgpt', directory);
   expect(config.speakerNames.get('333333333333333333')).toBe('Anna');
@@ -144,6 +147,7 @@ bot_token = "secret"
 guild_id = "111111111111111111"
 channel_id = "222222222222222222"
 consent_confirmed = true
+audio_backend = "pipewire"
 
 ${user('333333333333333333', 'disabled = false')}
 ${user('444444444444444444', 'disabled = true')}
@@ -155,4 +159,9 @@ ${user('555555555555555555', 'disabled = "unclear"')}`,
   const profile = readTomlConfig(join(directory, 'config.toml'))?.profiles.default;
   expect(profile?.users).toHaveLength(3);
   expect(profileToSettings(profile!, 'claude', true).DM_TASK_USER_IDS).toBe('333333333333333333');
+});
+
+test('Windows has no usual devices, as only the user can choose the numbers', () => {
+  const settings = profileToSettings({ audioBackend: 'windows' }, 'chatgpt', true);
+  expect(settings).toMatchObject({ CAPTURE_DEVICE: '', PLAYBACK_DEVICE: '' });
 });

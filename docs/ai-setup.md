@@ -62,7 +62,7 @@ Two separate routes are needed in Voicemeeter Banana. Never enable both buses on
 | Assistant to the bridge | Voicemeeter Input     | B1            | Bridge, **From the agent**: Out B1           |
 | Bridge to the assistant | Voicemeeter AUX Input | B2            | Browser of the assistant, microphone: Out B2 |
 
-`bun run doctor` lists the devices with their numbers. Under **Settings → Bot Profiles → Audio**, enter the number of **Out B1** at **From the agent** and the number of **AUX Input** at **To the agent**. Prefer WASAPI devices with stereo and 48 kHz. The numbers can change after a restart.
+`bun run doctor` lists the devices with their numbers. Under **Settings → Bot Profiles → Audio**, enter the number of **Out B1** at **From the agent** and the number of **AUX Input** at **To the agent**. Prefer WASAPI devices. The numbers can change after a restart. Voicemeeter has to be running, otherwise both sides only hear silence.
 
 ## 5. Test
 

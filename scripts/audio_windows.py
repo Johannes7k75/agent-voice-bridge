@@ -4,7 +4,10 @@ import json
 import os
 import sys
 from pathlib import Path
-import sounddevice as sd
+
+# Windows would otherwise use its old code page for a pipe, and the bridge reads UTF-8.
+for output in (sys.stdout, sys.stderr):
+    output.reconfigure(encoding='utf-8')
 
 RATE, CHANNELS, BLOCK = 48000, 2, 960
 FRAME_BYTES = BLOCK * CHANNELS * 2
@@ -17,17 +20,46 @@ def translate(key):
     group, name = key.split('.')
     return MESSAGES[group][name]
 
+try:
+    import sounddevice as sd
+except (ImportError, OSError) as exc:
+    print(f'{translate("windowsAudio.libraryNotLoaded")} ({exc})', file=sys.stderr)
+    sys.exit(1)
+
+# PortAudio cannot read and write the others step by step: DirectSound returns endless silence at
+# once instead of waiting for the device, and WDM-KS refuses to start.
+USABLE_HOST_APIS = ('MME', 'Windows WASAPI')
+
+def host_api(device):
+    return sd.query_hostapis(device['hostapi'])['name']
+
+def list_devices():
+    """Only the devices that work here, with the numbers that the settings expect."""
+    for index, device in enumerate(sd.query_devices()):
+        directions = [name for name in ('input', 'output') if device[f'max_{name}_channels'] >= CHANNELS]
+        if directions and host_api(device) in USABLE_HOST_APIS:
+            print(f"{index:4}  {'+'.join(directions):12}  {host_api(device):14}  {device['name']}")
+
 def select_device(selector, direction):
     if not selector.isdecimal():
         raise ValueError(translate('windowsAudio.numericIdNeeded'))
     index = int(selector)
     device = sd.query_devices(index)
+    if host_api(device) not in USABLE_HOST_APIS:
+        raise ValueError(translate('windowsAudio.hostApiNotUsable'))
     if device[f'max_{direction}_channels'] < CHANNELS:
         raise ValueError(translate('windowsAudio.stereoNeeded'))
     return index
 
+def stream_options(index):
+    """WASAPI refuses any rate but that of the device, unless Windows may convert it."""
+    options = {'device': index, 'samplerate': RATE, 'channels': CHANNELS, 'dtype': 'int16', 'blocksize': BLOCK}
+    if host_api(sd.query_devices(index)) == 'Windows WASAPI':
+        options['extra_settings'] = sd.WasapiSettings(auto_convert=True)
+    return options
+
 def capture(index):
-    with sd.RawInputStream(device=index, samplerate=RATE, channels=CHANNELS, dtype='int16', blocksize=BLOCK) as stream:
+    with sd.RawInputStream(**stream_options(index)) as stream:
         while True:
             data, overflow = stream.read(BLOCK)
             if overflow:
@@ -36,7 +68,7 @@ def capture(index):
             sys.stdout.buffer.flush()
 
 def playback(index):
-    with sd.RawOutputStream(device=index, samplerate=RATE, channels=CHANNELS, dtype='int16', blocksize=BLOCK) as stream:
+    with sd.RawOutputStream(**stream_options(index)) as stream:
         while True:
             data = sys.stdin.buffer.read(FRAME_BYTES)
             if len(data) != FRAME_BYTES:
@@ -49,7 +81,7 @@ def main():
     parser.add_argument('device', nargs='?')
     args = parser.parse_args()
     if args.mode == 'list':
-        print(sd.query_devices())
+        list_devices()
     elif args.mode == 'capture':
         capture(select_device(args.device or '', 'input'))
     else:

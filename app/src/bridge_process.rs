@@ -160,24 +160,34 @@ fn hide_console(command: &mut Command) {
 #[cfg(not(windows))]
 fn hide_console(_: &mut Command) {}
 
-#[cfg(all(test, unix))]
+/// Runs the stand-ins of the tests. Windows has a shell from Git, which is not in the search path.
+#[cfg(test)]
+pub(crate) fn shell() -> Command {
+    let from_git = Path::new(r"C:\Program Files\Git\bin\sh.exe");
+    Command::new(if cfg!(windows) && from_git.is_file() {
+        from_git
+    } else {
+        Path::new("sh")
+    })
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::bridge_event::{Level, Phase};
 
-    fn shell(script: &str) -> (BridgeProcess, Receiver<Update>) {
-        let mut command = Command::new("sh");
+    fn run(script: &str) -> (BridgeProcess, Receiver<Update>) {
+        let mut command = shell();
         command.args(["-c", script]);
         BridgeProcess::spawn(command).unwrap()
     }
 
     #[test]
     fn events_arrive_and_closing_the_input_ends_the_command_after_its_cleanup() {
-        let (mut bridge, updates) = shell(
-            r#"echo '{"type":"phase","phase":"waiting","text":"Warte"}'
+        let (mut bridge, updates) =
+            run(r#"echo '{"type":"phase","phase":"waiting","text":"Warte"}'
                cat >/dev/null
-               echo '{"type":"phase","phase":"stopped","text":"Aus"}'"#,
-        );
+               echo '{"type":"phase","phase":"stopped","text":"Aus"}'"#);
         let phase = |phase, text: &str| {
             Update::Event(BridgeEvent::Phase {
                 phase,
@@ -193,7 +203,7 @@ mod tests {
 
     #[test]
     fn mute_requests_arrive_as_the_bridge_expects_them() {
-        let (mut bridge, updates) = shell("sed -u 's/^/> /'");
+        let (mut bridge, updates) = run("sed -u 's/^/> /'");
         bridge.set_muted(true, MuteTarget::Everybody).unwrap();
         bridge.set_muted(false, MuteTarget::Person("Anna")).unwrap();
         bridge.set_muted(true, MuteTarget::Assistant).unwrap();
@@ -215,7 +225,7 @@ mod tests {
 
     #[test]
     fn a_crash_is_shown_with_its_reason() {
-        let (_bridge, updates) = shell("echo kaputt >&2; exit 3");
+        let (_bridge, updates) = run("echo kaputt >&2; exit 3");
         let expected = BridgeEvent::Message {
             level: Level::Warning,
             text: "kaputt".into(),
@@ -240,7 +250,7 @@ mod tests {
         let args = |mode, assistant, target_app, profile_id| {
             command_for(bun, project, mode, assistant, target_app, profile_id)
                 .get_args()
-                .map(|arg| arg.to_string_lossy().into_owned())
+                .map(|arg| arg.to_string_lossy().replace('\\', "/"))
                 .collect::<Vec<_>>()
         };
         assert_eq!(

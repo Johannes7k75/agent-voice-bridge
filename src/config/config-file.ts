@@ -105,8 +105,11 @@ export function profileToSettings(
 
   const defaultBackend = process.platform === 'win32' ? 'windows' : 'pipewire';
   const audioBackend = entry.audioBackend?.trim() || defaultBackend;
-  let captureDevice = entry.captureDevice?.trim() || 'dot_bridge_out.monitor';
-  let playbackDevice = entry.playbackDevice?.trim() || 'dot_bridge_in';
+  // Windows has numbers instead of names, which only the user can choose.
+  const [usualCapture, usualPlayback] =
+    audioBackend === 'windows' ? ['', ''] : ['dot_bridge_out.monitor', 'dot_bridge_in'];
+  let captureDevice = entry.captureDevice?.trim() || usualCapture;
+  let playbackDevice = entry.playbackDevice?.trim() || usualPlayback;
 
   if (
     assistant === 'claude' &&

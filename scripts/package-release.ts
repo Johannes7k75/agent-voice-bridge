@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import metadata from '../package.json';
-import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
+import { projectFile } from '../src/shared/project-files.ts';
 
 const name = `${metadata.name}-${metadata.version}-source`;
 const files = [
@@ -55,7 +55,8 @@ try {
     });
   }
   mkdirSync(output, { recursive: true });
-  execFileSync('tar', ['-czf', archive, '-C', temporary, name], { cwd: PROJECT_ROOT });
+  // GNU tar, as in Git Bash, takes `C:` in the name of an archive for another computer.
+  execFileSync('tar', ['-czf', basename(archive), '-C', temporary, name], { cwd: output });
   const checksum = createHash('sha256').update(readFileSync(archive)).digest('hex');
   writeFileSync(`${archive}.sha256`, `${checksum}  ${name}.tar.gz\n`);
   console.log(archive);

@@ -1,8 +1,10 @@
 {
   "windowsAudio": {
     "numericIdNeeded": "Use the explicit numeric audio-device ID from the device list.",
+    "hostApiNotUsable": "Only WASAPI and MME devices work. Choose a number from the device list.",
     "stereoNeeded": "Selected device does not offer two channels.",
     "captureOverflow": "Capture overflow",
+    "libraryNotLoaded": "The audio library could not be loaded. Install requirements.txt in .venv, and keep the project in a folder with a short path.",
     "error": "Audio error"
   },
   "doctor": {
@@ -176,6 +178,7 @@
     "targetMissing": "Target device missing: {name}",
     "processNotStarted": "Audio process could not be started: {program}",
     "processEnded": "Audio process ended ({code}): {program}",
+    "playbackInterrupted": "Audio playback was interrupted.",
     "notCreated": "The audio device could not be created unambiguously.",
     "defaultChanged": "The default audio device changed; aborting and removing newly created devices.",
     "claudeDevicesExist": "Claude audio devices already exist. No automatic changes were made.",

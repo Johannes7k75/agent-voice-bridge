@@ -57,6 +57,12 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 - One app with two names, such as `antigravity` and `antigravity-app`, counts as one app and is not offered twice.
 - Windows no longer claims automatic audio-route verification.
+- Windows: devices with another sample rate than 48 kHz, such as 44.1 kHz, work over WASAPI.
+- Windows: `bun run doctor` only lists devices that work. DirectSound is refused, as it flooded the bridge with silence.
+- Windows: the audio settings no longer start with device names from Linux, and wrong device numbers are reported before the bot joins the channel.
+- Windows: umlauts in messages of the audio helper are readable, and a missing audio library is explained.
+- Interrupted playback is reported in the chosen language.
+- `bun run package-release` also works in Git Bash.
 - A bridge stopped before startup cannot subsequently log in.
 - Manual bridge commands reject unknown assistant names instead of silently choosing ChatGPT.
 - Voice-message downloads enforce the size limit on actual bytes as well as metadata.

@@ -1,7 +1,6 @@
 use super::*;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AnyWindowHandle, Entity, TestAppContext};
-use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
@@ -11,7 +10,7 @@ pub(super) fn start_stand_in(
     _: Option<&str>,
     _: Option<&str>,
 ) -> Result<(BridgeProcess, Receiver<Update>)> {
-    let mut command = Command::new("sh");
+    let mut command = crate::bridge_process::shell();
     command.args([
             "-c",
             r#"echo '{"type":"check","check":"consent","text":""}'
@@ -50,8 +49,10 @@ fn sample_apps() -> Result<Vec<ActiveApp>> {
     }])
 }
 
+#[cfg(target_os = "linux")]
 static CAPTURED_APP: std::sync::Mutex<Option<Option<String>>> = std::sync::Mutex::new(None);
 
+#[cfg(target_os = "linux")]
 fn start_capturing(
     mode: Mode,
     assistant: Assistant,
@@ -194,7 +195,7 @@ fn start_group(
     _: Option<&str>,
     _: Option<&str>,
 ) -> Result<(BridgeProcess, Receiver<Update>)> {
-    let mut command = Command::new("sh");
+    let mut command = crate::bridge_process::shell();
     command.args([
             "-c",
             r#"agent=false anna=false ben=false
@@ -289,6 +290,7 @@ async fn a_click_on_a_person_mutes_only_that_person(cx: &mut TestAppContext) {
     }
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn the_manual_mode_hides_profile_switcher_for_single_profile(cx: &mut TestAppContext) {
     let (window, view) = open_window(start_stand_in, cx).await;
@@ -317,6 +319,7 @@ async fn the_manual_mode_hides_profile_switcher_for_single_profile(cx: &mut Test
     assert!(!has("app-choice", window, cx));
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn selecting_an_active_app_passes_its_id_and_refresh_loads_entries(cx: &mut TestAppContext) {
     *CAPTURED_APP.lock().unwrap() = None;
@@ -366,6 +369,7 @@ async fn selecting_an_active_app_passes_its_id_and_refresh_loads_entries(cx: &mu
     );
 }
 
+#[cfg(target_os = "linux")]
 fn click_mode(window: AnyWindowHandle, index: usize, cx: &mut TestAppContext) {
     window
         .update(cx, |_, window, cx| {
@@ -376,6 +380,7 @@ fn click_mode(window: AnyWindowHandle, index: usize, cx: &mut TestAppContext) {
     cx.run_until_parked();
 }
 
+#[cfg(target_os = "linux")]
 fn offers_restart(window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
     window
         .update(cx, |_, window, cx| {
@@ -385,6 +390,7 @@ fn offers_restart(window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
         .unwrap()
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContext) {
     let (window, view) = open_window(start_stand_in, cx).await;
@@ -444,6 +450,7 @@ async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContex
     assert!(!offers_restart(window, cx));
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn stopping_keeps_the_choice_but_starts_nothing(cx: &mut TestAppContext) {
     let (window, view) = open_window(start_stand_in, cx).await;
@@ -1045,6 +1052,7 @@ async fn an_unknown_app_gets_a_plain_card_that_can_be_discarded(cx: &mut TestApp
         .unwrap();
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn changing_the_bar_saves_it_and_leaves_the_rest_of_the_file(cx: &mut TestAppContext) {
     let path = std::env::temp_dir().join(format!("bar-editor-{}.toml", std::process::id()));
@@ -1075,6 +1083,7 @@ async fn changing_the_bar_saves_it_and_leaves_the_rest_of_the_file(cx: &mut Test
     std::fs::remove_file(path).unwrap();
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn bar_rows_move_by_dragging_and_with_the_arrows(cx: &mut TestAppContext) {
     let (window, view) = open_window_with_apps(start_stand_in, sample_apps, cx).await;
@@ -1234,6 +1243,7 @@ async fn explanations_show_at_the_pointer_and_stay_after_a_click(cx: &mut TestAp
     assert_eq!(shown(cx), [false, false], "a click elsewhere closes it");
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn cancel_brings_the_bar_back_as_it_was(cx: &mut TestAppContext) {
     let path = std::env::temp_dir().join(format!("bar-cancel-{}.toml", std::process::id()));
@@ -1285,6 +1295,7 @@ async fn cancel_brings_the_bar_back_as_it_was(cx: &mut TestAppContext) {
     std::fs::remove_file(path).unwrap();
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn a_chosen_app_appears_in_the_bar_and_starts_directly(cx: &mut TestAppContext) {
     static STARTED: std::sync::Mutex<Option<(Mode, Option<String>)>> = std::sync::Mutex::new(None);
@@ -1406,6 +1417,7 @@ async fn an_app_has_its_own_name_for_the_bar(cx: &mut TestAppContext) {
         .unwrap();
 }
 
+#[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn automatic_devices_replace_those_chosen_by_hand(cx: &mut TestAppContext) {
     let (window, view) = open_settings_with_token("token", cx).await;
