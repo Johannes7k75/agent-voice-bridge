@@ -28,7 +28,7 @@ export function clampNickname(name: string): string {
 }
 
 /** Location of user-editable profile overrides, outside the project repository. */
-export function defaultProfileConfigPath(): string | null {
+function defaultProfileConfigPath(): string | null {
   const base =
     process.env.XDG_CONFIG_HOME?.trim() || (homedir() ? join(homedir(), '.config') : undefined);
   return base ? join(base, 'dot-voice-bridge', 'profiles.json') : null;

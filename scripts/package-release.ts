@@ -1,14 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
@@ -40,8 +32,8 @@ const files = [
   'README.de.md',
   'CONTRIBUTING.md',
   'CHANGELOG.md',
+  'LICENSE',
 ];
-if (existsSync(projectFile('LICENSE'))) files.push('LICENSE');
 const temporary = mkdtempSync(join(tmpdir(), 'dot-voice-release-'));
 const staging = join(temporary, name);
 const output = projectFile('dist');

@@ -56,7 +56,7 @@ export function describeClaudeAudio(graph: AudioGraph): string[] {
     t`Claude Desktop audio streams: ${streams.length}`,
     ...streams.map(
       ({ mediaClass, mediaName, running }) =>
-        `${mediaClass} | ${mediaName ?? '–'} | ${running ? 'aktiv' : 'inaktiv'}`,
+        `${mediaClass} | ${mediaName ?? '–'} | ${running ? t`active` : t`inactive`}`,
     ),
     findClaudeCall(graph)
       ? t`An unambiguous active Claude voice route was detected.`

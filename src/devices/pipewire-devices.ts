@@ -50,7 +50,7 @@ export function openPipeWireDevices(config: AudioConfig, onFailure: FailureHandl
 }
 
 /** The streams stay where they were put instead of moving to another device. */
-export function streamProperties(nodeName: string, extra: Record<string, unknown> = {}): string {
+function streamProperties(nodeName: string, extra: Record<string, unknown> = {}): string {
   return JSON.stringify({
     'node.name': nodeName,
     'node.dont-reconnect': true,

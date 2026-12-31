@@ -3,9 +3,9 @@ import {
   type AudioGraph,
   type AudioLink,
   type AudioNode,
+  bridgeSink,
   isLevelMeter,
   type PortPair,
-  theOnly,
 } from './audio-graph.ts';
 import type { AppSinkPair } from './bridge-sinks.ts';
 import { type AppCall, createRoutePlan, isFulfilled, type RoutePlan } from './route-plan.ts';
@@ -95,13 +95,6 @@ export function isClaudeRouteIntact(
   } catch {
     return false; // Ambiguous or tapped: not the route we set up.
   }
-}
-
-function bridgeSink(graph: AudioGraph, name: string): number {
-  const matches = graph.nodes.filter(
-    (node) => node.name === name && node.mediaClass === 'Audio/Sink',
-  );
-  return theOnly(matches, name).id;
 }
 
 interface ChannelPorts {

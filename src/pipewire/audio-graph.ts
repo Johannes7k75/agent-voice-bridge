@@ -161,3 +161,11 @@ function toLink({ info }: PipeWireObject): AudioLink {
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
+
+/** The virtual device of the bridge with this name. There must be exactly one. */
+export function bridgeSink(graph: AudioGraph, name: string): number {
+  const matches = graph.nodes.filter(
+    (node) => node.name === name && node.mediaClass === 'Audio/Sink',
+  );
+  return theOnly(matches, name).id;
+}

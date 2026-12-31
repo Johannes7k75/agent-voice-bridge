@@ -3,9 +3,9 @@ import {
   type AudioGraph,
   type AudioLink,
   type AudioNode,
+  bridgeSink,
   isLevelMeter,
   type PortPair,
-  theOnly,
 } from './audio-graph.ts';
 import { type AppSinkPair, BRIDGE_SINK_NAME } from './bridge-sinks.ts';
 import { type RoutePlan, createRoutePlan } from './route-plan.ts';
@@ -79,7 +79,7 @@ export function listActiveApps(graph: AudioGraph): ActiveApp[] {
 }
 
 /** Returns selectable streams belonging to `appId`, deduplicating pipetron mirrors. */
-export function appStreams(graph: AudioGraph, appId: string): AudioNode[] {
+function appStreams(graph: AudioGraph, appId: string): AudioNode[] {
   const selectable = graph.nodes.filter((node) => isSelectableStream(graph, node));
   let matched = selectable.filter((node) => appIdOf(graph, node) === appId);
   if (!matched.length) {
@@ -215,13 +215,6 @@ function chooseDisplayName(graph: AudioGraph, id: string, nodes: readonly AudioN
     return candidate;
   }
   return id;
-}
-
-function bridgeSink(graph: AudioGraph, name: string): number {
-  const matches = graph.nodes.filter(
-    (node) => node.name === name && node.mediaClass === 'Audio/Sink',
-  );
-  return theOnly(matches, name).id;
 }
 
 interface ChannelPorts {

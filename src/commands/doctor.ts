@@ -16,7 +16,7 @@ const { values } = parseArgs({
 });
 
 if (values.help) {
-  console.log('Usage: bun run doctor -- --assistant chatgpt|claude [--profile PROFILE]');
+  console.log(t`Usage: bun run doctor -- --assistant chatgpt|claude [--profile PROFILE]`);
 } else if (values.assistant !== 'chatgpt' && values.assistant !== 'claude') {
   console.error(t`Unknown assistant. Use chatgpt or claude.`);
   process.exitCode = 1;

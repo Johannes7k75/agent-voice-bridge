@@ -10,7 +10,7 @@ export type Assistant = 'chatgpt' | 'claude';
 export type Settings = Readonly<Record<string, string | undefined>>;
 
 /** Each assistant has its own legacy settings file when no unified config.toml is present. */
-export const SETTINGS_FILES: Record<Assistant, string> = {
+const SETTINGS_FILES: Record<Assistant, string> = {
   chatgpt: '.env',
   claude: '.env.claude',
 };
