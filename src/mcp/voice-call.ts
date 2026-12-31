@@ -4,9 +4,10 @@ import { createInterface } from 'node:readline';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
 import type { Assistant } from '../config/settings-file.ts';
 import { t } from '../i18n.ts';
-import type { BridgeEvent, Phase } from '../reporting/events.ts';
+import { bridgeEventSchema, type Phase } from '../reporting/events.ts';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
 import { PROJECT_ROOT, projectFile, WINDOW_PROGRAM } from '../shared/project-files.ts';
+import { parseJson } from '../shared/values.ts';
 
 const BRIDGE = 'src/commands/bridge.ts';
 const KEPT_PROBLEMS = 10;
@@ -104,9 +105,13 @@ export class VoiceCall {
   }
 
   #read(line: string): void {
-    const event = parseEvent(line);
-    if (!event) {
+    const json = parseJson(line);
+    if (json === undefined) {
       return this.#addProblem(line);
+    }
+    const { data: event } = bridgeEventSchema.safeParse(json);
+    if (!event) {
+      return; // For example from a window of another version.
     }
     switch (event.type) {
       case 'phase':
@@ -157,12 +162,4 @@ function chooseCommand(assistant: Assistant, showWindow: boolean): string[] {
 function hasScreen(): boolean {
   const { DISPLAY, WAYLAND_DISPLAY } = process.env;
   return process.platform !== 'linux' || Boolean(DISPLAY || WAYLAND_DISPLAY);
-}
-
-function parseEvent(line: string): BridgeEvent | null {
-  try {
-    return JSON.parse(line) as BridgeEvent;
-  } catch {
-    return null;
-  }
 }

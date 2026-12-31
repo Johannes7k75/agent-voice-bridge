@@ -1,22 +1,31 @@
+import { z } from 'zod';
 import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
+import { fittingItems } from '../shared/schemas.ts';
 
-export type Properties = Readonly<Record<string, unknown>>;
+const propertiesSchema = z.record(z.string(), z.unknown());
 
 /** One entry of `pw-dump`. Only the parts used here. */
-export interface PipeWireObject {
-  id?: number;
-  type?: string;
-  info?: {
-    state?: string;
-    props?: Properties;
-    'output-node-id'?: number;
-    'input-node-id'?: number;
-    'output-port-id'?: number;
-    'input-port-id'?: number;
-    cookie?: number;
-  } | null;
-}
+const pipeWireObjectSchema = z.object({
+  id: z.number().optional(),
+  type: z.string().optional(),
+  info: z
+    .object({
+      state: z.string().optional(),
+      props: propertiesSchema.optional(),
+      'output-node-id': z.number().optional(),
+      'input-node-id': z.number().optional(),
+      'output-port-id': z.number().optional(),
+      'input-port-id': z.number().optional(),
+      cookie: z.number().optional(),
+    })
+    .nullish(),
+});
+/** Other programs can add entries of any kind. One that does not fit must not stop the call. */
+const dumpSchema = fittingItems(pipeWireObjectSchema);
+
+export type Properties = Readonly<z.infer<typeof propertiesSchema>>;
+export type PipeWireObject = z.infer<typeof pipeWireObjectSchema>;
 
 export interface AudioNode {
   id: number;
@@ -92,8 +101,11 @@ export class AudioGraph {
 }
 
 export async function readAudioGraph(timeoutMs?: number): Promise<AudioGraph> {
-  const dump = JSON.parse(await runProgram('pw-dump', [], timeoutMs)) as PipeWireObject[];
-  return new AudioGraph(dump);
+  return parseAudioGraph(await runProgram('pw-dump', [], timeoutMs));
+}
+
+export function parseAudioGraph(dump: string): AudioGraph {
+  return new AudioGraph(dumpSchema.parse(JSON.parse(dump)));
 }
 
 export function isLevelMeter(node: AudioNode | undefined): boolean {

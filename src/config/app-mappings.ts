@@ -1,4 +1,6 @@
-import { booleanOf, isRecord, textOf, withoutUndefined } from '../shared/values.ts';
+import { z } from 'zod';
+import { fittingEntries } from '../shared/schemas.ts';
+import { withoutUndefined } from '../shared/values.ts';
 import type { Assistant } from './settings-file.ts';
 
 /** How an app appears on Discord, as far as the user has chosen it. */
@@ -19,11 +21,26 @@ export const ASSISTANT_APPS: Record<Assistant, { id: string; name: string }> = {
   chatgpt: { id: 'chatgpt', name: 'ChatGPT' },
 };
 
+const textSchema = z.string().trim().min(1).optional().catch(undefined);
+const flagSchema = z.boolean().optional().catch(undefined);
+const overrideSchema = z
+  .object({ name: textSchema, icon: textSchema, use_default: flagSchema, useDefault: flagSchema })
+  .transform(({ name, icon, use_default, useDefault }): ProfileOverride =>
+    withoutUndefined({ name, icon, useDefault: use_default ?? useDefault }),
+  );
+const overridesSchema = fittingEntries(overrideSchema).transform((overrides) => {
+  const named = Object.entries(overrides).map(([id, override]) => [id.trim(), override] as const);
+  return Object.fromEntries(named.filter(([id]) => id));
+});
+const mappingsSchema = z
+  .object({ claude: z.unknown(), chatgpt: z.unknown(), apps: overridesSchema })
+  .partial();
+
 /** Reads the names and pictures of the apps. Anything unusable is left out. */
 export function parseMappings(raw: unknown): ProfileConfig {
-  const { claude, chatgpt, apps } = isRecord(raw) ? raw : {};
+  const { claude, chatgpt, apps } = mappingsSchema.safeParse(raw).data ?? {};
   // Older files keep the assistants beside the apps.
-  const older = parseOverrides({
+  const older = overridesSchema.parse({
     [ASSISTANT_APPS.claude.id]: claude,
     [ASSISTANT_APPS.chatgpt.id]: chatgpt,
   });
@@ -37,28 +54,7 @@ export function parseMappings(raw: unknown): ProfileConfig {
       [ASSISTANT_APPS.claude.id]: {},
       [ASSISTANT_APPS.chatgpt.id]: { useDefault: true },
       ...older,
-      ...parseOverrides(apps),
+      ...apps,
     },
   };
-}
-
-function parseOverrides(raw: unknown): Record<string, ProfileOverride> {
-  if (!isRecord(raw)) {
-    return {};
-  }
-  const overrides: Record<string, ProfileOverride> = {};
-  for (const [id, entry] of Object.entries(raw)) {
-    if (id.trim() && isRecord(entry)) {
-      overrides[id.trim()] = parseOverride(entry);
-    }
-  }
-  return overrides;
-}
-
-function parseOverride(raw: Record<string, unknown>): ProfileOverride {
-  return withoutUndefined({
-    name: textOf(raw.name),
-    icon: textOf(raw.icon),
-    useDefault: booleanOf(raw.use_default) ?? booleanOf(raw.useDefault),
-  });
 }

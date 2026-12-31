@@ -2,9 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Guild } from 'discord.js';
+import { z } from 'zod';
 import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import type { Assistant } from '../config/settings-file.ts';
-import { isRecord, textOf, withoutUndefined } from '../shared/values.ts';
+import { fittingEntries } from '../shared/schemas.ts';
+import { withoutUndefined } from '../shared/values.ts';
 import {
   type AppIdentitySearchPaths,
   isValidAvatarFile,
@@ -12,10 +14,14 @@ import {
 } from './app-identity.ts';
 import { type BotProfile, clampNickname, readProfileConfig } from './profile-config.ts';
 
-interface ManagedProfile {
-  nick: string;
-  icon: string | null;
-}
+const managedProfileSchema = z.object({
+  nick: z.string(),
+  icon: z.string().trim().min(1).nullable().catch(null),
+});
+/** By the ID of the server. */
+const stateSchema = fittingEntries(managedProfileSchema);
+
+type ManagedProfile = z.infer<typeof managedProfileSchema>;
 
 export interface ShowAssistantOptions {
   profile?: BotProfile;
@@ -103,18 +109,7 @@ function defaultStateFile(guild: Guild): string | null {
 
 function readStateMap(stateFile: string): Record<string, ManagedProfile> {
   try {
-    const parsed: unknown = JSON.parse(readFileSync(stateFile, 'utf8'));
-    if (!isRecord(parsed)) {
-      return {};
-    }
-    const map: Record<string, ManagedProfile> = {};
-    for (const [guildId, entry] of Object.entries(parsed)) {
-      if (!isRecord(entry) || typeof entry.nick !== 'string') {
-        continue;
-      }
-      map[guildId] = { nick: entry.nick, icon: textOf(entry.icon) ?? null };
-    }
-    return map;
+    return stateSchema.parse(JSON.parse(readFileSync(stateFile, 'utf8')));
   } catch {
     return {};
   }

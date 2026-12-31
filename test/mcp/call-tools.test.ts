@@ -66,6 +66,26 @@ test('a start that fails is explained, and the next one is possible', async () =
   }
 });
 
+test('events that are unknown or incomplete change nothing, other output is a problem', async () => {
+  await using mcp = await McpSetup.start(
+    script(
+      say({ type: 'future', text: 'x' }),
+      say({ type: 'voices', participants: 'nobody' }),
+      say({ type: 'phase', phase: 'dancing', text: 'x' }),
+      "console.log('kein JSON');",
+      phase('connected', 'Connected'),
+      UNTIL_INPUT_ENDS,
+    ),
+  );
+  const { taskId } = await mcp.callTool('start_voice_call');
+  const { result } = await mcp.finishTask(taskId);
+  expect(content(result)).toMatchObject({
+    phase: 'connected',
+    participants: [],
+    problems: ['kein JSON'],
+  });
+});
+
 test('without the consent of everybody nothing is started', async () => {
   let started = false;
   await using mcp = await McpSetup.start({
