@@ -430,7 +430,7 @@ impl BridgeWindow {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::super::tests::{open_window as open_test_window, start_stand_in, wait_for};
     use super::*;

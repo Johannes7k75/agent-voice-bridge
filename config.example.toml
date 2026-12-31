@@ -10,6 +10,9 @@ guild_id = "SERVER ID"
 channel_id = "VOICE CHANNEL ID"
 # Only true once everybody agreed to their voice being sent to the assistant.
 consent_confirmed = false
+# Only on Windows: the numbers of the two audio devices, as shown by `bun run doctor`.
+# capture_device = "78"
+# playback_device = "69"
 # Tells the assistant who is speaking. Needs espeak-ng and ffmpeg.
 speaker_tags = false
 

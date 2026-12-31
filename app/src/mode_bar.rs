@@ -161,7 +161,7 @@ fn save(config: &mut AppConfig, items: &[BarItem]) {
     config.mode_bar = (items != usual()).then(|| items.iter().map(BarItem::key).collect());
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -177,6 +177,7 @@ mod tests {
         assert_eq!(items(&config), usual());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn apps_and_modes_can_be_shown_and_hidden() {
         let mut config = AppConfig::default();
@@ -195,6 +196,7 @@ mod tests {
         assert_eq!(items(&config), [app("firefox")], "the last one stays");
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn items_can_change_places() {
         let mut config = AppConfig::default();
@@ -211,6 +213,7 @@ mod tests {
         assert_eq!(items(&config), usual());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn an_item_can_be_put_anywhere() {
         let mut config = AppConfig::default();
@@ -225,6 +228,7 @@ mod tests {
         assert_eq!(items(&config), usual());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_usual_bar_is_not_saved() {
         let mut config = AppConfig::default();
@@ -233,6 +237,7 @@ mod tests {
         assert_eq!(config.mode_bar, None);
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
     fn apps_with_a_mapping_are_offered_and_shown_ones_stay_visible() {
         let mut config = AppConfig {

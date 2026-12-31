@@ -48,6 +48,8 @@ Primary sources: [npm package registry](https://www.npmjs.com/package/opusscript
 
 The Linux review passed 319 Bun tests, TypeScript checking, lint with zero warnings, formatting, and 86 Rust tests. Rust Clippy passed with warnings denied. Tests cover simulated audio/Discord behavior and do not establish that a real Windows call works. English and German headless screenshots were inspected.
 
+A review on Windows 11 Home (build 26300, Bun 1.5.0, Python 3.12.10, Rust 1.101.0 MSVC, sounddevice 0.5.6) passed the Bun tests (356 passed, 9 POSIX or Linux tests skipped), 71 Rust tests, Clippy with warnings denied and the release build. The window was started, used and closed. The bridge ran with a simulated Discord and real devices: a virtual loopback over WASAPI playback and MME capture passed speech in both directions, muting silenced it, and no helper was left behind. **Not tested on Windows:** a real Discord call, a running Voicemeeter with B1/B2 isolation, and WASAPI capture with sound.
+
 The audits ran before the last changes and must be repeated for a release. The npm audit checked 52 packages with no known vulnerabilities; pip-audit also found no known vulnerabilities. RustSec reported no known vulnerabilities, but reported unmaintained crates. The direct `chrono` dependency was replaced with current Jiff 1.1.1. These transitive warnings remain and require upstream tracking/release acceptance:
 
 | Package                  | Advisory                                                                   | Status                              |

@@ -81,6 +81,7 @@ bot_token = "${token}"
 guild_id = "${serverId}"
 channel_id = "${VALID.DISCORD_CHANNEL_ID}"
 consent_confirmed = ${hasConsent}
+audio_backend = "pipewire"
 users = [{ id = "323456789012345678" }]
 ${more ?? ''}`,
   );
@@ -97,6 +98,19 @@ test('settings, token and consent of one assistant never reach the other one', (
   expect(claude.token).toBe('claude-token');
   expect(claude.bargeInMs).toBe(400);
   expect(loadBridgeConfig('chatgpt', directory).bargeInMs).toBe(700);
+});
+
+test('Windows only accepts device numbers, before the bot joins the channel', () => {
+  const parse = (capture: string, playback: string) =>
+    parseBridgeConfig({
+      ...VALID,
+      AUDIO_BACKEND: 'windows',
+      CAPTURE_DEVICE: capture,
+      PLAYBACK_DEVICE: playback,
+    });
+  expect(parse('78', '69').audio).toMatchObject({ captureDevice: '78', playbackDevice: '69' });
+  expect(() => parse('dot_bridge_out.monitor', 'dot_bridge_in')).toThrow('numeric');
+  expect(() => parse('78', 'Voicemeeter AUX Input')).toThrow('numeric');
 });
 
 test('settings are never taken from the environment', () => {

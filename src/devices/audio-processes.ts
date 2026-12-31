@@ -26,7 +26,7 @@ export class AudioProcesses {
 
   startPlayback(program: string, args: string[]): ChildProcessByStdio<Writable, null, Readable> {
     const child = spawn(program, args, { ...IN_OWN_GROUP, stdio: ['pipe', 'ignore', 'pipe'] });
-    child.stdin.on('error', () => this.fail('Audiowiedergabe unterbrochen.'));
+    child.stdin.on('error', () => this.fail(t('devices.playbackInterrupted')));
     this.#watch(child, program);
     return child;
   }

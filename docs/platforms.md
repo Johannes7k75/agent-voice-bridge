@@ -4,30 +4,30 @@ English is authoritative; [German user guide](de/guide.md). Last reviewed: 2026-
 
 **Implemented** means there is a code path, not that hardware compatibility has been proven. **Historical** means an earlier README reported a successful check, not a rerun of the current candidate. CI checks do not replace microphone, driver and real-call tests.
 
-| Feature                                    | Linux                                                                    | Windows                                                |
-| ------------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------ |
-| Bun terminal bridge                        | Implemented; automated coverage                                          | Implemented; real-device validation pending            |
-| GPUI desktop window                        | Build and headless tests available                                       | Implemented; native build/UI validation pending        |
-| English / German                           | Both; English default                                                    | Both; English default                                  |
-| PipeWire audio backend                     | Implemented; route graph tests                                           | Not available                                          |
-| PulseAudio audio backend                   | Implemented; requires Pulse-compatible tools                             | Not available                                          |
-| PortAudio / Voicemeeter backend            | Not a supported Linux setup                                              | Implemented; Python + sounddevice required             |
-| Automatic Claude Desktop call routing      | Implemented; historical real-call success                                | Not available                                          |
-| Automatic ChatGPT desktop call routing     | Implemented; real-call validation pending                                | Not available                                          |
-| Browser voice call                         | Manual routing; dedicated browser instance recommended                   | Manual routing; B1/B2 isolation required               |
-| Automatic route checks                     | PipeWire checks links and names listeners; Pulse checks helper placement | Not implemented; user must verify routes               |
-| Consent and allowed-participant checks     | Implemented                                                              | Implemented                                            |
-| Mute all / individual participants         | Implemented and tested with simulated audio                              | Implemented; device test pending                       |
-| Local speaker names                        | espeak-ng + ffmpeg; English/German                                       | Optional external tools; unvalidated, keep disabled    |
-| Direct-message read/send/wait              | Implemented; historical live-bot checks                                  | Portable code; live-bot test pending                   |
-| Local voice-message transcription          | ffmpeg + compatible handy CLI                                            | Unvalidated; ordinary text DMs do not require it       |
-| MCP message tools                          | Implemented                                                              | Implemented; native client test pending                |
-| MCP automatic voice-call tools             | Implemented                                                              | Not available                                          |
-| Detection of existing bridges              | Best-effort Linux automatic modes                                        | Not implemented                                        |
-| Automatic reconnection after voice failure | Deliberately disabled                                                    | Deliberately disabled                                  |
-| POSIX signal cleanup                       | Tested on Linux                                                          | Different OS behavior; GUI input-close cleanup is used |
-| Source release archive                     | Supported packaging target                                               | Extract and install dependencies locally               |
-| Signed installer / bundled executable      | Not provided                                                             | Not provided                                           |
+| Feature                                    | Linux                                                                    | Windows                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Bun terminal bridge                        | Implemented; automated coverage                                          | Implemented; real-device validation pending           |
+| GPUI desktop window                        | Build and headless tests available                                       | Implemented; built and started on Windows 11          |
+| English / German                           | Both; English default                                                    | Both; English default                                 |
+| PipeWire audio backend                     | Implemented; route graph tests                                           | Not available                                         |
+| PulseAudio audio backend                   | Implemented; requires Pulse-compatible tools                             | Not available                                         |
+| PortAudio / Voicemeeter backend            | Not a supported Linux setup                                              | Implemented; MME loopback tested, Voicemeeter pending |
+| Automatic Claude Desktop call routing      | Implemented; historical real-call success                                | Not available                                         |
+| Automatic ChatGPT desktop call routing     | Implemented; real-call validation pending                                | Not available                                         |
+| Browser voice call                         | Manual routing; dedicated browser instance recommended                   | Manual routing; B1/B2 isolation required              |
+| Automatic route checks                     | PipeWire checks links and names listeners; Pulse checks helper placement | Not implemented; user must verify routes              |
+| Consent and allowed-participant checks     | Implemented                                                              | Implemented                                           |
+| Mute all / individual participants         | Implemented and tested with simulated audio                              | Implemented; tested with a virtual device             |
+| Local speaker names                        | espeak-ng + ffmpeg; English/German                                       | Optional external tools; unvalidated, keep disabled   |
+| Direct-message read/send/wait              | Implemented; historical live-bot checks                                  | Portable code; live-bot test pending                  |
+| Local voice-message transcription          | ffmpeg + compatible handy CLI                                            | Unvalidated; ordinary text DMs do not require it      |
+| MCP message tools                          | Implemented                                                              | Implemented; native client test pending               |
+| MCP automatic voice-call tools             | Implemented                                                              | Not available                                         |
+| Detection of existing bridges              | Best-effort Linux automatic modes                                        | Not implemented                                       |
+| Automatic reconnection after voice failure | Deliberately disabled                                                    | Deliberately disabled                                 |
+| POSIX signal cleanup                       | Tested on Linux                                                          | Ctrl+C and closing the window checked on Windows 11   |
+| Source release archive                     | Supported packaging target                                               | Extract and install dependencies locally              |
+| Signed installer / bundled executable      | Not provided                                                             | Not provided                                          |
 
 The initial release target is **x86-64**. There is no validated minimum distribution or Windows version yet. Hosted CI targets Ubuntu 24.04 and Windows Server 2022; that is build evidence only, not a promise about desktop audio. macOS, WSL audio and ARM builds have no release commitment.
 

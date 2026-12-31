@@ -265,9 +265,14 @@ fn default_audio_backend() -> String {
 }
 
 /// What the agent says. In Claude mode, the bridge uses separate devices instead of these two.
-pub const DEFAULT_CAPTURE_DEVICE: &str = "dot_bridge_out.monitor";
+/// Windows has numbers instead of names, which only the user can choose.
+pub const DEFAULT_CAPTURE_DEVICE: &str = if cfg!(windows) {
+    ""
+} else {
+    "dot_bridge_out.monitor"
+};
 /// What the agent hears.
-pub const DEFAULT_PLAYBACK_DEVICE: &str = "dot_bridge_in";
+pub const DEFAULT_PLAYBACK_DEVICE: &str = if cfg!(windows) { "" } else { "dot_bridge_in" };
 
 fn default_capture_device() -> String {
     DEFAULT_CAPTURE_DEVICE.into()

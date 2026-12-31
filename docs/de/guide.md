@@ -93,7 +93,7 @@ Steht im Fenster „Es hört mit: …“, hört das genannte Programm den Anruf,
 
 ### Windows
 
-Unter Windows gibt es die manuelle Bridge, im Terminal und im Fenster. Gebraucht werden [Bun](https://bun.com) ab 1.5, Python 3 und [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm).
+Unter Windows gibt es die manuelle Bridge, im Terminal und im Fenster. Gebraucht werden [Bun](https://bun.com) ab 1.5, Python 3 und [Voicemeeter Banana](https://vb-audio.com/Voicemeeter/banana.htm). Das Projekt gehört in einen Ordner mit kurzem Pfad, zum Beispiel `C:\agent-voice-bridge`: In tief verschachtelten Ordnern lädt wegen der Grenze von 260 Zeichen die Audiobibliothek nicht, und das Fenster lässt sich nicht bauen (`LNK1104`).
 
 ```powershell
 bun install --frozen-lockfile
@@ -110,7 +110,7 @@ In Voicemeeter Banana zwei getrennte Wege einrichten und auf beiden Strips alle 
 | Bridge spielt Discord ab | Voicemeeter AUX Input    | nur **B2** | Voicemeeter Out B2 |
 
 1. Im Windows-Lautstärkemixer den Browser mit ChatGPT auf `Voicemeeter Input` ausgeben lassen und dort als Mikrofon `Voicemeeter Out B2` wählen. Am besten einen eigenen Browser nur dafür nehmen.
-2. `bun run doctor` zeigt die Audiogeräte mit Nummern. In den Audio-Einstellungen eintragen: bei **Vom Agenten** die Nummer von Out B1 und bei **Zum Agenten** die Nummer von AUX Input, möglichst die WASAPI-Variante mit zwei Kanälen und 48 kHz. Die Nummern können sich nach einem Neustart ändern.
+2. `bun run doctor` zeigt die nutzbaren Audiogeräte mit Nummern. In den Audio-Einstellungen eintragen: bei **Vom Agenten** die Nummer von Out B1 und bei **Zum Agenten** die Nummer von AUX Input, möglichst die WASAPI-Variante. MME geht auch, DirectSound und WDM-KS nicht. Die Nummern können sich nach einem Neustart ändern. Voicemeeter muss laufen, sonst hören beide Seiten nur Stille.
 3. Den normalen Discord-Client auf dem echten Mikrofon und Kopfhörer lassen.
 4. `bun run bridge` ausführen. Für das Fenster (`bun run app`) zusätzlich [Rust](https://rustup.rs) mit den Visual Studio Build Tools installieren.
 

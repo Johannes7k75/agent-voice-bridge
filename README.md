@@ -26,7 +26,7 @@ People talk with their normal Discord accounts, the assistant takes part through
 - **Mute:** everybody, single people or the assistant, with one click.
 - **Who is speaking:** tells the assistant the name of the speaker, if you want.
 - **Direct messages:** Claude can read and answer messages to its bot through [MCP](docs/mcp.md).
-- **Careful with audio:** starts only with everybody's consent, forwards only allowed people shows which other programs hear the call and stops if foreign sound gets into it. Calls are not recorded.
+- **Careful with audio:** starts only with everybody's consent, forwards only allowed people, shows which other programs hear the call and stops if foreign sound gets into it. Calls are not recorded.
 
 ## Requirements
 
