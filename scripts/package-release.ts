@@ -24,6 +24,7 @@ const files = [
   'bunfig.toml',
   'tsconfig.json',
   'requirements.txt',
+  '.gitattributes',
   '.gitignore',
   '.oxfmtrc.json',
   '.oxlintrc.json',
