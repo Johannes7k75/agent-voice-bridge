@@ -4,19 +4,20 @@ Everything beyond the [quick start](../README.md#quick-start). See also [configu
 
 ## Commands
 
-| Command                                | Purpose                                                     |
-| -------------------------------------- | ----------------------------------------------------------- |
-| `bun run app`                          | Build and open the desktop window                           |
-| `bun run bridge --app claude`          | Follow one Claude Desktop call on Linux                     |
-| `bun run bridge --app chatgpt`         | Follow one ChatGPT desktop call on Linux                    |
-| `bun run bridge --app APP`             | Route any other active Linux audio app through the bridge   |
-| `bun run bridge --list`                | List active Linux audio apps with their IDs                 |
-| `bun run bridge`                       | Manually bridge the configured devices                      |
-| `bun run doctor -- --assistant claude` | Check Claude configuration, programs, devices and its call  |
-| `bun run doctor`                       | Check ChatGPT configuration, required programs and devices  |
-| `bun run wait-for-message`             | Wait for a [direct message](mcp.md#direct-messages)         |
-| `bun run mcp-server`                   | Start the stdio MCP server; normally launched by the client |
-| `bun run verify`                       | Check TypeScript, lint, formatting and tests                |
+| Command                                | Purpose                                                            |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `bun run app`                          | Build and open the desktop window                                  |
+| `bun run install-app`                  | Add the window to the app menu or start menu; `--remove` undoes it |
+| `bun run bridge --app claude`          | Follow one Claude Desktop call on Linux                            |
+| `bun run bridge --app chatgpt`         | Follow one ChatGPT desktop call on Linux                           |
+| `bun run bridge --app APP`             | Route any other active Linux audio app through the bridge          |
+| `bun run bridge --list`                | List active Linux audio apps with their IDs                        |
+| `bun run bridge`                       | Manually bridge the configured devices                             |
+| `bun run doctor -- --assistant claude` | Check Claude configuration, programs, devices and its call         |
+| `bun run doctor`                       | Check ChatGPT configuration, required programs and devices         |
+| `bun run wait-for-message`             | Wait for a [direct message](mcp.md#direct-messages)                |
+| `bun run mcp-server`                   | Start the stdio MCP server; normally launched by the client        |
+| `bun run verify`                       | Check TypeScript, lint, formatting and tests                       |
 
 Ctrl+C stops terminal commands. Automatic modes wait at most five minutes for an unambiguous call and run for at most two hours. They end on hangup or unexpected audio routing and restore original connections. Manual mode runs until stopped. Use only one bridge per machine; Linux automatic modes check for other running bridges, but this is not a cross-platform process lock.
 

@@ -516,5 +516,13 @@
     "incompleteGraph": "PipeWire did not describe itself completely.",
     "alreadyCleaning": "Another cleanup is still running.",
     "notNoted": "Audio changes could not be noted ({problem}). After a crash they would not be undone automatically."
+  },
+  "menuEntry": {
+    "description": "Connects voice calls with Claude, ChatGPT and other apps to Discord",
+    "created": "Agent Voice Bridge is now in your app menu: {path}",
+    "removed": "Removed from the app menu: {path}",
+    "notBuilt": "Build the window once with `bun run app`, then try again.",
+    "notSupported": "The app menu entry is only available on Linux and Windows.",
+    "usage": "Usage: bun run install-app [--remove]\nAdds the window to the app menu, with its icon. --remove takes it out again."
   }
 }

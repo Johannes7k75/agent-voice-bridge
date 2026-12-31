@@ -516,5 +516,13 @@
     "incompleteGraph": "PipeWire hat sich nicht vollständig beschrieben.",
     "alreadyCleaning": "Es läuft noch ein anderes Aufräumen.",
     "notNoted": "Audioänderungen konnten nicht vermerkt werden ({problem}). Nach einem Absturz würden sie nicht automatisch rückgängig gemacht."
+  },
+  "menuEntry": {
+    "description": "Verbindet Sprachanrufe mit Claude, ChatGPT und anderen Apps mit Discord",
+    "created": "Agent Voice Bridge steht jetzt im App-Menü: {path}",
+    "removed": "Aus dem App-Menü entfernt: {path}",
+    "notBuilt": "Baue das Fenster einmal mit `bun run app` und versuche es dann noch einmal.",
+    "notSupported": "Den Eintrag im App-Menü gibt es nur unter Linux und Windows.",
+    "usage": "Aufruf: bun run install-app [--remove]\nFügt das Fenster mit seinem Icon zum App-Menü hinzu. --remove nimmt es wieder heraus."
   }
 }

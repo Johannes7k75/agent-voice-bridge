@@ -17,6 +17,7 @@ const files = [
   'app/src',
   'app/examples',
   'app/assets',
+  'app/build.rs',
   'app/Cargo.toml',
   'app/Cargo.lock',
   'package.json',

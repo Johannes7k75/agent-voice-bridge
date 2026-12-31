@@ -6,10 +6,9 @@ import type { Assistant } from '../config/settings-file.ts';
 import { t } from '../i18n.ts';
 import type { BridgeEvent, Phase } from '../reporting/events.ts';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
-import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
+import { PROJECT_ROOT, projectFile, WINDOW_PROGRAM } from '../shared/project-files.ts';
 
 const BRIDGE = 'src/commands/bridge.ts';
-const WINDOW = `app/target/release/dot-voice-bridge-app${process.platform === 'win32' ? '.exe' : ''}`;
 const KEPT_PROBLEMS = 10;
 
 export interface VoiceCallStatus {
@@ -147,9 +146,8 @@ function idle(text: string): VoiceCallStatus {
 
 /** The window shows the call to the user. Without a built window or a screen it runs unseen. */
 function chooseCommand(assistant: Assistant, showWindow: boolean): string[] {
-  const window = projectFile(WINDOW);
-  if (showWindow && hasScreen() && existsSync(window)) {
-    return [window, '--remote', assistant];
+  if (showWindow && hasScreen() && existsSync(WINDOW_PROGRAM)) {
+    return [WINDOW_PROGRAM, '--remote', assistant];
   }
   return [process.execPath, projectFile(BRIDGE), '--events', '--app', assistant];
 }

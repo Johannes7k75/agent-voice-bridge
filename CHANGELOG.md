@@ -27,6 +27,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ### Added
 
+- `bun run install-app` adds the window to the app menu on Linux and the start menu on Windows, with its icon and found by typing. `--remove` takes it out again. The Windows program now has an icon as well.
 - Custom audio devices may contain `{name}`, which stands for the app, for example `{name}_voice`. With `{name}` in both names they also work for Claude and ChatGPT.
 - The card of a chosen app has a button that leads to its name and picture in the settings, and adds the app there if needed.
 - A green dot in the bar marks what is running. After choosing something else during a call, **Back to …** returns to it.

@@ -44,7 +44,7 @@ Guide the user through the [Discord setup](../README.md#discord-setup). They do 
 
 ## 4. Enter the settings
 
-Start the window with `bun run app`. Under **Settings → Bot Profiles** the user:
+Start the window with `bun run app`. Once it is built, offer `bun run install-app`, which adds it to the app menu or start menu. Under **Settings → Bot Profiles** the user:
 
 1. enters the bot token,
 2. chooses the voice channel from the list,

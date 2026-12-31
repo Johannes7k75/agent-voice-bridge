@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "app": "cargo run --release --manifest-path app/Cargo.toml",
+    "install-app": "bun src/commands/install-app.ts",
     "bridge": "bun src/commands/bridge.ts",
     "wait-for-message": "bun src/commands/wait-for-message.ts",
     "mcp-server": "bun src/commands/mcp-server.ts",

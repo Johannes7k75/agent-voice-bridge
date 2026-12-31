@@ -74,6 +74,8 @@ bun run app
 3. Oben **Claude** oder **ChatGPT** wählen und **Starten** drücken.
 4. Innerhalb von fünf Minuten in der Desktop-App des Assistenten einen Sprachanruf beginnen.
 
+Mit `bun run install-app` findest du das Fenster danach auch im App-Menü oder im Windows-Startmenü.
+
 Ohne Fenster geht es mit den [Befehlen](docs/de/guide.md#befehle) im Terminal.
 
 ## Discord einrichten

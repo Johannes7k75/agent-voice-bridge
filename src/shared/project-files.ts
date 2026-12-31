@@ -7,3 +7,8 @@ export const PROJECT_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export function projectFile(path: string): string {
   return isAbsolute(path) ? path : join(PROJECT_ROOT, path);
 }
+
+/** The built window. */
+export const WINDOW_PROGRAM = projectFile(
+  `app/target/release/dot-voice-bridge-app${process.platform === 'win32' ? '.exe' : ''}`,
+);

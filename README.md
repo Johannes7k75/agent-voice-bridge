@@ -72,6 +72,8 @@ bun run app
 3. Choose **Claude** or **ChatGPT** at the top and press **Start**.
 4. Start a voice call in the assistant's desktop app within five minutes.
 
+To open the window from your app menu or the Windows start menu later, run `bun run install-app` once.
+
 Without the window, use the [commands](docs/usage.md#commands) in the terminal.
 
 ## Discord setup

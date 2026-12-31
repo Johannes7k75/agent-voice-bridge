@@ -4,17 +4,18 @@ Alles, was über den [Schnellstart](../../README.de.md#schnellstart) hinausgeht.
 
 ## Befehle
 
-| Befehl                         | Was er tut                                                                  |
-| ------------------------------ | --------------------------------------------------------------------------- |
-| `bun run app`                  | Öffnet das Fenster zum Starten, Stoppen und Zusehen                         |
-| `bun run bridge --app claude`  | Begleitet einen Sprachanruf in Claude Desktop (Linux)                       |
-| `bun run bridge --app chatgpt` | Begleitet einen Sprachanruf in der ChatGPT-App (Linux)                      |
-| `bun run bridge --app APP`     | Leitet jede andere aktive Linux-Audio-App durch die Bridge                  |
-| `bun run bridge --list`        | Zeigt die aktiven Linux-Audio-Apps mit ihren IDs                            |
-| `bun run bridge`               | Verbindet die eingestellten Audiogeräte, bis man stoppt                     |
-| `bun run wait-for-message`     | Wartet auf eine [Direktnachricht an Claude](#direktnachrichten-an-claude)   |
-| `bun run mcp-server`           | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet |
-| `bun run doctor`               | Prüft Einstellungen, Programme und Audiogeräte                              |
+| Befehl                         | Was er tut                                                                       |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `bun run app`                  | Öffnet das Fenster zum Starten, Stoppen und Zusehen                              |
+| `bun run install-app`          | Nimmt das Fenster ins App-Menü oder Startmenü auf, `--remove` entfernt es wieder |
+| `bun run bridge --app claude`  | Begleitet einen Sprachanruf in Claude Desktop (Linux)                            |
+| `bun run bridge --app chatgpt` | Begleitet einen Sprachanruf in der ChatGPT-App (Linux)                           |
+| `bun run bridge --app APP`     | Leitet jede andere aktive Linux-Audio-App durch die Bridge                       |
+| `bun run bridge --list`        | Zeigt die aktiven Linux-Audio-Apps mit ihren IDs                                 |
+| `bun run bridge`               | Verbindet die eingestellten Audiogeräte, bis man stoppt                          |
+| `bun run wait-for-message`     | Wartet auf eine [Direktnachricht an Claude](#direktnachrichten-an-claude)        |
+| `bun run mcp-server`           | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet      |
+| `bun run doctor`               | Prüft Einstellungen, Programme und Audiogeräte                                   |
 
 Strg+C beendet jeden Befehl sauber. Es darf immer nur eine Bridge laufen. Die automatische Erkennung anderer Bridges gilt für die Linux-Anrufmodi; manuelle Bridges müssen selbst koordiniert werden.
 
