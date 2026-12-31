@@ -65,7 +65,9 @@ test('parallel sessions never get the same message', async () => {
 
 test('the lock of a dead process is removed', async () => {
   using setup = new DirectMessageSetup();
-  const deadProcessId = spawnSync('true').pid;
+  // Windows has no `true`.
+  const deadProcessId = spawnSync(process.execPath, ['-e', '']).pid;
+  expect(deadProcessId).toBeGreaterThan(0);
   writeFileSync(`${setup.statePath}.lock`, String(deadProcessId));
   expect(await setup.read()).toEqual([]);
   expect(existsSync(`${setup.statePath}.lock`)).toBe(false);

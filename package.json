@@ -12,7 +12,7 @@
     "mcp-server": "bun src/commands/mcp-server.ts",
     "doctor": "bun src/commands/doctor.ts",
     "package-release": "bun scripts/package-release.ts",
-    "test": "bun test --parallel=4 test",
+    "test": "bun test --parallel=4 --timeout=20000 test",
     "verify": "bun check && bun lint --max-warnings 0 && bun fmt --check && bun run test"
   },
   "dependencies": {

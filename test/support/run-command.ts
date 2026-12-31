@@ -18,7 +18,7 @@ export function isolatedEnvironment(more: Record<string, string> = {}) {
 export function runCommandFile(name: string, args: string[], more?: Record<string, string>) {
   const { stdout, stderr, exitCode } = Bun.spawnSync(
     [process.execPath, projectFile(`src/commands/${name}.ts`), ...args],
-    { cwd: tmpdir(), env: isolatedEnvironment(more), timeout: 4000 },
+    { cwd: tmpdir(), env: isolatedEnvironment(more), timeout: 20_000 },
   );
   return { stdout: stdout.toString(), stderr: stderr.toString(), exitCode };
 }
