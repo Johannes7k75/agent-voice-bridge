@@ -3,7 +3,9 @@ import { runProgram } from '../shared/programs.ts';
 import {
   type AudioGraph,
   type AudioLink,
+  type AudioNode,
   isLevelMeter,
+  isListener,
   type PortPair,
   readAudioGraph,
 } from './audio-graph.ts';
@@ -153,9 +155,11 @@ export function withoutMovedStreams(graph: AudioGraph, plan: RoutePlan): RoutePl
   const appPorts = new Set(plan.desired.flat());
   const desired = new Set(plan.desired.map(pairKey));
   const originals = new Set(plan.originals.map(pairKey));
+  const isPassive = (node?: AudioNode) => isLevelMeter(node) || isListener(node);
   const wasMoved = (port: number) => {
     const links = graph.links.filter(
-      (link) => link.ports.includes(port) && !isLevelMeter(graph.node(link.toNode)),
+      ({ ports, toNode }) =>
+        ports[1] === port || (ports[0] === port && !isPassive(graph.node(toNode))),
     );
     const isStillRouted = links.some((link) => desired.has(pairKey(link.ports)));
     return !isStillRouted && links.some((link) => !originals.has(pairKey(link.ports)));

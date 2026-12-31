@@ -103,12 +103,21 @@ function findUses(): MessageUse[] {
     const uses = source.matchAll(/\bt(?:ranslate)?\(\s*(['"])([\w.]+)\1,?\s*(\{)?/g);
     return [...uses]
       .filter(([, , key]) => key !== 'missing.key')
-      .map((use) => ({
-        path,
-        key: use[2]!,
-        values: use[3] ? namesOfObject(source, use.index + use[0].length) : [],
-      }));
+      .map((use) => {
+        const end = use.index + use[0].length;
+        return {
+          path,
+          key: use[2]!,
+          values: use[3] ? namesOfObject(source, end) : namesOfReplacement(source.slice(end)),
+        };
+      });
   });
+}
+
+/** The window fills in a value with `t("…").replace("{name}", …)`. */
+function namesOfReplacement(rest: string): string[] {
+  const name = /^\)\s*\.replace\("\{(\w+)\}"/.exec(rest)?.[1];
+  return name ? [name] : [];
 }
 
 /** Names of the properties of an object literal whose content starts at the given position. */

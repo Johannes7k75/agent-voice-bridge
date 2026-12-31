@@ -17,6 +17,7 @@ import {
   openAudioDevices,
 } from '../devices/audio-devices.ts';
 import { t } from '../i18n.ts';
+import { listenerReporter } from '../pipewire/listeners.ts';
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
 import type { MuteRequest } from '../shared/mute-request.ts';
@@ -258,7 +259,11 @@ export class VoiceBridge {
 
   /** No recorded audio is kept until the real audio connections are verified. */
   async #openVerifiedDevices(): Promise<AudioDevices> {
-    const devices = this.#openDevices(this.#config.audio, (reason) => this.stop(reason, 1));
+    const devices = this.#openDevices(
+      this.#config.audio,
+      (reason) => this.stop(reason, 1),
+      listenerReporter(this.#report),
+    );
     this.#devices = devices;
     let verified = false;
     devices.capture.on('data', (chunk: Buffer) => {

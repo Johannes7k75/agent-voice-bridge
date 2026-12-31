@@ -106,6 +106,10 @@ export class BridgeProcess implements RunningBridge {
   }
 
   #forward(event: BridgeEvent, report: Report): void {
+    // The mode also sees who listens to the app's microphone and reports all of them itself.
+    if (event.type === 'listeners') {
+      return;
+    }
     if (event.type === 'phase') {
       this.#isConnected = event.phase === 'connected';
       // The mode itself is only finished after its own cleanup.

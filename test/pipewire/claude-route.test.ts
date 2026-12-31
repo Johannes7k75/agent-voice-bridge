@@ -95,16 +95,22 @@ test('only the streams of Claude are moved', () => {
   expect(plan.missing).toHaveLength(4);
 });
 
-test('the bridge runs only while the devices are completely isolated', () => {
+test('others may listen to the devices, but nothing foreign may play into them', () => {
   const plan = planClaudeRoute(usual, call, SINKS);
   const isIntact = (...more: Parameters<typeof graphOf>) =>
     isClaudeRouteIntact(graphOf(nodes, ports, bridgeLinks, ...more), call, plan, SINKS);
   expect(isIntact()).toBe(true);
-  // A mixer taps Claude's voice, Discord plays into it, Discord listens to the participants.
   const mixer = node(11, 'nativecast-mixer-123', { mediaClass: 'Audio/Sink/Internal' });
-  expect(isIntact([mixer, link(1, 11, 10, 81)])).toBe(false);
+  // Discord plays into Claude's voice, Claude plays into another device or that of another call.
   expect(isIntact([link(7, 3, 70, 14)])).toBe(false);
-  expect(isIntact([link(4, 8, 16, 80)])).toBe(false);
+  expect(isIntact([link(1, 5, 10, 18)])).toBe(false);
+  expect(isIntact([sink(12, 'firefox_bridge_in'), link(1, 12, 10, 90)])).toBe(false);
+  // Sound from the mixer must never reach the microphone of Claude.
+  expect(isIntact([mixer, link(11, 2, 82, 12)])).toBe(false);
+  expect(isIntact([mixer, link(11, 4, 82, 16)])).toBe(false);
+  // A mixer records Claude's voice, Discord records the participants. Both only listen.
+  expect(isIntact([mixer, link(1, 11, 10, 81)])).toBe(true);
+  expect(isIntact([link(4, 8, 16, 80)])).toBe(true);
   // Meters only see how loud it is, on both devices and on Claude's own voice.
   const meters = [link(1, 12, 10, 90), link(3, 12, 14, 90), link(4, 12, 16, 90)];
   expect(isIntact([plasmaMeter(12)], meters)).toBe(true);

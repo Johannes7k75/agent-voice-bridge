@@ -9,6 +9,8 @@ export type BridgeEvent =
   | { type: 'speaker'; name: string }
   /** The assistant hears nobody any more, or hears them again. */
   | { type: 'muted'; muted: boolean }
+  /** The other programs that hear the call right now, for example a screen recorder. */
+  | { type: 'listeners'; names: string[] }
   | ({ type: 'voices' } & Voices)
   | ({ type: 'statistics' } & Statistics);
 

@@ -4,12 +4,11 @@ import {
   type AudioLink,
   type AudioNode,
   isLevelMeter,
+  isListener,
   theOnly,
 } from './audio-graph.ts';
 import type { AppSinkPair } from './bridge-sinks.ts';
 import { type AppCall, createRoutePlan, isFulfilled, type RoutePlan } from './route-plan.ts';
-
-const AUDIO_CAPTURE_NAMES = /nativecast|capture|screen/i;
 
 /** Finds the voice call of the ChatGPT desktop app, or nothing if it is not clearly just one. */
 export function findChatGptCall(graph: AudioGraph): AppCall | null {
@@ -118,7 +117,7 @@ export function isChatGptRouteIntact(
   try {
     return isFulfilled(planChatGptRoute(graph, call, sinks), plan);
   } catch {
-    return false; // Ambiguous or tapped: not the route we set up.
+    return false; // Ambiguous: not the route we set up.
   }
 }
 
@@ -130,14 +129,5 @@ function judgeLink(graph: AudioGraph, call: AppCall, link: AudioLink): 'replace'
     return 'ignore';
   }
   const target = graph.node(link.toNode);
-  if (isLevelMeter(target)) {
-    return 'ignore';
-  }
-  if (target?.mediaClass !== 'Audio/Sink') {
-    throw new Error(t('route.chatgpt.extraTap'));
-  }
-  if (AUDIO_CAPTURE_NAMES.test(String(target.name))) {
-    throw new Error(t('route.sharingDetected'));
-  }
-  return 'replace';
+  return isLevelMeter(target) || isListener(target) ? 'ignore' : 'replace';
 }

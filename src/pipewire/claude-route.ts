@@ -6,13 +6,14 @@ import {
   type AudioNode,
   bridgeSink,
   isLevelMeter,
+  isListener,
   type PortPair,
 } from './audio-graph.ts';
 import type { AppSinkPair } from './bridge-sinks.ts';
 import { type AppCall, createRoutePlan, isFulfilled, type RoutePlan } from './route-plan.ts';
-import { BRIDGE_CAPTURE_NODE, BRIDGE_PLAYBACK_NODE } from './stream-names.ts';
+import { BRIDGE_PLAYBACK_NODE } from './stream-names.ts';
 
-const FORBIDDEN_OUTPUT_TARGETS = /nativecast|capture|screen|_bridge_(?:in|out)/i;
+const DEVICES_OF_A_CALL = /_bridge_(?:in|out)/i;
 const FORBIDDEN_MICROPHONE_SOURCES = /nativecast|_bridge_(?:in|out)/i;
 const MICROPHONE_CLASS = /^Audio\/(Source|Sink)(?:$|\/)/;
 
@@ -102,7 +103,7 @@ export function isClaudeRouteIntact(
   try {
     return isFulfilled(planClaudeRoute(graph, call, names), plan);
   } catch {
-    return false; // Ambiguous or tapped: not the route we set up.
+    return false; // Ambiguous or with foreign sound: not the route we set up.
   }
 }
 
@@ -137,20 +138,12 @@ function judgeLink(
 ): 'replace' | 'ignore' {
   const from = graph.node(link.fromNode);
   const to = graph.node(link.toNode);
-  const isMeter = isLevelMeter(to);
 
   if (link.fromNode === call.outputNode) {
-    if (isMeter) {
-      return 'ignore';
-    }
-    if (
-      to?.mediaClass !== 'Audio/Sink' ||
-      to.id === sinks.output ||
-      FORBIDDEN_OUTPUT_TARGETS.test(String(to.name))
-    ) {
+    if (to?.id === sinks.output || DEVICES_OF_A_CALL.test(String(to?.name))) {
       throw new Error(t('route.claude.extraTap', { target: to?.name ?? link.toNode }));
     }
-    return 'replace';
+    return isLevelMeter(to) || isListener(to) ? 'ignore' : 'replace';
   }
   if (link.toNode === call.inputNode) {
     const isMicrophone = MICROPHONE_CLASS.test(String(from?.mediaClass));
@@ -164,15 +157,9 @@ function judgeLink(
     return 'replace';
   }
 
-  // Only the bridge's own two streams may touch the isolated devices.
-  if (link.fromNode === sinks.output && !isMeter && to?.name !== BRIDGE_CAPTURE_NODE) {
-    throw new Error(t('route.deviceTapped', { device: sinks.names.output }));
-  }
+  // Others may listen to the isolated devices, but nothing foreign may play into them.
   if (link.toNode === sinks.output) {
     throw new Error(t('route.foreignSound', { device: sinks.names.output }));
-  }
-  if (link.fromNode === sinks.microphone && !isMeter) {
-    throw new Error(t('route.deviceTapped', { device: sinks.names.microphone }));
   }
   if (link.toNode === sinks.microphone && from?.name !== BRIDGE_PLAYBACK_NODE) {
     throw new Error(t('route.foreignSound', { device: sinks.names.microphone }));

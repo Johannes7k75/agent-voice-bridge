@@ -6,6 +6,7 @@ import {
   type AudioNode,
   bridgeSink,
   isLevelMeter,
+  isListener,
   type PortPair,
 } from './audio-graph.ts';
 import { type AppSinkPair, BRIDGE_SINK_NAME } from './bridge-sinks.ts';
@@ -20,7 +21,6 @@ export interface ActiveApp {
   running: boolean;
 }
 
-const FORBIDDEN_OUTPUT_TARGETS = /nativecast|capture|screen/i;
 const FORBIDDEN_MICROPHONE_SOURCES = /nativecast/i;
 const MICROPHONE_CLASS = /^Audio\/(Source|Sink)(?:$|\/)/;
 const GENERIC_STREAM_LABELS = /^(chromium input|webrtc voiceengine|alsa plug-in.*|pipetron.*)$/i;
@@ -166,7 +166,6 @@ export function planAppRoute(
   }
 
   const allowedOutputs = new Set<number>([...targetOutputs, ...(allowedAppNodeIds ?? [])]);
-  const allowedInputs = new Set<number>([...targetInputs, ...(allowedAppNodeIds ?? [])]);
 
   return createRoutePlan(graph, desired, (link) =>
     judgeAppLink(graph, link, {
@@ -177,17 +176,15 @@ export function planAppRoute(
       targetOutputs,
       targetInputs,
       allowedOutputs,
-      allowedInputs,
     }),
   );
 }
 
-/** Verifies that neither bridge virtual sink has unexpected taps or unrelated audio sources. */
+/** Verifies that nothing unrelated plays into the virtual sinks of the bridge. */
 export function assertBridgeSinksIsolated(
   graph: AudioGraph,
   sinks: AppSinkPair,
   allowedOutputIds: ReadonlySet<number>,
-  allowedInputIds: ReadonlySet<number>,
 ): void {
   const outputSinkId = bridgeSink(graph, sinks.output);
   const micSinkId = bridgeSink(graph, sinks.microphone);
@@ -197,7 +194,6 @@ export function assertBridgeSinksIsolated(
       outputSinkId,
       micSinkId,
       allowedOutputs: allowedOutputIds,
-      allowedInputs: allowedInputIds,
     });
   }
 }
@@ -229,6 +225,11 @@ function appIdOf(graph: AudioGraph, node: AudioNode): string | undefined {
 
 function programString(graph: AudioGraph, node: AudioNode): string | undefined {
   return textOf(graph.programOf(node));
+}
+
+/** What a program is called, for people. */
+export function displayNameOf(graph: AudioGraph, node: AudioNode): string {
+  return chooseDisplayName(graph, appIdOf(graph, node) ?? String(node.id), [node]);
 }
 
 function chooseDisplayName(graph: AudioGraph, id: string, nodes: readonly AudioNode[]): string {
@@ -290,7 +291,6 @@ interface SinkIsolation {
   outputSinkId: number;
   micSinkId: number;
   allowedOutputs: ReadonlySet<number>;
-  allowedInputs: ReadonlySet<number>;
 }
 
 interface LinkJudgmentContext extends SinkIsolation {
@@ -306,28 +306,21 @@ function judgeAppLink(
 ): 'replace' | 'ignore' {
   const from = graph.node(link.fromNode);
   const to = graph.node(link.toNode);
-  const isMeter = isLevelMeter(to);
 
   if (context.targetOutputs.has(link.fromNode)) {
-    if (isMeter) {
-      return 'ignore';
+    if (to?.id === context.outputSinkId) {
+      return 'replace';
     }
-    if (
-      to?.mediaClass !== 'Audio/Sink' ||
-      (to.id !== context.outputSinkId && isForbidden(to, FORBIDDEN_OUTPUT_TARGETS))
-    ) {
+    if (BRIDGE_SINK_NAME.test(String(to?.name))) {
       throw new Error(
         t('route.extraTap', { app: context.appName, target: to?.name ?? link.toNode }),
       );
     }
-    return 'replace';
+    return isLevelMeter(to) || isListener(to) ? 'ignore' : 'replace';
   }
   if (context.targetInputs.has(link.toNode)) {
     const isMicrophone = MICROPHONE_CLASS.test(String(from?.mediaClass));
-    if (
-      !isMicrophone ||
-      (from?.id !== context.micSinkId && isForbidden(from, FORBIDDEN_MICROPHONE_SOURCES))
-    ) {
+    if (!isMicrophone || (from?.id !== context.micSinkId && isForbiddenSource(from))) {
       throw new Error(
         t('route.unexpectedSource', { app: context.appName, source: from?.name ?? link.fromNode }),
       );
@@ -340,35 +333,27 @@ function judgeAppLink(
 }
 
 /** Devices of another call count too, whichever app they belong to. */
-function isForbidden(node: AudioNode | undefined, names: RegExp): boolean {
+function isForbiddenSource(node: AudioNode | undefined): boolean {
   const name = String(node?.name);
-  return names.test(name) || BRIDGE_SINK_NAME.test(name);
+  return FORBIDDEN_MICROPHONE_SOURCES.test(name) || BRIDGE_SINK_NAME.test(name);
 }
 
 function assertSinkLinkAllowed(
   graph: AudioGraph,
   link: AudioLink,
-  { sinks, outputSinkId, micSinkId, allowedOutputs, allowedInputs }: SinkIsolation,
+  { sinks, outputSinkId, micSinkId, allowedOutputs }: SinkIsolation,
 ): void {
   const from = graph.node(link.fromNode);
-  const to = graph.node(link.toNode);
-  const isMeter = isLevelMeter(to);
 
-  if (link.fromNode === outputSinkId && !isMeter && !isBridgeCapture(graph, to)) {
-    throw new Error(t('route.deviceTapped', { device: sinks.output }));
-  }
   if (link.toNode === outputSinkId && !allowedOutputs.has(link.fromNode)) {
     throw new Error(t('route.foreignSound', { device: sinks.output }));
-  }
-  if (link.fromNode === micSinkId && !isMeter && !allowedInputs.has(link.toNode)) {
-    throw new Error(t('route.deviceTapped', { device: sinks.microphone }));
   }
   if (link.toNode === micSinkId && !isBridgePlayback(graph, from)) {
     throw new Error(t('route.foreignSound', { device: sinks.microphone }));
   }
 }
 
-function isBridgeCapture(graph: AudioGraph, node: AudioNode | undefined): boolean {
+export function isBridgeCapture(graph: AudioGraph, node: AudioNode | undefined): boolean {
   if (!node) {
     return false;
   }
@@ -379,7 +364,7 @@ function isBridgeCapture(graph: AudioGraph, node: AudioNode | undefined): boolea
   );
 }
 
-function isBridgePlayback(graph: AudioGraph, node: AudioNode | undefined): boolean {
+export function isBridgePlayback(graph: AudioGraph, node: AudioNode | undefined): boolean {
   if (!node) {
     return false;
   }

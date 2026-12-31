@@ -11,6 +11,7 @@ import {
 import { type AudioGraph, type AudioNode, readAudioGraph } from '../pipewire/audio-graph.ts';
 import { AudioJournal, type SinkJournal } from '../pipewire/audio-journal.ts';
 import { type AppSinkPair, sinkDefinitions, sinksFor } from '../pipewire/bridge-sinks.ts';
+import { findListeners, listenerReporter } from '../pipewire/listeners.ts';
 import { type RoutePlan, applyRoute, isRestorable, restoreRoute } from '../pipewire/route-plan.ts';
 import { VirtualSinks } from '../pipewire/virtual-sinks.ts';
 import type { Report } from '../reporting/events.ts';
@@ -262,6 +263,7 @@ async function accompanyApp(
 ): Promise<void> {
   const connectDeadline = system.now() + CONNECT_TIMEOUT_MS;
   const end = system.now() + MAX_CALL_MS;
+  const reportListeners = listenerReporter(report);
   let misses = 0;
 
   while (!signal.aborted && !bridge.hasExited && system.now() < end) {
@@ -288,13 +290,14 @@ async function accompanyApp(
     }
 
     const allCurrentIds = new Set(current.map((stream) => stream.id));
+    reportListeners(findListeners(graph, sinks, allCurrentIds));
     let ok = true;
     try {
       if (existing.length) {
         const check = planAppRoute(graph, existing, sinks, displayName, allCurrentIds);
         ok = check.missing.length === 0 && check.originals.length === 0;
       } else {
-        assertBridgeSinksIsolated(graph, sinks, new Set(), new Set());
+        assertBridgeSinksIsolated(graph, sinks, new Set());
       }
       if (ok && added.length) {
         await addRoute(graph, planAppRoute(graph, added, sinks, displayName, allCurrentIds));

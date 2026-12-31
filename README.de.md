@@ -26,7 +26,7 @@ Alle sprechen mit ihrem normalen Discord-Konto, der Assistent nimmt über deinen
 - **Stummschalten:** Alle, einzelne Personen oder den Assistenten, mit einem Klick.
 - **Wer spricht:** Sagt dem Assistenten auf Wunsch den Namen der Person.
 - **Direktnachrichten:** Claude kann Nachrichten an seinen Bot über [MCP](docs/de/guide.md#claude-über-mcp) lesen und beantworten.
-- **Vorsichtig mit Ton:** Startet nur mit Zustimmung aller, leitet nur erlaubte Personen weiter und stoppt, wenn ein anderes Programm den Anruf abgreift. Anrufe werden nicht aufgenommen.
+- **Vorsichtig mit Ton:** Startet nur mit Zustimmung aller, leitet nur erlaubte Personen weiter zeigt, welche anderen Programme mithören, und stoppt, wenn fremder Ton hineingerät. Anrufe werden nicht aufgenommen.
 
 ## Voraussetzungen
 

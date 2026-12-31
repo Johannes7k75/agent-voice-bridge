@@ -304,6 +304,9 @@ mod screenshot {
     fn muted() -> Session {
         let mut session = connected();
         session.apply(Update::Event(event(r#"{"type":"muted","muted":true}"#)));
+        session.apply(Update::Event(event(
+            r#"{"type":"listeners","names":["Nativecast"]}"#,
+        )));
         session.voices[0].muted = true;
         session.voices[2].muted = true;
         session

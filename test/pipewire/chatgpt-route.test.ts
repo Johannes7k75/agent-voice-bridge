@@ -70,14 +70,14 @@ test('exactly four connections are replaced, and changes or the end of the call 
   expect(isChatGptRouteIntact(ended, call, plan, SINKS)).toBe(false);
 });
 
-test('somebody sharing the audio prevents the start and stops a running bridge', () => {
+test('somebody sharing the audio neither prevents the start nor stops a running bridge', () => {
   const plan = planChatGptRoute(usual, call, SINKS);
   const sharing = [sink(7, 'nativecast-mixer'), link(1, 7, 10, 91)];
-  expect(() => planChatGptRoute(graphOf(nodes, ports, usualLinks, sharing), call, SINKS)).toThrow(
-    'Audio sharing',
-  );
+  const shared = planChatGptRoute(graphOf(nodes, ports, usualLinks, sharing), call, SINKS);
+  // The sharing program keeps its own connection.
+  expect(shared.originals).toEqual(plan.originals);
   const tapped = graphOf(nodes, ports, bridgeLinks, sharing);
-  expect(isChatGptRouteIntact(tapped, call, plan, SINKS)).toBe(false);
+  expect(isChatGptRouteIntact(tapped, call, plan, SINKS)).toBe(true);
 });
 
 test('a level meter may listen', () => {

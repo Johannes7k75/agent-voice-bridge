@@ -6,6 +6,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ### Changed
 
+- A program that only listens, such as Nativecast or a screen recorder, no longer stops the bridge or prevents its start. The window and the terminal name it instead. Foreign sound toward the assistant and redirected audio still stop the call.
 - One command connects everything: `bun run bridge --app claude`, `--app chatgpt` or any other app, and `bun run bridge` for the configured devices. It replaces `claude-mode`, `discord-mode`, `app-mode` and `start`. `bridge --list` replaces `list-apps`, and `doctor -- --assistant claude` replaces `claude-probe`.
 - `bun run wait-for-message` replaces `claude-dm wait`. Reading at once and sending a status go through the MCP server.
 - All settings are only in `config.toml`. `.env` and `.env.claude` are no longer read or taken over. For use without the window there is `config.example.toml`.
@@ -18,7 +19,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 - `PROMPT-WINDOWS.md` became [docs/ai-setup.md](docs/ai-setup.md), a setup guide for AI agents on Linux and Windows. The README has a prompt to copy into your agent.
 - The app is now called **Agent Voice Bridge**. Folders, settings, commands and audio stream names keep their former names, so existing setups go on working.
 - Choosing another mode during a call no longer switches at once. **Restart with …** applies the choice, and the card below already shows how it will look on Discord.
-- Opening the audio settings of KDE Plasma no longer stops the bridge. Their level meters only get 25 peak values per second. Everything else that listens still stops it.
+- Opening the audio settings of KDE Plasma no longer stops the bridge. Their level meters only get 25 peak values per second.
 - The audio settings explain every value and show which devices each mode uses. **Automatic** brings back the usual ones.
 - Servers, channels and pictures from Discord are kept in `~/.cache/dot-voice-bridge`, so the settings show them at once. Discord is asked again after an hour (pictures of people: a day) or with the reload button.
 - The list of apps in manual mode shows their pictures and names as on Discord.

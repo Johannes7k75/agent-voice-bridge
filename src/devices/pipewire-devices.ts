@@ -1,12 +1,18 @@
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { t } from '../i18n.ts';
-import { type AudioGraph, isLevelMeter, readAudioGraph } from '../pipewire/audio-graph.ts';
+import {
+  type AudioGraph,
+  isLevelMeter,
+  isListener,
+  readAudioGraph,
+} from '../pipewire/audio-graph.ts';
+import { findListeners } from '../pipewire/listeners.ts';
 import {
   BRIDGE_CAPTURE_NODE,
   BRIDGE_PLAYBACK_APP,
   BRIDGE_PLAYBACK_NODE,
 } from '../pipewire/stream-names.ts';
-import type { AudioDevices, FailureHandler } from './audio-devices.ts';
+import type { AudioDevices, FailureHandler, ListenersHandler } from './audio-devices.ts';
 import { AudioProcesses } from './audio-processes.ts';
 import { guardRoute } from './route-guard.ts';
 
@@ -20,7 +26,11 @@ const MESSAGES = {
   uncheckable: t('devices.pipewire.uncheckable'),
 };
 
-export function openPipeWireDevices(config: AudioConfig, onFailure: FailureHandler): AudioDevices {
+export function openPipeWireDevices(
+  config: AudioConfig,
+  onFailure: FailureHandler,
+  onListeners?: ListenersHandler,
+): AudioDevices {
   const processes = new AudioProcesses(onFailure);
   const captureSink = config.captureDevice.replace(/\.monitor$/, '');
   const capture = processes.startCapture('pw-cat', [
@@ -45,12 +55,12 @@ export function openPipeWireDevices(config: AudioConfig, onFailure: FailureHandl
     capture: capture.stdout,
     playback: playback.stdin,
     ready: guardRoute(processes, {
-      isCorrect: async () =>
-        areBridgeLinksCorrect(
-          await readAudioGraph(CHECK_TIMEOUT_MS),
-          captureSink,
-          config.playbackDevice,
-        ),
+      isCorrect: async () => {
+        const graph = await readAudioGraph(CHECK_TIMEOUT_MS);
+        const sinks = { output: captureSink, microphone: config.playbackDevice };
+        onListeners?.(findListeners(graph, sinks));
+        return areBridgeLinksCorrect(graph, captureSink, config.playbackDevice);
+      },
       messages: MESSAGES,
     }),
     close: () => processes.close(),
@@ -74,7 +84,7 @@ export function playbackProperties(): string {
   });
 }
 
-/** Both streams must be connected in stereo to their own device and to nothing else. */
+/** Both streams must be connected in stereo to their own device. Others may only listen. */
 export function areBridgeLinksCorrect(
   graph: AudioGraph,
   captureSink: string,
@@ -91,6 +101,6 @@ export function areBridgeLinksCorrect(
     sources.length >= 2 &&
     sources.every((node) => node?.name === captureSink) &&
     targets.filter((node) => node?.name === playbackSink).length >= 2 &&
-    targets.every((node) => node?.name === playbackSink || isLevelMeter(node))
+    targets.every((node) => node?.name === playbackSink || isLevelMeter(node) || isListener(node))
   );
 }

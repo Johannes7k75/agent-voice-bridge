@@ -233,11 +233,11 @@ test('attaches new streams mid-call, survives brief stream closure, and restores
   ]);
 });
 
-test('supports output-only apps and disconnects when output is tapped', async () => {
+test('an output-only app stays connected while others listen, until its sound goes elsewhere', async () => {
   const usual = makeGraph({ includeAppOut: true });
   const routed = makeGraph({ includeAppOut: true, routedToBridge: true });
   const tapped = makeGraph({ includeAppOut: true, routedToBridge: true, tapped: true });
-  const sequence = [usual, usual, usual, routed, routed, tapped, tapped];
+  const sequence = [usual, usual, usual, routed, routed, tapped, tapped, routed, usual];
   const log = new EventLog();
   let now = 0;
   let stopped = false;
@@ -274,5 +274,12 @@ test('supports output-only apps and disconnects when output is tapped', async ()
   );
 
   expect(stopped).toBe(true);
-  expect(log.texts('message').some((text) => text.includes('audio route changed'))).toBe(true);
+  const reported = log.events.map((event) => {
+    if (event.type === 'listeners') {
+      return event.names;
+    }
+    return 'text' in event ? event.text : event.type;
+  });
+  const end = 'Antigravity audio route changed. Disconnecting the bot.';
+  expect(reported.slice(1, 4)).toEqual([['nativecast-mixer'], [], end]);
 });

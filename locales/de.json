@@ -122,7 +122,9 @@
     "assistantMuted": "Stumm: Der Assistent hört nichts.",
     "assistantUnmuted": "Der Assistent hört wieder zu.",
     "muted": "stumm",
-    "speaking": "spricht"
+    "speaking": "spricht",
+    "othersListen": "Es hört mit: {names}. Alle im Anruf sollten das wissen.",
+    "nobodyElseListens": "Es hört kein anderes Programm mehr mit."
   },
   "config": {
     "consentMissing": {
@@ -163,7 +165,7 @@
   "devices": {
     "pipewire": {
       "unconfirmed": "Direkte PipeWire-Verbindung nicht sicher bestätigt.",
-      "changed": "PipeWire-Routing umgeleitet oder zusätzlich abgegriffen; Bridge gestoppt.",
+      "changed": "PipeWire-Audioweg wurde umgeleitet; Bridge beendet.",
       "uncheckable": "PipeWire-Routing nicht überprüfbar; Bridge gestoppt."
     },
     "pulse": {
@@ -185,21 +187,18 @@
     "chatgpt": {
       "noMicrophone": "ChatGPT spielt Ton ab, nutzt aber kein Mikrofon. Läuft der Sprachanruf, und ist das Mikrofon dort an?",
       "noOutput": "ChatGPT nutzt das Mikrofon, spielt aber keinen Ton ab. Lass es kurz antworten.",
-      "multipleStreams": "ChatGPT nutzt mehrere Audiospuren zugleich. Beende andere Wiedergaben oder Aufnahmen in ChatGPT.",
-      "extraTap": "Zusätzlicher Abgriff des ChatGPT-Ausgangs erkannt. Bildschirm-Audiofreigabe ausschalten."
+      "multipleStreams": "ChatGPT nutzt mehrere Audiospuren zugleich. Beende andere Wiedergaben oder Aufnahmen in ChatGPT."
     },
-    "sharingDetected": "Audiofreigabe erkannt. Bitte ausschalten.",
     "claude": {
       "stereoNeeded": "Claude-Bridge-Geräte müssen Stereo sein.",
-      "extraTap": "Claude-Ausgang wird zusätzlich abgegriffen: {target}. Audiofreigabe ausschließen.",
+      "extraTap": "Claude spielt auch in das Gerät eines Anrufs: {target}.",
       "unexpectedSource": "Unerwartete Claude-Mikrofonquelle: {source}"
     },
     "unknownChannels": "Unbekannte Audiokanäle bei Node {node} ({channels}). Kein Routing geändert.",
     "notRestored": "{count} Audioverbindungen ließen sich nicht zurückstellen.",
     "stereoNeeded": "Bridge-Audiogeräte müssen Stereo sein.",
-    "extraTap": "Der Ausgang von {app} wird zusätzlich abgegriffen: {target}. Audiofreigabe ausschließen.",
+    "extraTap": "{app} spielt auch in das Gerät eines anderen Anrufs: {target}.",
     "unexpectedSource": "Unerwartete Mikrofonquelle für {app}: {source}",
-    "deviceTapped": "Zusätzlicher Abgriff von {device}.",
     "foreignSound": "Fremdes Audio an {device}."
   },
   "messages": {

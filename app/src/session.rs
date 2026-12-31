@@ -38,6 +38,8 @@ pub struct Session {
     pub routes_verified: bool,
     /// Confirmed by the bridge: the assistant hears nobody.
     pub muted: bool,
+    /// Other programs that hear the call.
+    pub listeners: Vec<String>,
     /// The assistant first, then everybody in the voice channel.
     pub voices: Vec<Voice>,
     pub history: VecDeque<Entry>,
@@ -55,6 +57,7 @@ impl Default for Session {
             consent_confirmed: false,
             routes_verified: false,
             muted: false,
+            listeners: Vec::new(),
             voices: Vec::new(),
             history: VecDeque::new(),
             turns: Turns::default(),
@@ -118,6 +121,13 @@ impl Session {
                 let time = ZonedDateTime::now().strftime("%H:%M:%S").to_string();
                 self.turns.observe(&self.voices, Instant::now(), &time);
             }
+            BridgeEvent::Listeners { names } => {
+                self.listeners = names;
+                match self.listeners_notice() {
+                    Some(notice) => self.record(Level::Warning, &notice),
+                    None => self.record(Level::Info, t("voices.nobodyElseListens")),
+                }
+            }
             BridgeEvent::Muted { muted } => {
                 self.muted = muted;
                 self.record(
@@ -157,7 +167,14 @@ impl Session {
         self.consent_confirmed = false;
         self.routes_verified = false;
         self.muted = false;
+        self.listeners.clear();
         self.voices.clear();
+    }
+
+    /// Says who else hears the call, if anybody does.
+    pub fn listeners_notice(&self) -> Option<String> {
+        (!self.listeners.is_empty())
+            .then(|| t("voices.othersListen").replace("{names}", &self.listeners.join(", ")))
     }
 
     pub fn record(&mut self, level: Level, text: &str) {
@@ -234,6 +251,26 @@ mod tests {
         assert!(!session.is_running());
         assert!(!session.consent_confirmed && !session.routes_verified);
         assert!(session.connected_at.is_none() && session.voices.is_empty());
+    }
+
+    #[test]
+    fn other_listeners_are_named_until_they_or_the_call_are_gone() {
+        let listeners = |names: &[&str]| {
+            let names = names.iter().map(|name| name.to_string()).collect();
+            Update::Event(BridgeEvent::Listeners { names })
+        };
+        let mut session = connected();
+        assert_eq!(session.listeners_notice(), None);
+        session.apply(listeners(&["Nativecast", "OBS"]));
+        assert!(session.is_running());
+        let notice = session.listeners_notice().unwrap();
+        assert!(notice.contains("Nativecast, OBS"));
+        assert_eq!(session.history.back().unwrap().text, notice);
+        session.apply(listeners(&[]));
+        assert_eq!(session.listeners_notice(), None);
+        session.apply(listeners(&["OBS"]));
+        session.apply(Update::Ended { success: true });
+        assert_eq!(session.listeners_notice(), None);
     }
 
     /// The modes end normally after their cleanup, even if the bridge had to stop for safety.

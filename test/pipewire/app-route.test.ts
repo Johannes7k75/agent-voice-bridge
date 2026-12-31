@@ -194,7 +194,7 @@ test('plans duplex, mono microphone, AUX port, and output-only routes', () => {
   ]);
 });
 
-test('rejects forbidden taps and unrelated sources while allowing bridge streams and level meters', () => {
+test('rejects unrelated sources while allowing bridge streams, level meters and listeners', () => {
   const appOut = output(1, 'antigravity');
   const appIn = input(2, 'antigravity');
   const meter = node(50, 'PulseAudio Volume Control', { mediaClass: 'Stream/Input/Audio' });
@@ -227,18 +227,18 @@ test('rejects forbidden taps and unrelated sources while allowing bridge streams
   const plan = planAppRoute(clean, [clean.node(1)!, clean.node(2)!], sinks, 'Antigravity');
   expect(plan.missing).toEqual([]);
   expect(plan.originals).toEqual([]);
-  expect(() => assertBridgeSinksIsolated(clean, sinks, new Set([1]), new Set([2]))).not.toThrow();
+  expect(() => assertBridgeSinksIsolated(clean, sinks, new Set([1]))).not.toThrow();
 
   const tapped = graphOf(baseNodes, basePorts, [...validLinks, link(1, 54, 10, 540)]);
-  expect(() =>
-    planAppRoute(tapped, [tapped.node(1)!, tapped.node(2)!], sinks, 'Antigravity'),
-  ).toThrow('additional tap');
+  const planned = planAppRoute(tapped, [tapped.node(1)!, tapped.node(2)!], sinks, 'Antigravity');
+  expect(planned.missing).toEqual([]);
+  expect(planned.originals).toEqual([]);
 
   const unrelatedIn = graphOf(baseNodes, basePorts, [...validLinks, link(53, 100, 530, 200)]);
   expect(() =>
     planAppRoute(unrelatedIn, [unrelatedIn.node(1)!, unrelatedIn.node(2)!], sinks, 'Antigravity'),
   ).toThrow('Unrelated audio routed to dot_bridge_out');
-  expect(() => assertBridgeSinksIsolated(unrelatedIn, sinks, new Set([1]), new Set([2]))).toThrow(
+  expect(() => assertBridgeSinksIsolated(unrelatedIn, sinks, new Set([1]))).toThrow(
     'Unrelated audio routed to dot_bridge_out',
   );
 });

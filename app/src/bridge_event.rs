@@ -24,6 +24,10 @@ pub enum BridgeEvent {
     Muted {
         muted: bool,
     },
+    /// The other programs that hear the call right now, for example a screen recorder.
+    Listeners {
+        names: Vec<String>,
+    },
     Voices {
         assistant: Voice,
         participants: Vec<Voice>,

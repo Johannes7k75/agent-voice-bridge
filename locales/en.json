@@ -122,7 +122,9 @@
     "assistantMuted": "Muted: the assistant cannot hear anyone.",
     "assistantUnmuted": "The assistant is listening again.",
     "muted": "muted",
-    "speaking": "speaking"
+    "speaking": "speaking",
+    "othersListen": "Also listening: {names}. Everybody in the call should know.",
+    "nobodyElseListens": "No other program is listening any more."
   },
   "config": {
     "consentMissing": {
@@ -163,7 +165,7 @@
   "devices": {
     "pipewire": {
       "unconfirmed": "The direct PipeWire connection could not be verified.",
-      "changed": "PipeWire routing was redirected or tapped; bridge stopped.",
+      "changed": "PipeWire routing was redirected; bridge stopped.",
       "uncheckable": "PipeWire routing cannot be verified; bridge stopped."
     },
     "pulse": {
@@ -185,21 +187,18 @@
     "chatgpt": {
       "noMicrophone": "ChatGPT is playing audio but not using a microphone. Is the voice call running with its microphone enabled?",
       "noOutput": "ChatGPT is using the microphone but not playing audio. Let it respond briefly.",
-      "multipleStreams": "ChatGPT is using multiple audio streams. Stop other playback or recordings in ChatGPT.",
-      "extraTap": "An additional tap on the ChatGPT output was detected. Disable screen audio sharing."
+      "multipleStreams": "ChatGPT is using multiple audio streams. Stop other playback or recordings in ChatGPT."
     },
-    "sharingDetected": "Audio sharing detected. Please disable it.",
     "claude": {
       "stereoNeeded": "Claude bridge devices must be stereo.",
-      "extraTap": "Claude output has an additional tap: {target}. Exclude it from audio sharing.",
+      "extraTap": "Claude also plays into a device of a call: {target}.",
       "unexpectedSource": "Unexpected Claude microphone source: {source}"
     },
     "unknownChannels": "Unknown audio channels on node {node} ({channels}). No routing was changed.",
     "notRestored": "{count} audio connections could not be restored.",
     "stereoNeeded": "Bridge audio devices must be stereo.",
-    "extraTap": "{app} output has an additional tap: {target}. Exclude it from audio sharing.",
+    "extraTap": "{app} also plays into the device of another call: {target}.",
     "unexpectedSource": "Unexpected {app} microphone source: {source}",
-    "deviceTapped": "Additional tap on {device}.",
     "foreignSound": "Unrelated audio routed to {device}."
   },
   "messages": {

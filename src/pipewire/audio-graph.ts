@@ -100,6 +100,20 @@ export function isLevelMeter(node: AudioNode | undefined): boolean {
   return node?.name === LEVEL_METER || isPlasmaMeter(node);
 }
 
+/** Sharing programs that pretend to be a playback device. */
+const LISTENING_SINKS = /nativecast|capture|screen/i;
+
+/**
+ * A program that only records what is linked to it. Ordinary playback devices do not count: a link
+ * to one of them means that the app plays somewhere else.
+ */
+export function isListener(node: AudioNode | undefined): boolean {
+  if (isLevelMeter(node)) {
+    return false;
+  }
+  return node?.mediaClass !== 'Audio/Sink' || LISTENING_SINKS.test(String(node.name));
+}
+
 /**
  * The meters in the audio settings of KDE Plasma are named after the program that shows them. They
  * only get 25 peak values per second, which cannot carry speech, so this is checked as well.

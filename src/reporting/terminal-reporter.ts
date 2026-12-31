@@ -71,6 +71,13 @@ export class TerminalReporter {
           { symbol: event.muted ? '■' : '♪', style: 'cyan' },
           event.muted ? t('voices.assistantMuted') : t('voices.assistantUnmuted'),
         );
+      case 'listeners':
+        return this.#printEntry(
+          event.names.length ? MESSAGES.warning : MESSAGES.info,
+          event.names.length
+            ? t('voices.othersListen', { names: event.names.join(', ') })
+            : t('voices.nobodyElseListens'),
+        );
       case 'voices':
         return this.#updateLiveLine([event.assistant, ...event.participants]);
       case 'statistics':

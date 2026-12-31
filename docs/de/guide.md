@@ -37,7 +37,7 @@ Die Bridge beendet sich lieber einmal zu viel, als Ton falsch weiterzugeben:
 
 - **Zustimmung:** Ohne bestätigte Zustimmung startet nichts. Sie gilt je Profil und erst, wenn alle Teilnehmer der Weiterleitung an ChatGPT oder an Claude zugestimmt haben.
 - **Teilnehmerliste:** Betritt jemand den Kanal, der nicht unter „Erlaubte Nutzer“ steht, verlässt der Bot ihn sofort. Mit „Ignorieren“ bleibt er und leitet solche Personen nur nicht weiter. Verlassen wird der Kanal weiterhin, wenn der Bot verschoben wird.
-- **Audiowege (Linux):** Ton fließt erst, wenn die echten Verbindungen mehrmals hintereinander geprüft sind. Danach wird viermal je Sekunde nachgesehen. Greift ein anderes Programm den Ton ab oder leitet ihn um, ist Schluss.
+- **Audiowege (Linux):** Ton fließt erst, wenn die echten Verbindungen mehrmals hintereinander geprüft sind. Danach wird viermal je Sekunde nachgesehen. Leitet ein anderes Programm den Ton um oder spielt etwas hinein, ist Schluss. Hört eines nur mit, läuft der Anruf weiter: Fenster und Terminal nennen dann seinen Namen, damit du den anderen Bescheid geben kannst.
 - **Kein Wiederverbinden:** Reißt die Verbindung ab, bleibt der Bot weg, bis jemand die Bridge neu startet.
 - **Keine Inhalte:** Sprachanruf-Audio wird nicht gespeichert und liegt kurz im Arbeitsspeicher. DM-Befehle geben Nachrichtentexte aus; für die optionale lokale Transkription werden Audiodateien vorübergehend gespeichert und anschließend gelöscht. Bot-Tokens gehören nie in Protokolle.
 - **Getrennte Einstellungen:** Die Einstellungen liegen außerhalb des Projekts und sind nur für dich lesbar. Umgebungsvariablen zählen nicht. Einzige Ausnahme: `CLAUDE_CALL_CONSENT=yes` bestätigt die Zustimmung für genau einen Claude-Anruf.
@@ -88,7 +88,7 @@ Jeder Rechner führt eine Bridge mit eigenem Bot aus. Beide Seiten tragen die ID
 - In **OpenXLR** nur ChatGPT oder Claude auf „Not Managed“ stellen, wenn die App ihre Verbindung nicht behält.
 - In **Nativecast** unter „Ganzes System ohne“ diese Quellen ausschließen: Discord, ChatGPT, Claude Desktop, `Discord Dot Voice Bridge`, `Claude_Output`, `Claude_Microphone`, `ChatGPT_Output`, `ChatGPT_Microphone` und die beiden Geräte jeder weiteren App, die du nutzt. Beim Weg über `scripts/linux-audio.sh` sind es `Dot_Output` und `Dot_Microphone`. Danach die Freigabe neu starten.
 
-Meldet die Bridge einen zusätzlichen Abgriff, bitte die Freigabe ändern und nicht die Prüfung.
+Steht im Fenster „Es hört mit: …“, hört das genannte Programm den Anruf, bei Nativecast also auch, wer die Übertragung sieht. Der Anruf läuft weiter. Alle im Anruf sollten das wissen, sonst die Quellen oben ausschließen.
 
 ### Windows
 
@@ -217,7 +217,7 @@ Version 0.3.0 ist eine vollständige Neufassung der Node-Version 0.2.0 in TypeSc
 
 **Geprüft:** alle Regeln mit automatischen Tests, die Tonmischung und die Erkennung der Audiowege zusätzlich mit Millionen zufälliger Fälle gegen die alte Version, die ganze Bridge gegen einen nachgebildeten Discord-Server auf dem eigenen Rechner, das Lesen und Senden von Direktnachrichten mit dem echten Bot, das Wecken einer wartenden Claude-Sitzung durch eine echte Nachricht (nach zehn Minuten Warten) und die Verbindung von Claude Code zum MCP-Server.
 
-**Mit einem echten Anruf geprüft** (Claude-Modus unter Linux, zwei Teilnehmer, gut elf Minuten): verschlüsselter Ton in beide Richtungen, getrennte Sprecher, Abbruch bei einer Audiofreigabe, die Claude mit abgreift, und Zurückstellen der Audiowege danach.
+**Mit einem echten Anruf geprüft** (Claude-Modus unter Linux, zwei Teilnehmer, gut elf Minuten): verschlüsselter Ton in beide Richtungen, getrennte Sprecher und Zurückstellen der Audiowege danach.
 
 **Noch nicht geprüft:** ein echter Anruf mit ChatGPT, Warten auf Direktnachrichten über viele Stunden, Tasks und Skill in einer offenen Claude-Code-Sitzung (vor allem, ob `wait_for_message` eine untätige Sitzung weckt), die Wirkung von „Unterbrechen ab“ im Gespräch und alles unter Windows. Das Empfangen von Sprache ist bei Discord außerdem nicht offiziell dokumentiert und kann sich ändern.
 

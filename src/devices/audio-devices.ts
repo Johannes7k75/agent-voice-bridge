@@ -16,14 +16,21 @@ export interface AudioDevices {
 /** Called once something is wrong with the devices. The bridge must stop then. */
 export type FailureHandler = (reason: string) => void;
 
-export type OpenAudioDevices = (config: AudioConfig, onFailure: FailureHandler) => AudioDevices;
+/** Told regularly which other programs hear the call. Only PipeWire can tell. */
+export type ListenersHandler = (names: string[]) => void;
 
-export const openAudioDevices: OpenAudioDevices = (config, onFailure) => {
+export type OpenAudioDevices = (
+  config: AudioConfig,
+  onFailure: FailureHandler,
+  onListeners?: ListenersHandler,
+) => AudioDevices;
+
+export const openAudioDevices: OpenAudioDevices = (config, onFailure, onListeners) => {
   switch (config.backend) {
     case 'pulse':
       return openPulseDevices(config, onFailure);
     case 'pipewire':
-      return openPipeWireDevices(config, onFailure);
+      return openPipeWireDevices(config, onFailure, onListeners);
     case 'windows':
       return openWindowsDevices(config, onFailure);
   }

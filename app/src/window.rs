@@ -1011,6 +1011,7 @@ impl BridgeWindow {
                 self.session.status == Status::Running(Phase::Connected),
                 |content| content.child(self.render_mute(cx)),
             )
+            .children(self.render_listeners(cx))
             .children(self.render_leftovers(cx))
             .child(self.render_checks(cx))
             .child(self.render_activity(cx))
@@ -1665,6 +1666,18 @@ impl BridgeWindow {
                     .text_color(theme.muted_foreground)
                     .child(t("window.muteHint")),
             )
+    }
+
+    /// Who else hears the call, as long as somebody does.
+    fn render_listeners(&self, cx: &App) -> Option<impl IntoElement> {
+        let notice = self.session.listeners_notice()?;
+        Some(
+            div()
+                .id("listeners")
+                .test_support()
+                .text_color(cx.theme().warning)
+                .child(notice),
+        )
     }
 
     fn render_checks(&self, cx: &App) -> impl IntoElement {

@@ -56,7 +56,8 @@ Separate browser windows can share an audio process. Verify actual streams; do n
 
 - Start with `bun run doctor -- --assistant claude` or `bun run doctor`. It checks local prerequisites without logging into Discord or showing setting values. Optional tools are labeled separately.
 - No call detected: run `bun run doctor -- --assistant claude`, which shows the audio streams of Claude, confirm the desktop app and microphone are active, then let the assistant speak briefly.
-- Route changed or tapped: remove unwanted audio sharing and restart. In OpenXLR set only the assistant to **Not Managed** if necessary. In Nativecast exclude Discord, the assistant, the bridge and its virtual devices. Do not disable route guards.
+- Route changed: something moved the assistant's audio or played into the bridge's devices. In OpenXLR set only the assistant to **Not Managed** if necessary. Do not disable route guards.
+- **Also listening: …**: another program, such as Nativecast or a screen recorder, hears the call. The call goes on. Tell everybody in it, or exclude Discord, the assistant, the bridge and its virtual devices in that program.
 - No audio on Windows: recheck numeric indices, stereo/48 kHz support and B1/B2 isolation. Never route a real microphone onto the bridge buses.
 - An unknown participant or moved bot ends the call. A disconnected voice session does not automatically reconnect.
 - GUI cannot find Bun or the project: install Bun on `PATH` or set `AGENT_VOICE_BRIDGE_DIR` to the project root.

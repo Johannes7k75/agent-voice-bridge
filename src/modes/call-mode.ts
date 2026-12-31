@@ -4,6 +4,7 @@ import type { AudioGraph } from '../pipewire/audio-graph.ts';
 import { readAudioGraph } from '../pipewire/audio-graph.ts';
 import { AudioJournal, type SinkJournal } from '../pipewire/audio-journal.ts';
 import type { AppSinkPair } from '../pipewire/bridge-sinks.ts';
+import { findListeners, listenerReporter } from '../pipewire/listeners.ts';
 import { type AppCall, applyRoute, type RoutePlan, restoreRoute } from '../pipewire/route-plan.ts';
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
@@ -184,12 +185,15 @@ async function accompanyCall(
 ): Promise<void> {
   const connectDeadline = system.now() + CONNECT_TIMEOUT_MS;
   const end = system.now() + MAX_CALL_MS;
+  const reportListeners = listenerReporter(report);
   let misses = 0;
   while (!signal.aborted && !bridge.hasExited && system.now() < end) {
     if (!bridge.isConnected && system.now() > connectDeadline) {
       throw new Error(t('mode.botNotReady'));
     }
-    const intact = mode.isRouteIntact(await system.readGraph(), call, plan);
+    const graph = await system.readGraph();
+    reportListeners(findListeners(graph, mode.sinks, new Set([call.outputNode, call.inputNode])));
+    const intact = mode.isRouteIntact(graph, call, plan);
     misses = intact ? 0 : misses + 1;
     if (misses > mode.toleratedMisses) {
       report({

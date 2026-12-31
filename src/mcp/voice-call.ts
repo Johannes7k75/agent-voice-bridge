@@ -118,6 +118,11 @@ export class VoiceCall {
           this.#addProblem(event.text);
         }
         break;
+      case 'listeners':
+        if (event.names.length) {
+          this.#addProblem(t('voices.othersListen', { names: event.names.join(', ') }));
+        }
+        break;
       case 'voices': {
         const participants = event.participants.map(({ name }) => name);
         this.#status = { ...this.#status, participants };
