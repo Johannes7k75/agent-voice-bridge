@@ -211,7 +211,7 @@ impl BridgeWindow {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some(t("Select avatar image").into()),
+            prompt: Some(t("mappings.selectPicture").into()),
         });
         cx.spawn_in(window, async move |view, cx| {
             let paths = receiver.await.ok().and_then(Result::ok).flatten();
@@ -236,7 +236,7 @@ impl BridgeWindow {
         self.set_mapping(key, entry);
         // Unusable files are left out, and then the usual picture would silently stay.
         self.settings_error = (self.mapping_preview(key).icon.as_deref() != Some(path))
-            .then(|| t("This file cannot be used as an avatar.").to_string());
+            .then(|| t("mappings.invalidPicture").to_string());
         cx.notify();
     }
 
@@ -297,9 +297,9 @@ impl BridgeWindow {
     fn prepare_other_app(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let id = self.map_id_input.read(cx).value().trim().to_string();
         self.settings_error = if id.is_empty() {
-            Some(t("Enter an app ID first.").to_string())
+            Some(t("mappings.appIdMissing").to_string())
         } else if find_same_app(&self.draft_config.mappings, &id, self.app_name(&id)).is_some() {
-            Some(t("This app is already in the list.").to_string())
+            Some(t("mappings.alreadyListed").to_string())
         } else {
             self.edited_name = None;
             self.new_app.card = Some((id, ProfileOverride::default()));
@@ -451,9 +451,7 @@ impl BridgeWindow {
                 div()
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
-                    .child(t(
-                        "Click a picture or a name to change it. Changes apply to the next call.",
-                    )),
+                    .child(t("mappings.explanation")),
             )
             .children(cards)
             .child(self.render_new_app(cx))
@@ -471,7 +469,7 @@ impl BridgeWindow {
             .child(
                 Button::new("prepare-app")
                     .small()
-                    .label(t("Look up"))
+                    .label(t("mappings.lookUp"))
                     .on_click(cx.listener(|view, _, window, cx| {
                         view.prepare_other_app(window, cx);
                     })),
@@ -483,7 +481,7 @@ impl BridgeWindow {
                 Button::new("discard-app")
                     .ghost()
                     .small()
-                    .label(t("Discard"))
+                    .label(t("mappings.discard"))
                     .on_click(cx.listener(|view, _, window, cx| {
                         view.discard_new_app(window, cx);
                     })),
@@ -493,12 +491,12 @@ impl BridgeWindow {
                     .primary()
                     .small()
                     .icon(Icon::empty().path(PLUS))
-                    .label(t("Add app"))
+                    .label(t("mappings.add"))
                     .on_click(cx.listener(|view, _, window, cx| view.add_new_app(window, cx))),
             );
         v_flex()
             .gap_2p5()
-            .child(heading(t("Add another app"), cx))
+            .child(heading(t("mappings.addAnother"), cx))
             .pt_2()
             .child(
                 h_flex()
@@ -508,8 +506,8 @@ impl BridgeWindow {
                             Select::new(&self.new_app.select)
                                 .id("new-app")
                                 .small()
-                                .placeholder(t("Choose an app …"))
-                                .search_placeholder(t("Name or ID")),
+                                .placeholder(t("mappings.choose"))
+                                .search_placeholder(t("mappings.nameOrId")),
                         ),
                     )
                     .child(
@@ -518,7 +516,7 @@ impl BridgeWindow {
                             .small()
                             .icon(Icon::empty().path(REFRESH_CW))
                             .loading(self.loading_apps)
-                            .tooltip(t("Look for running apps again"))
+                            .tooltip(t("mappings.refresh"))
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.refresh_apps(window, cx);
                             })),
@@ -542,7 +540,7 @@ impl BridgeWindow {
         let entry = self.mapping(&key);
         let name = preview
             .name
-            .unwrap_or_else(|| t("Name of the bot account").to_string());
+            .unwrap_or_else(|| t("mappings.botAccountName").to_string());
         let app = match &key {
             MappingKey::App(id) => {
                 let mut ids = vec![id.as_str()];
@@ -554,10 +552,10 @@ impl BridgeWindow {
                         .flatten()
                         .map(String::as_str),
                 );
-                format!("{}: {}", t("App ID"), ids.join(", "))
+                format!("{}: {}", t("mappings.appId"), ids.join(", "))
             }
             MappingKey::NewApp => match &self.new_app.card {
-                Some((id, _)) => format!("{}: {id}", t("App ID")),
+                Some((id, _)) => format!("{}: {id}", t("mappings.appId")),
                 None => String::new(),
             },
         };
@@ -594,7 +592,9 @@ impl BridgeWindow {
                     .border_color(gpui_kit::transparent_black())
                     .cursor_pointer()
                     .hover(move |style| style.border_color(accent).opacity(0.8))
-                    .tooltip(|window, cx| Tooltip::new(t("Change picture")).build(window, cx))
+                    .tooltip(|window, cx| {
+                        Tooltip::new(t("mappings.changePicture")).build(window, cx)
+                    })
                     .child(avatar_badge(preview.icon.as_deref(), 40., cx))
                     .on_click(cx.listener(move |view, _, window, cx| {
                         view.choose_avatar(avatar_key.clone(), window, cx);
@@ -605,8 +605,8 @@ impl BridgeWindow {
                     .flex_1()
                     .min_w_0()
                     .items_start()
-                    .child(named(t("Discord"), discord_name, cx))
-                    .child(named(t("Bar"), bar_name, cx))
+                    .child(named(t("mappings.discord"), discord_name, cx))
+                    .child(named(t("mappings.bar"), bar_name, cx))
                     .child(
                         div()
                             .px_1()
@@ -622,8 +622,8 @@ impl BridgeWindow {
                     Switch::new(("show-mapping", index))
                         .small()
                         .checked(!entry.use_default)
-                        .label(t("Show like this"))
-                        .tooltip(t("Switched off, the bot keeps its own name and picture."))
+                        .label(t("mappings.showLikeThis"))
+                        .tooltip(t("mappings.showLikeThisHint"))
                         .on_click(cx.listener(move |view, is_on: &bool, _, cx| {
                             let mut entry = view.mapping(&default_key);
                             entry.use_default = !is_on;
@@ -634,9 +634,9 @@ impl BridgeWindow {
             })
             .when(is_removable || is_changed, |card| {
                 let (icon, tooltip) = if is_removable {
-                    (TRASH, t("Remove"))
+                    (TRASH, t("mappings.remove"))
                 } else {
-                    (UNDO, t("Reset"))
+                    (UNDO, t("mappings.reset"))
                 };
                 card.child(
                     Button::new(("reset-mapping", index))

@@ -59,7 +59,7 @@ export function planClaudeRoute(graph: AudioGraph, call: AppCall, names: AppSink
   const voiceSink = channelPorts(graph, sinks.output, 'in');
   const microphoneSink = channelPorts(graph, sinks.microphone, 'out');
   if (voiceSink.isMono || microphoneSink.isMono) {
-    throw new Error(t`Claude bridge devices must be stereo.`);
+    throw new Error(t('route.claude.stereoNeeded'));
   }
 
   const desired: PortPair[] = [
@@ -126,7 +126,7 @@ function channelPorts(graph: AudioGraph, nodeId: number, direction: 'in' | 'out'
     return { left: mono, right: mono, isMono: true };
   }
   const found = [...byChannel.keys()].join(',');
-  throw new Error(t`Unknown audio channels on node ${nodeId} (${found}). No routing was changed.`);
+  throw new Error(t('route.unknownChannels', { node: nodeId, channels: found }));
 }
 
 function judgeLink(
@@ -148,9 +148,7 @@ function judgeLink(
       to.id === sinks.output ||
       FORBIDDEN_OUTPUT_TARGETS.test(String(to.name))
     ) {
-      throw new Error(
-        t`Claude output has an additional tap: ${to?.name ?? link.toNode}. Exclude it from audio sharing.`,
-      );
+      throw new Error(t('route.claude.extraTap', { target: to?.name ?? link.toNode }));
     }
     return 'replace';
   }
@@ -161,23 +159,23 @@ function judgeLink(
       from?.id === sinks.microphone ||
       FORBIDDEN_MICROPHONE_SOURCES.test(String(from?.name))
     ) {
-      throw new Error(t`Unexpected Claude microphone source: ${from?.name ?? link.fromNode}`);
+      throw new Error(t('route.claude.unexpectedSource', { source: from?.name ?? link.fromNode }));
     }
     return 'replace';
   }
 
   // Only the bridge's own two streams may touch the isolated devices.
   if (link.fromNode === sinks.output && !isMeter && to?.name !== BRIDGE_CAPTURE_NODE) {
-    throw new Error(t`Additional tap on ${sinks.names.output}.`);
+    throw new Error(t('route.deviceTapped', { device: sinks.names.output }));
   }
   if (link.toNode === sinks.output) {
-    throw new Error(t`Unrelated audio routed to ${sinks.names.output}.`);
+    throw new Error(t('route.foreignSound', { device: sinks.names.output }));
   }
   if (link.fromNode === sinks.microphone && !isMeter) {
-    throw new Error(t`Additional tap on ${sinks.names.microphone}.`);
+    throw new Error(t('route.deviceTapped', { device: sinks.names.microphone }));
   }
   if (link.toNode === sinks.microphone && from?.name !== BRIDGE_PLAYBACK_NODE) {
-    throw new Error(t`Unrelated audio routed to ${sinks.names.microphone}.`);
+    throw new Error(t('route.foreignSound', { device: sinks.names.microphone }));
   }
   return 'ignore';
 }

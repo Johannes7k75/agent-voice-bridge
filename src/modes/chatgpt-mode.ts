@@ -29,16 +29,14 @@ export function createChatGptMode(sinks: AppSinkPair, profileId?: string): CallM
     devices: new VirtualSinks(sinkDefinitions(sinks), { reuseExisting: true }),
     checkIntervalMs: 500,
     toleratedMisses: 1,
-    routeLostHint: t`Open OpenXLR and set only ChatGPT to Not Managed.`,
+    routeLostHint: t('mode.chatgpt.routeLostHint'),
   };
 }
 
 /** Returns the devices for the call. Fixed ones from the settings are only for other apps. */
 export function assertChatGptModePossible(config: BridgeConfig): AppSinkPair {
   if (process.platform !== 'linux' || config.audio.backend !== 'pipewire') {
-    throw new Error(
-      t`ChatGPT mode requires the ChatGPT app on Linux and PipeWire as the sound system.`,
-    );
+    throw new Error(t('mode.chatgpt.notSupported'));
   }
   return areNamedAfterApp(config.audio) ? sinksFor(config.audio, 'chatgpt') : appSinks('chatgpt');
 }

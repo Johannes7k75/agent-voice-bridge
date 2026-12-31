@@ -138,7 +138,7 @@ export class AudioJournal {
       this.#report({
         type: 'message',
         level: 'warning',
-        text: t`Audio changes could not be noted (${errorMessage(error)}). After a crash they would not be undone automatically.`,
+        text: t('leftovers.notNoted', { problem: errorMessage(error) }),
       });
     }
   }

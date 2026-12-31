@@ -33,13 +33,13 @@ export function explainMissingChatGptCall(graph: AudioGraph): string | null {
   const outputs = playingOutputs(graph).length;
   const inputs = microphoneStreams(graph).length;
   if (!inputs && outputs) {
-    return t`ChatGPT is playing audio but not using a microphone. Is the voice call running with its microphone enabled?`;
+    return t('route.chatgpt.noMicrophone');
   }
   if (inputs && !outputs) {
-    return t`ChatGPT is using the microphone but not playing audio. Let it respond briefly.`;
+    return t('route.chatgpt.noOutput');
   }
   if (outputs > 1 || inputs > 1) {
-    return t`ChatGPT is using multiple audio streams. Stop other playback or recordings in ChatGPT.`;
+    return t('route.chatgpt.multipleStreams');
   }
   return null;
 }
@@ -134,12 +134,10 @@ function judgeLink(graph: AudioGraph, call: AppCall, link: AudioLink): 'replace'
     return 'ignore';
   }
   if (target?.mediaClass !== 'Audio/Sink') {
-    throw new Error(
-      t`An additional tap on the ChatGPT output was detected. Disable screen audio sharing.`,
-    );
+    throw new Error(t('route.chatgpt.extraTap'));
   }
   if (AUDIO_CAPTURE_NAMES.test(String(target.name))) {
-    throw new Error(t`Audio sharing detected. Please disable it.`);
+    throw new Error(t('route.sharingDetected'));
   }
   return 'replace';
 }

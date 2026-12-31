@@ -32,7 +32,7 @@ const CLOCK_MS = 10;
 const VOICES_MS = 100;
 const STATISTICS_MS = 10_000;
 const CAPTURE_QUEUE_FRAMES = 8;
-const ASSISTANT = t`Assistant`;
+const ASSISTANT = t('voices.assistant');
 
 export interface VoiceBridgeOptions {
   config: BridgeConfig;
@@ -100,19 +100,19 @@ export class VoiceBridge {
     if (this.#isStopped) {
       return;
     }
-    this.#report({ type: 'phase', phase: 'connecting', text: t`Connecting to Discord …` });
-    this.#client.on(Events.Error, () => this.stop(t`Discord connection failed.`, 1));
+    this.#report({ type: 'phase', phase: 'connecting', text: t('bridge.connecting') });
+    this.#client.on(Events.Error, () => this.stop(t('bridge.discordFailed'), 1));
     this.#client.on(Events.VoiceStateUpdate, (before, after) =>
       this.#handleMove(after.id, before.channelId, after.channelId),
     );
     this.#client.once(Events.ClientReady, (client) => {
       this.#connect(client).catch((error: unknown) => {
-        this.stop(this.#withoutToken(errorMessage(error)) || t`Connection failed.`, 1);
+        this.stop(this.#withoutToken(errorMessage(error)) || t('bridge.connectionFailed'), 1);
       });
     });
     const login = this.#client.login(this.#config.token).then(
       () => {},
-      () => this.stop(t`Bot login failed. Check the token and network locally.`, 1),
+      () => this.stop(t('bridge.loginFailed'), 1),
     );
     // Whoever stops the bridge does not wait for a slow login.
     await Promise.race([login, this.stopped]);
@@ -173,7 +173,7 @@ export class VoiceBridge {
     this.#report({
       type: 'phase',
       phase: 'stopped',
-      text: exitCode ? t`Bridge stopped.` : t`Bridge stopped: ${reason}`,
+      text: exitCode ? t('bridge.stopped') : t('bridge.stoppedBecause', { reason }),
     });
     this.#resolveStopped(exitCode);
   }
@@ -184,7 +184,7 @@ export class VoiceBridge {
     this.#guard = guard;
     const channel = await this.#fetchChannel(client);
     if (guard.hasStranger(channel.members.keys())) {
-      throw new Error(t`Unapproved participants in the voice channel.`);
+      throw new Error(t('bridge.strangersPresent'));
     }
     const mixer = await this.#createMixer(ownId);
     this.#mixer = mixer;
@@ -194,17 +194,15 @@ export class VoiceBridge {
 
     const connection = this.#voiceLink.join(channel);
     this.#connection = connection;
-    connection.on('error', () => this.stop(t`Discord voice connection failed.`, 1));
+    connection.on('error', () => this.stop(t('bridge.voiceFailed'), 1));
     await this.#voiceLink.waitUntilReady(connection, this.#joining.signal);
     if (this.#isStopped) {
       return;
     }
     if (guard.hasStranger(channel.members.keys())) {
-      throw new Error(t`An unapproved participant joined.`);
+      throw new Error(t('bridge.strangerJoined'));
     }
-    connection.on(VoiceConnectionStatus.Disconnected, () =>
-      this.stop(t`Voice connection lost; automatic reconnection is disabled.`, 1),
-    );
+    connection.on(VoiceConnectionStatus.Disconnected, () => this.stop(t('bridge.voiceLost'), 1));
 
     const devices = await this.#openVerifiedDevices();
     if (this.#isStopped) {
@@ -214,7 +212,7 @@ export class VoiceBridge {
     this.#report({
       type: 'phase',
       phase: 'connected',
-      text: t`Connected as ${client.user.username}. Only approved participants are forwarded.`,
+      text: t('bridge.connectedAs', { name: client.user.username }),
     });
     void this.#showAssistant(channel);
   }
@@ -234,7 +232,7 @@ export class VoiceBridge {
       this.#report({
         type: 'message',
         level: 'warning',
-        text: t`The bot could not update its name or avatar. Changing its name requires the Change Nickname permission on this server.`,
+        text: t('bridge.profileNotChanged'),
       });
     }
   }
@@ -242,7 +240,7 @@ export class VoiceBridge {
   async #fetchChannel(client: Client<true>): Promise<VoiceChannel> {
     const channel = await client.channels.fetch(this.#config.channelId);
     if (channel?.type !== ChannelType.GuildVoice || channel.guildId !== this.#config.guildId) {
-      throw new Error(t`Only the explicitly configured regular voice channel is allowed.`);
+      throw new Error(t('bridge.wrongChannelType'));
     }
     return channel;
   }
@@ -268,11 +266,11 @@ export class VoiceBridge {
         this.#recorded.push(chunk);
       }
     });
-    devices.capture.on('error', () => this.stop(t`Audio capture interrupted.`, 1));
+    devices.capture.on('error', () => this.stop(t('bridge.captureInterrupted'), 1));
     await devices.ready;
     verified = true;
     if (!this.#isStopped && this.#config.audio.backend !== 'windows') {
-      this.#report({ type: 'check', check: 'routes', text: t`Audio routes verified` });
+      this.#report({ type: 'check', check: 'routes', text: t('bridge.routesVerified') });
     }
     return devices;
   }
@@ -299,7 +297,7 @@ export class VoiceBridge {
       floor: this.#floor,
       threshold: this.#config.assistantThreshold,
       onFrameSent: () => this.#framesToDiscord++,
-      onFailure: () => this.stop(t`Discord audio output failed.`, 1),
+      onFailure: () => this.stop(t('bridge.playbackFailed'), 1),
     });
     const playback = new PlaybackWriter(devices.playback);
     this.#listener = listener;
@@ -326,9 +324,9 @@ export class VoiceBridge {
     }
     switch (this.#guard?.judge({ userId, from, to })) {
       case 'bot-moved':
-        return this.stop(t`The bot left the agreed voice channel.`, 1);
+        return this.stop(t('bridge.leftChannel'), 1);
       case 'stranger-joined':
-        return this.stop(t`Unapproved participant in the voice channel. Audio stopped.`, 1);
+        return this.stop(t('bridge.strangerStoppedAudio'), 1);
       case 'participant-left':
         this.#mixer?.remove(userId);
         this.#listener?.remove(userId);

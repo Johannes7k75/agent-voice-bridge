@@ -274,7 +274,7 @@ mod screenshot {
             let mut second = profile.clone();
             // The first profile is not set up yet.
             profile.bot_token.clear();
-            second.label = format!("{} 2", t("Profile"));
+            second.label = format!("{} 2", t("profiles.profile"));
             config.profiles.insert("profile-2".into(), second);
         }
         config
@@ -289,7 +289,7 @@ mod screenshot {
         let start = Instant::now();
         for second in 0..12 {
             let speaker = Voice {
-                name: ["Anna", t("Assistant"), "Ben"][second as usize / 4].into(),
+                name: ["Anna", t("voices.assistant"), "Ben"][second as usize / 4].into(),
                 level: 0.5,
                 speaking: true,
                 muted: false,
@@ -329,7 +329,7 @@ mod screenshot {
             muted: false,
         };
         session.apply(Update::Event(BridgeEvent::Voices {
-            assistant: voice(t("Assistant")),
+            assistant: voice(t("voices.assistant")),
             participants: (1..=9)
                 .map(|number| voice(&format!("Participant with a long name {number}")))
                 .collect(),
@@ -342,17 +342,17 @@ mod screenshot {
         match &mut event {
             BridgeEvent::Phase { text, .. } | BridgeEvent::Message { text, .. } => {
                 let translated = match text.as_str() {
-                    "Waiting for a call" => t("Waiting for a call"),
-                    "Connecting to Discord …" => t("Connecting to Discord …"),
-                    "Connected" => t("Connected"),
+                    "Waiting for a call" => t("state.waiting"),
+                    "Connecting to Discord …" => t("bridge.connecting"),
+                    "Connected" => t("state.connected"),
                     "Unapproved participant in the voice channel. Audio stopped." => {
-                        t("Unapproved participant in the voice channel. Audio stopped.")
+                        t("bridge.strangerStoppedAudio")
                     }
                     _ => return event,
                 };
                 *text = translated.into();
             }
-            BridgeEvent::Voices { assistant, .. } => assistant.name = t("Assistant").into(),
+            BridgeEvent::Voices { assistant, .. } => assistant.name = t("voices.assistant").into(),
             _ => {}
         }
         event

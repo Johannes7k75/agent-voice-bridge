@@ -1,6 +1,6 @@
 # Contributing
 
-Use English for code, identifiers, documentation and review notes. German user-facing translations belong in `locales/de.json` or `docs/de/`. See [localization](docs/localization.md).
+Use English for code, identifiers, documentation and review notes. User-facing texts belong in `locales/en.json` and `locales/de.json`, German documentation in `docs/de/`. See [localization](docs/localization.md).
 
 ## Setup
 
@@ -41,7 +41,7 @@ Python helper syntax can be checked with `python -m py_compile scripts/audio_win
 | `src/direct-messages`, `src/mcp` | DM state, transcription and MCP protocol                  |
 | `src/reporting`                  | Shared events, terminal output and GUI JSON lines         |
 | `app`                            | Rust/GPUI frontend; starts the same Bun commands          |
-| `locales`                        | Shared German translation catalog                         |
+| `locales`                        | English and German user-facing texts                      |
 | `scripts`                        | Audio helpers and source-release packaging                |
 | `test`                           | Tests corresponding to the TypeScript modules             |
 

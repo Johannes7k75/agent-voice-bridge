@@ -135,7 +135,7 @@ export async function findMembers(
     return { members: await withPictures(person ? [person] : [], loadIcon), mayList: true };
   }
   if (!isDiscordId(serverId)) {
-    throw new Error(t`Select a server first.`);
+    throw new Error(t('directory.serverMissing'));
   }
   const members = `/guilds/${serverId}/members`;
   if (text) {
@@ -235,7 +235,7 @@ export function parseDirectoryRequest(input: string): DirectoryRequest {
       return { request: 'members', token, serverId, query };
     }
   }
-  throw new Error(t`Invalid directory request.`);
+  throw new Error(t('directory.invalidRequest'));
 }
 
 function voiceChannels(

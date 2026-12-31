@@ -195,7 +195,7 @@ impl BridgeWindow {
         self.people.search = Task::ready(());
         cx.notify();
         if is_id && token.is_empty() {
-            return self.choose_unknown(query, t("Enter the bot token first."), window, cx);
+            return self.choose_unknown(query, t("people.tokenMissing"), window, cx);
         }
         if let Some(everybody) = &self.people.everybody
             && !is_id
@@ -205,9 +205,9 @@ impl BridgeWindow {
             return;
         }
         let missing = if token.is_empty() {
-            Some(t("Enter the bot token first."))
+            Some(t("people.tokenMissing"))
         } else if server.is_empty() && !is_id {
-            Some(t("Choose a voice channel first. An ID works without it."))
+            Some(t("people.channelMissing"))
         } else {
             None
         };
@@ -246,7 +246,7 @@ impl BridgeWindow {
                     match answer.members.pop() {
                         Some(member) => view.choose_member(member, window, cx),
                         None => {
-                            let text = t("Nobody on Discord has this ID.");
+                            let text = t("people.unknownId");
                             view.people.problem = Some(text.to_string());
                         }
                     }
@@ -293,7 +293,7 @@ impl BridgeWindow {
     ) {
         cx.notify();
         if self.draft_users().iter().any(|user| user.id == member.id) {
-            self.people.problem = Some(t("This user ID is already listed.").to_string());
+            self.people.problem = Some(t("people.alreadyListed").to_string());
             return;
         }
         self.people.problem = None;
@@ -341,16 +341,14 @@ impl BridgeWindow {
                     div()
                         .text_xs()
                         .text_color(cx.theme().muted_foreground)
-                        .child(t(
-                            "DM tasks: Claude may treat direct messages from this person to the bot as tasks and answer them. Otherwise it only reads them. Calls are not affected.",
-                        )),
+                        .child(t("people.tasksHint")),
                 )
             })
             .child(
                 Button::new("add-user")
                     .small()
                     .icon(Icon::empty().path(PLUS))
-                    .label(t("Add person"))
+                    .label(t("people.addPerson"))
                     .on_click(cx.listener(|view, _, window, cx| {
                         view.open_person_picker(window, cx);
                     })),
@@ -358,7 +356,7 @@ impl BridgeWindow {
     }
 
     fn render_user(&self, index: usize, user: &UserEntry, cx: &mut Context<Self>) -> Div {
-        let name = user.name.as_deref().unwrap_or_else(|| t("Unnamed"));
+        let name = user.name.as_deref().unwrap_or_else(|| t("people.unnamed"));
         h_flex()
             .gap_2()
             .px_2()
@@ -369,9 +367,7 @@ impl BridgeWindow {
                 Switch::new(("user-enabled", index))
                     .small()
                     .checked(!user.disabled)
-                    .tooltip(t(
-                        "Switched off, this person stays in the list but counts as not listed: no voice and no direct message is passed on.",
-                    ))
+                    .tooltip(t("people.enabledHint"))
                     .on_click(cx.listener(move |view, is_on: &bool, _, cx| {
                         let id = &view.draft_profile_id;
                         if let Some(profile) = view.draft_config.profiles.get_mut(id)
@@ -413,10 +409,8 @@ impl BridgeWindow {
                     .small()
                     .checked(user.may_assign_work && !user.disabled)
                     .disabled(user.disabled)
-                    .label(t("DM tasks"))
-                    .tooltip(t(
-                        "On: Claude may work on what this person writes to the bot and answer. Publishing, deleting and the like still need your confirmation. Off: the messages are only information.",
-                    ))
+                    .label(t("people.tasks"))
+                    .tooltip(t("people.tasksSwitchHint"))
                     .on_click(cx.listener(move |view, is_on: &bool, _, cx| {
                         let id = &view.draft_profile_id;
                         if let Some(profile) = view.draft_config.profiles.get_mut(id)
@@ -460,11 +454,11 @@ impl BridgeWindow {
         });
         let (title, content) = match &self.people.chosen {
             Some(member) => (
-                t("Add this person?"),
+                t("people.addQuestion"),
                 self.render_chosen_person(member, cx).children(problem),
             ),
             None => (
-                t("Choose a person"),
+                t("people.choose"),
                 v_flex()
                     .flex_1()
                     .min_h_0()
@@ -486,15 +480,13 @@ impl BridgeWindow {
         let hint = if people.problem.is_some() {
             None
         } else if people.searching {
-            Some(t("Searching …"))
+            Some(t("people.searching"))
         } else if !people.may_list && is_empty {
-            Some(t(
-                "Type a name or paste an ID. To see everybody here, switch on “Server Members Intent” for the bot in the Discord Developer Portal.",
-            ))
+            Some(t("people.searchHint"))
         } else if people.found.is_empty() {
-            Some(t("Nobody found."))
+            Some(t("people.nobodyFound"))
         } else if people.found.len() > MAX_SHOWN {
-            Some(t("There are more people. Type a name to find them."))
+            Some(t("people.moreExist"))
         } else {
             None
         };
@@ -502,7 +494,7 @@ impl BridgeWindow {
         let rows = rows.map(|(index, member)| {
             let is_listed = self.draft_users().iter().any(|user| user.id == member.id);
             let detail = if is_listed {
-                t("Already added").to_string()
+                t("people.alreadyAdded").to_string()
             } else {
                 username(member)
             };
@@ -553,7 +545,7 @@ impl BridgeWindow {
         let name = if is_known {
             member.name.clone()
         } else {
-            t("Unknown person").to_string()
+            t("people.unknownPerson").to_string()
         };
         let has_server = !Self::text(&self.profile_guild_input, cx).is_empty();
         let detail = |text: String| div().text_xs().text_color(muted).truncate().child(text);
@@ -573,15 +565,15 @@ impl BridgeWindow {
                             .min_w_0()
                             .child(div().truncate().child(name))
                             .when(is_known, |text| text.child(detail(username(member))))
-                            .child(detail(format!("{}: {}", t("Discord ID"), member.id))),
+                            .child(detail(format!("{}: {}", t("people.discordId"), member.id))),
                     ),
             )
             .when(is_known && has_server && !member.on_server, |content| {
-                let text = t("This person is not on the chosen server yet.");
+                let text = t("people.notOnServer");
                 content.child(div().text_xs().text_color(muted).child(text))
             })
             .child(profile_field(
-                t("Name"),
+                t("common.name"),
                 Input::new(&self.new_user_name_input).small(),
                 cx,
             ))
@@ -593,7 +585,7 @@ impl BridgeWindow {
                         Button::new("back-to-people")
                             .ghost()
                             .small()
-                            .label(t("Back"))
+                            .label(t("common.back"))
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.show_people(window, cx);
                             })),
@@ -603,7 +595,7 @@ impl BridgeWindow {
                             .primary()
                             .small()
                             .icon(Icon::empty().path(PLUS))
-                            .label(t("Add"))
+                            .label(t("people.add"))
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.add_chosen_person(window, cx);
                             })),

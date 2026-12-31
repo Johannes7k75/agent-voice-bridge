@@ -63,7 +63,7 @@ export function readTomlConfig(
   try {
     parsed = Bun.TOML.parse(content);
   } catch {
-    throw new Error(t`config.toml could not be parsed.`);
+    throw new Error(t('config.notReadable'));
   }
   if (!isRecord(parsed)) {
     return { profiles: {}, mappings: parseMappings({}) };

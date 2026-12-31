@@ -240,8 +240,8 @@ pub fn read(path: &Path) -> Result<Option<(String, AppConfig)>> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    let mut config: AppConfig = toml::from_str(&text)
-        .map_err(|_| anyhow::anyhow!(t("config.toml could not be parsed.")))?;
+    let mut config: AppConfig =
+        toml::from_str(&text).map_err(|_| anyhow::anyhow!(t("config.notReadable")))?;
     config.normalize();
     Ok(Some((text, config)))
 }
@@ -250,9 +250,8 @@ pub fn save_to(path: &Path, config: &AppConfig) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let text =
-        toml::to_string_pretty(config).context(t("Configuration could not be serialized."))?;
-    fs::write(path, text).context(t("Configuration could not be saved."))?;
+    let text = toml::to_string_pretty(config).context(t("config.notSerializable"))?;
+    fs::write(path, text).context(t("config.notSaved"))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
@@ -263,10 +262,10 @@ pub fn save_to(path: &Path, config: &AppConfig) -> Result<()> {
 
 pub fn validate_profile(profile: &BotProfileConfig) -> Result<()> {
     if !(35..=10_000).contains(&profile.barge_in_rms) {
-        anyhow::bail!("{}", t("“Interrupt from” must be between 35 and 10000."));
+        anyhow::bail!("{}", t("audio.interruptOutOfRange"));
     }
     if !(10..=5_000).contains(&profile.agent_vad_rms) {
-        anyhow::bail!("{}", t("“Agent audible from” must be between 10 and 5000."));
+        anyhow::bail!("{}", t("audio.audibleOutOfRange"));
     }
     Ok(())
 }

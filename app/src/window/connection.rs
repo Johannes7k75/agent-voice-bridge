@@ -27,9 +27,8 @@ impl Connection {
         window: &mut Window,
         cx: &mut Context<BridgeWindow>,
     ) -> Self {
-        let id_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t("Search, or paste a server or channel ID"))
-        });
+        let id_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t("connection.searchPlaceholder")));
         let subscriptions = [
             cx.subscribe_in(&id_input, window, |view, _, event, window, cx| {
                 if matches!(event, InputEvent::Change | InputEvent::PressEnter { .. }) {
@@ -173,7 +172,7 @@ impl BridgeWindow {
             .small()
             .icon(Icon::empty().path(REFRESH_CW))
             .loading(self.connection.loading)
-            .tooltip(t("Load servers and channels"))
+            .tooltip(t("connection.load"))
             .on_click(cx.listener(|view, _, window, cx| view.load_servers(true, window, cx)))
     }
 
@@ -182,11 +181,11 @@ impl BridgeWindow {
         let fields = v_flex().gap_2();
         if self.connection.servers.is_some() || self.connection.loading {
             let chosen = self.render_chosen_channel(cx);
-            return fields.child(profile_field(t("Voice channel"), chosen, cx));
+            return fields.child(profile_field(t("connection.voiceChannel"), chosen, cx));
         }
         let hint = Self::text(&self.profile_token_input, cx)
             .is_empty()
-            .then(|| t("Enter the bot token first, then you can choose server and channel from a list. Or enter both IDs here:"));
+            .then(|| t("connection.tokenFirst"));
         let muted = cx.theme().muted_foreground;
         let server = h_flex()
             .gap_1p5()
@@ -199,9 +198,9 @@ impl BridgeWindow {
             .child(self.render_reload(cx));
         fields
             .children(hint.map(|hint| div().text_xs().text_color(muted).child(hint)))
-            .child(profile_field(t("Server ID"), server, cx))
+            .child(profile_field(t("connection.serverId"), server, cx))
             .child(profile_field(
-                t("Channel ID"),
+                t("connection.channelId"),
                 Input::new(&self.profile_channel_input).small(),
                 cx,
             ))
@@ -212,5 +211,5 @@ impl BridgeWindow {
 }
 
 pub(super) fn invalid_name() -> String {
-    t("Names start with a letter and have up to 24 letters, digits, spaces or . _ -").to_string()
+    t("connection.invalidProfileName").to_string()
 }

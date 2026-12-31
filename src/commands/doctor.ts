@@ -16,26 +16,26 @@ const { values } = parseArgs({
 });
 
 if (values.help) {
-  console.log(t`Usage: bun run doctor -- --assistant chatgpt|claude [--profile PROFILE]`);
+  console.log(t('doctor.usage'));
 } else if (values.assistant !== 'chatgpt' && values.assistant !== 'claude') {
-  console.error(t`Unknown assistant. Use chatgpt or claude.`);
+  console.error(t('command.unknownAssistant'));
   process.exitCode = 1;
 } else {
   diagnose(values.assistant, values.profile?.trim() || undefined);
 }
 
 function diagnose(assistant: Assistant, profileId?: string): void {
-  printHeading(t`Settings`);
+  printHeading(t('common.settings'));
   let config: BridgeConfig | undefined;
   try {
     config = loadBridgeConfig(assistant, undefined, profileId);
-    printResult(true, t`The settings are complete`);
+    printResult(true, t('doctor.settingsComplete'));
   } catch (error) {
     printResult(false, errorMessage(error));
   }
 
   const backend = config?.audio.backend ?? (process.platform === 'win32' ? 'windows' : 'pulse');
-  printHeading(t`Programs`);
+  printHeading(t('doctor.programs'));
   if (backend !== 'windows') {
     const required =
       backend === 'pipewire'
@@ -49,14 +49,14 @@ function diagnose(assistant: Assistant, profileId?: string): void {
     const required = config?.announceSpeakers === true && program !== 'handy';
     printResult(
       Bun.which(program) !== null,
-      required ? program : `${program} (${t`optional`})`,
+      required ? program : `${program} (${t('doctor.optional')})`,
       required,
     );
   }
 
-  printHeading(t`Voice libraries`);
+  printHeading(t('doctor.voiceLibraries'));
   console.log(generateDependencyReport());
-  printHeading(t`Audio devices`);
+  printHeading(t('doctor.audioDevices'));
   if (backend === 'windows') {
     let python = config?.audio.python;
     try {
@@ -67,10 +67,10 @@ function diagnose(assistant: Assistant, profileId?: string): void {
     if (!runVisibly(python, [WINDOWS_HELPER, 'list'])) {
       process.exitCode = 1;
     }
-    console.log(t`Windows audio routes must be checked manually.`);
+    console.log(t('doctor.checkRoutesManually'));
   } else {
     for (const kind of ['sources', 'sinks']) {
-      console.log(`\n${kind === 'sources' ? t`Capture (sources)` : t`Playback (sinks)`}:`);
+      console.log(`\n${kind === 'sources' ? t('doctor.capture') : t('doctor.playback')}:`);
       if (!runVisibly('pactl', ['list', 'short', kind])) {
         process.exitCode = 1;
       }

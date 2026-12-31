@@ -17,9 +17,9 @@ const FORMAT = [
 const CHECK_TIMEOUT_MS = 2000;
 
 const MESSAGES = {
-  unconfirmed: t`Virtual audio routing could not be verified.`,
-  changed: t`Audio routing was redirected; bridge stopped for safety.`,
-  uncheckable: t`Audio routing can no longer be verified; bridge stopped.`,
+  unconfirmed: t('devices.pulse.unconfirmed'),
+  changed: t('devices.pulse.changed'),
+  uncheckable: t('devices.pulse.uncheckable'),
 };
 
 interface PulseObject {
@@ -111,7 +111,7 @@ class StreamPlacement {
     ]);
     const device = devices.find(({ name }) => name === this.#deviceName);
     if (!device) {
-      throw new Error(t`Target device missing: ${this.#deviceName}`);
+      throw new Error(t('devices.targetMissing', { name: this.#deviceName }));
     }
     const stream = streams.find(
       ({ properties }) =>

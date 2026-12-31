@@ -129,7 +129,7 @@ export async function restoreRoute(
   const graph = await system.readGraph();
   // An empty answer must not look as if everything was gone already.
   if (plan.server !== undefined && graph.server === undefined) {
-    throw new Error(t`PipeWire did not describe itself completely.`);
+    throw new Error(t('leftovers.incompleteGraph'));
   }
   const restoration = planRestoration(graph, plan);
   let failed = 0;
@@ -141,7 +141,7 @@ export async function restoreRoute(
     await attempt(system.connect(pair));
   }
   if (failed) {
-    throw new Error(t`${failed} audio connections could not be restored.`);
+    throw new Error(t('route.notRestored', { count: failed }));
   }
 }
 

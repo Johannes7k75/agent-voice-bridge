@@ -77,10 +77,10 @@ interface Context {
 /** Returns the devices for this app: named after it, or those from the settings. */
 export function assertAppModePossible(config: BridgeConfig, appId: string): AppSinkPair {
   if (process.platform !== 'linux') {
-    throw new Error(t`App mode requires Linux with PipeWire.`);
+    throw new Error(t('mode.app.linuxNeeded'));
   }
   if (config.audio.backend !== 'pipewire' && config.audio.backend !== 'pulse') {
-    throw new Error(t`App mode requires PipeWire or Pulse as the sound system.`);
+    throw new Error(t('mode.app.soundSystemNeeded'));
   }
   return sinksFor(config.audio, appId);
 }
@@ -126,7 +126,7 @@ export async function runAppMode(
       report({
         type: 'message',
         level: 'info',
-        text: t`No audio streams from ${displayName} connected.`,
+        text: t('mode.app.noStreams', { app: displayName }),
       });
       return;
     }
@@ -141,7 +141,7 @@ export async function runAppMode(
       report({
         type: 'message',
         level: 'info',
-        text: t`No audio streams from ${displayName} connected.`,
+        text: t('mode.app.noStreams', { app: displayName }),
       });
       return;
     }
@@ -159,9 +159,7 @@ export async function runAppMode(
     await system.sleep(ROUTE_SETTLE_MS);
     const settled = await system.readGraph();
     if (!verifySettled(settled, options.appId, options.sinks, displayName, tracked)) {
-      throw new Error(
-        t`${displayName} audio routing did not persist. Check whether another audio router is moving its streams.`,
-      );
+      throw new Error(t('mode.app.routeLost', { app: displayName }));
     }
     if (signal.aborted) {
       return;
@@ -177,7 +175,7 @@ export async function runAppMode(
     onMute?.((request) => running.mute(request));
     await accompanyApp({ ...options, displayName }, tracked, addRoute, bridge, context);
   } finally {
-    report({ type: 'phase', phase: 'stopping', text: t`Cleaning up …` });
+    report({ type: 'phase', phase: 'stopping', text: t('mode.cleaningUp') });
     await bridge?.stop();
     if (await restore(plans, displayName, context)) {
       journal.routesRestored();
@@ -195,7 +193,7 @@ async function waitForAppStreams(
   report({
     type: 'phase',
     phase: 'waiting',
-    text: t`Waiting for audio streams from ${initialName}. Ctrl+C cancels.`,
+    text: t('mode.app.waiting', { app: initialName }),
   });
 
   const deadline = system.now() + WAIT_FOR_STREAMS_MS;
@@ -268,7 +266,7 @@ async function accompanyApp(
 
   while (!signal.aborted && !bridge.hasExited && system.now() < end) {
     if (!bridge.isConnected && system.now() > connectDeadline) {
-      throw new Error(t`Discord bot not ready.`);
+      throw new Error(t('mode.botNotReady'));
     }
     const graph = await system.readGraph();
     const current = routableAppStreams(graph, appId);
@@ -313,7 +311,7 @@ async function accompanyApp(
       report({
         type: 'message',
         level: 'info',
-        text: t`${displayName} audio route changed. Disconnecting the bot.`,
+        text: t('mode.app.routeChanged', { app: displayName }),
       });
       return;
     }
@@ -337,7 +335,7 @@ async function restore(
   report({
     type: 'message',
     level: 'warning',
-    text: t`Audio routes were not fully restored (${[...problems].join(' ')}). Restart ${displayName} if needed.`,
+    text: t('mode.app.routesNotRestored', { problems: [...problems].join(' '), app: displayName }),
   });
   return false;
 }

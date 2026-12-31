@@ -31,7 +31,10 @@ export async function createAnnouncements(
 ): Promise<Announcements> {
   const announcements = new Map<string, Buffer[]>();
   for (const userId of userIds) {
-    announcements.set(userId, await speak(t`${speakerName(userId, names)} is speaking.`));
+    announcements.set(
+      userId,
+      await speak(t('announcement.isSpeaking', { name: speakerName(userId, names) })),
+    );
   }
   return announcements;
 }
@@ -39,15 +42,15 @@ export async function createAnnouncements(
 async function speak(phrase: string): Promise<Buffer[]> {
   const wav = await pipeThrough('espeak-ng', ['-v', language(), ...SPEECH_ARGS, phrase]).catch(
     () => {
-      throw new Error(t`Local speaker announcements require espeak-ng.`);
+      throw new Error(t('announcement.programMissing'));
     },
   );
   const pcm = await pipeThrough('ffmpeg', CONVERT_ARGS, wav).catch(() => {
-    throw new Error(t`The speaker announcement could not be converted to PCM.`);
+    throw new Error(t('announcement.conversionFailed'));
   });
   const frames = padToFrames(pcm);
   if (!frames.length || frames.length > MAX_ANNOUNCEMENT_FRAMES) {
-    throw new Error(t`The speaker announcement is too long.`);
+    throw new Error(t('announcement.tooLong'));
   }
   return frames;
 }

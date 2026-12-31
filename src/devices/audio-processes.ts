@@ -47,8 +47,10 @@ export class AudioProcesses {
 
   #watch(child: ChildProcess, program: string): void {
     this.#children.push(child);
-    child.on('error', () => this.fail(t`Audio process could not be started: ${program}`));
-    child.on('exit', (code) => this.fail(t`Audio process ended (${code ?? 'signal'}): ${program}`));
+    child.on('error', () => this.fail(t('devices.processNotStarted', { program })));
+    child.on('exit', (code) =>
+      this.fail(t('devices.processEnded', { code: code ?? 'signal', program })),
+    );
     child.stderr?.on('data', (output: Buffer) =>
       process.stderr.write(`[Audio] ${output.toString()}`),
     );

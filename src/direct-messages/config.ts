@@ -20,14 +20,12 @@ export function parseDirectMessageConfig(settings: Settings): DirectMessageConfi
   const allowedIds = new Set(listSetting(settings, 'ALLOWED_USER_IDS'));
   const people = parseSpeakerNames(settings.SPEAKER_LABELS ?? '', allowedIds);
   if (!people.size) {
-    throw new Error(
-      t`Give at least one allowed user a name, so that their direct messages can be read.`,
-    );
+    throw new Error(t('messages.noNamedUser'));
   }
   // Its own list on purpose: being allowed in the voice channel does not allow giving Claude work.
   const mayAssignWork = new Set(listSetting(settings, 'DM_TASK_USER_IDS'));
   if ([...mayAssignWork].some((id) => !people.has(id))) {
-    throw new Error(t`Only allowed users with a name may assign work.`);
+    throw new Error(t('messages.onlyNamedUsersMayAssign'));
   }
   return { token, people, mayAssignWork };
 }

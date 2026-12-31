@@ -21,7 +21,7 @@ const { values } = parseArgs({
   },
 });
 
-await runCommand({ title: t`Claude mode`, events: values.events }, async (context) => {
+await runCommand({ title: t('mode.claude.name'), events: values.events }, async (context) => {
   assertLinux();
   await (values.probe ? probe(context) : accompanyCall(context));
   return 0;
@@ -37,10 +37,10 @@ async function accompanyCall(context: CommandContext): Promise<void> {
   const { report } = context;
   const profileId = values.profile?.trim() || undefined;
   const sinks = assertClaudeModePossible(loadBridgeConfig('claude', undefined, profileId));
-  report({ type: 'check', check: 'consent', text: t`Consent confirmed by all participants` });
+  report({ type: 'check', check: 'consent', text: t('bridge.consentConfirmed') });
   try {
     await runCallMode(createClaudeMode(sinks, profileId), context);
   } finally {
-    report({ type: 'phase', phase: 'stopped', text: t`Claude mode stopped.` });
+    report({ type: 'phase', phase: 'stopped', text: t('mode.claude.stopped') });
   }
 }

@@ -59,7 +59,7 @@ impl BridgeProcess {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .context(t("The bridge could not be started"))?;
+            .context(t("bridge.notStarted"))?;
         let input = child.stdin.take();
         let (sender, updates) = unbounded();
         thread::spawn(move || follow(child, &sender));
@@ -74,11 +74,8 @@ impl BridgeProcess {
             MuteTarget::Person(name) => request["name"] = name.into(),
             MuteTarget::Assistant => request["target"] = "assistant".into(),
         }
-        let input = self
-            .input
-            .as_mut()
-            .context(t("The bridge is not running"))?;
-        writeln!(input, "{request}").context(t("Muting failed"))
+        let input = self.input.as_mut().context(t("bridge.notRunning"))?;
+        writeln!(input, "{request}").context(t("bridge.muteFailed"))
     }
 
     /// Asks the command to stop. It ends after its cleanup.

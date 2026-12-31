@@ -54,9 +54,7 @@ export class VirtualSinks {
       await this.#load(sink, graph, journal);
     }
     if ((await this.#defaultDevices()) !== defaultsBefore) {
-      throw new Error(
-        t`The default audio device changed; aborting and removing newly created devices.`,
-      );
+      throw new Error(t('devices.defaultChanged'));
     }
     await sleep(SETTLE_MS);
     if (journal) {
@@ -91,7 +89,7 @@ export class VirtualSinks {
       const output = await this.#system.pactl('load-module', 'module-null-sink', ...parameters);
       const moduleId = output.trim();
       if (!/^\d+$/.test(moduleId)) {
-        throw new Error(t`The audio device could not be created unambiguously.`);
+        throw new Error(t('devices.notCreated'));
       }
       this.#noteModule(name, moduleId);
     } catch (error) {
@@ -142,7 +140,7 @@ export class VirtualSinks {
     const taken = new Set(graph.nodes.map((node) => node.name));
     const missing = this.#sinks.filter(({ name }) => !taken.has(name));
     if (!this.#reuseExisting && missing.length < this.#sinks.length) {
-      throw new Error(t`Claude audio devices already exist. No automatic changes were made.`);
+      throw new Error(t('devices.claudeDevicesExist'));
     }
     return missing;
   }

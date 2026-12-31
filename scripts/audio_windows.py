@@ -10,18 +10,20 @@ RATE, CHANNELS, BLOCK = 48000, 2, 960
 FRAME_BYTES = BLOCK * CHANNELS * 2
 
 LANGUAGE = os.environ.get('AGENT_VOICE_BRIDGE_LANGUAGE', '').strip().lower().replace('_', '-').split('-')[0]
-GERMAN = json.loads((Path(__file__).resolve().parents[1] / 'locales/de.json').read_text(encoding='utf-8'))
+LOCALE = 'de' if LANGUAGE == 'de' else 'en'
+MESSAGES = json.loads((Path(__file__).resolve().parents[1] / f'locales/{LOCALE}.json').read_text(encoding='utf-8'))
 
-def translate(text):
-    return GERMAN.get(text, text) if LANGUAGE == 'de' else text
+def translate(key):
+    group, name = key.split('.')
+    return MESSAGES[group][name]
 
 def select_device(selector, direction):
     if not selector.isdecimal():
-        raise ValueError(translate('Use the explicit numeric audio-device ID from the device list.'))
+        raise ValueError(translate('windowsAudio.numericIdNeeded'))
     index = int(selector)
     device = sd.query_devices(index)
     if device[f'max_{direction}_channels'] < CHANNELS:
-        raise ValueError(translate('Selected device does not offer two channels.'))
+        raise ValueError(translate('windowsAudio.stereoNeeded'))
     return index
 
 def capture(index):
@@ -29,7 +31,7 @@ def capture(index):
         while True:
             data, overflow = stream.read(BLOCK)
             if overflow:
-                print(translate('Capture overflow'), file=sys.stderr)
+                print(translate('windowsAudio.captureOverflow'), file=sys.stderr)
             sys.stdout.buffer.write(data)
             sys.stdout.buffer.flush()
 
@@ -59,5 +61,5 @@ if __name__ == '__main__':
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     except Exception as exc:
-        print(f'{translate("Audio error")}: {exc}', file=sys.stderr)
+        print(f'{translate("windowsAudio.error")}: {exc}', file=sys.stderr)
         sys.exit(1)

@@ -27,10 +27,10 @@ export async function transcribe(
 ): Promise<string> {
   const url = new URL(file.url);
   if (url.protocol !== 'https:' || !DISCORD_HOSTS.includes(url.hostname)) {
-    throw new Error(t`The audio file is not hosted by Discord.`);
+    throw new Error(t('transcription.notFromDiscord'));
   }
   if (!Number.isFinite(file.size) || file.size < 0 || file.size > MAX_BYTES) {
-    throw new Error(t`The audio file exceeds 25 MB or has an invalid size.`);
+    throw new Error(t('transcription.invalidSize'));
   }
 
   const directory = await mkdtemp(join(tmpdir(), 'dot-voice-bridge-dm-'));
@@ -39,14 +39,14 @@ export async function transcribe(
     const wav = join(directory, 'input.wav');
     await writeFile(original, await downloadAudio(url, download));
     await run('ffmpeg', convertArgs(original, wav), CONVERT_TIMEOUT_MS).catch(() => {
-      throw new Error(t`ffmpeg could not convert the audio file.`);
+      throw new Error(t('transcription.conversionFailed'));
     });
     const result = await run(
       'handy',
       ['--transcribe-file', wav, '--json'],
       TRANSCRIBE_TIMEOUT_MS,
     ).catch(() => {
-      throw new Error(t`handy could not transcribe the audio file.`);
+      throw new Error(t('transcription.failed'));
     });
     return parseTranscript(result);
   } finally {
@@ -60,7 +60,7 @@ async function downloadAudio(url: URL, download: Download): Promise<Uint8Array> 
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   }).catch(() => null);
   if (!response?.ok || !response.body) {
-    throw new Error(t`The audio file could not be downloaded.`);
+    throw new Error(t('transcription.downloadFailed'));
   }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -73,7 +73,7 @@ async function downloadAudio(url: URL, download: Download): Promise<Uint8Array> 
       }
       bytes += value.byteLength;
       if (bytes > MAX_BYTES) {
-        throw new Error(t`The audio file exceeds 25 MB.`);
+        throw new Error(t('transcription.tooLarge'));
       }
       chunks.push(value);
     }
@@ -111,7 +111,7 @@ function parseTranscript(output: string): string {
     // Reported below.
   }
   if (typeof text !== 'string') {
-    throw new Error(t`handy did not return text.`);
+    throw new Error(t('transcription.noText'));
   }
   return text.trim();
 }

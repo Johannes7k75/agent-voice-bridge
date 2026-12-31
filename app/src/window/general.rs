@@ -10,7 +10,7 @@ impl BridgeWindow {
             .iter()
             .position(|language| *language == chosen);
         let language = profile_field(
-            t("Language"),
+            t("general.language"),
             choice(
                 TabBar::new("language")
                     .segmented()
@@ -43,20 +43,23 @@ impl BridgeWindow {
             Some(OpenAs::Minimized),
             Some(OpenAs::Tray),
         ];
-        let names = [t("Off"), t("Window"), t("Minimized"), t("Tray")];
+        let names = [
+            t("autostart.off"),
+            t("common.window"),
+            t("autostart.minimized"),
+            t("autostart.tray"),
+        ];
         let index = choices
             .iter()
             .position(|choice| *choice == self.draft_autostart);
         let without_tray =
             self.draft_autostart == Some(OpenAs::Tray) && self.draft_config.hide_tray_icon;
         let explanation = match self.draft_autostart {
-            None => t("The app only opens when you start it."),
-            Some(OpenAs::Window) => t("The window opens when you log in."),
-            Some(OpenAs::Minimized) => t("After login, the window waits in the taskbar."),
-            Some(OpenAs::Tray) if without_tray => {
-                t("Without the tray icon, the window waits in the taskbar instead.")
-            }
-            Some(OpenAs::Tray) => t("After login, only the tray icon appears."),
+            None => t("autostart.offHint"),
+            Some(OpenAs::Window) => t("autostart.windowHint"),
+            Some(OpenAs::Minimized) => t("autostart.minimizedHint"),
+            Some(OpenAs::Tray) if without_tray => t("autostart.noTrayHint"),
+            Some(OpenAs::Tray) => t("autostart.trayHint"),
         };
         let tabs = TabBar::new("autostart")
             .segmented()
@@ -67,8 +70,8 @@ impl BridgeWindow {
                 cx.notify();
             }));
         card(cx)
-            .child(title(t("Autostart")))
-            .child(profile_field(t("At login"), choice(tabs), cx))
+            .child(title(t("autostart.heading")))
+            .child(profile_field(t("autostart.atLogin"), choice(tabs), cx))
             .child(note(explanation, cx))
     }
 
@@ -78,26 +81,26 @@ impl BridgeWindow {
         let icon = Switch::new("tray-icon")
             .small()
             .checked(shows_icon)
-            .label(t("Show an icon in the tray"))
+            .label(t("tray.show"))
             .on_click(cx.listener(|view, is_on: &bool, _, cx| {
                 view.draft_config.hide_tray_icon = !is_on;
                 cx.notify();
             }));
-        let content = card(cx).child(title(t("Tray"))).child(icon);
+        let content = card(cx).child(title(t("autostart.tray"))).child(icon);
         if !shows_icon {
             return content;
         }
         let explanation = if config.close_to_tray {
-            t("X only closes the window. A running call goes on. To quit, right-click the icon.")
+            t("tray.closeKeepsRunning")
         } else {
-            t("X ends a running call and quits the app.")
+            t("tray.closeQuits")
         };
         content
             .child(
                 Switch::new("close-to-tray")
                     .small()
                     .checked(config.close_to_tray)
-                    .label(t("Closing the window keeps the app in the tray"))
+                    .label(t("tray.keepRunning"))
                     .on_click(cx.listener(|view, is_on: &bool, _, cx| {
                         view.draft_config.close_to_tray = *is_on;
                         cx.notify();
@@ -106,22 +109,19 @@ impl BridgeWindow {
             .child(note(explanation, cx))
             .child(action_choice(
                 "tray-click",
-                t("Click"),
+                t("tray.click"),
                 TrayAction::for_click(config),
                 |config, action| config.tray_click = Some(action),
                 cx,
             ))
             .child(action_choice(
                 "tray-double-click",
-                t("Double click"),
+                t("tray.doubleClick"),
                 TrayAction::for_double_click(config),
                 |config, action| config.tray_double_click = Some(action),
                 cx,
             ))
-            .child(note(
-                t("Mute: the assistant cannot hear anyone. Window: opens or closes it."),
-                cx,
-            ))
+            .child(note(t("tray.clickHint"), cx))
     }
 
     /// Leaves the file alone unless the choice has changed.
@@ -146,7 +146,10 @@ fn action_choice(
     let tabs = TabBar::new(id)
         .segmented()
         .selected_index(index.unwrap_or_default())
-        .children([t("Mute"), t("Window"), t("Nothing")].map(|name| Tab::new().label(name)))
+        .children(
+            [t("common.mute"), t("common.window"), t("tray.nothing")]
+                .map(|name| Tab::new().label(name)),
+        )
         .on_click(cx.listener(move |view, index: &usize, _, cx| {
             if let Some(action) = TrayAction::ALL.get(*index) {
                 set(&mut view.draft_config, action.name().to_string());

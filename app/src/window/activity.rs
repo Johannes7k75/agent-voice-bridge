@@ -49,8 +49,8 @@ impl BridgeWindow {
         let voices = &self.session.voices;
         let muted = cx.theme().muted_foreground;
         if voices.is_empty() {
-            let title = heading(t("Voices"), cx);
-            let text = t("Once connected, you can see who is speaking here.");
+            let title = heading(t("activity.voices"), cx);
+            let text = t("activity.beforeConnection");
             let hint = div().text_color(muted).child(text);
             return v_flex().flex_none().gap_2p5().child(title).child(hint);
         }
@@ -78,7 +78,7 @@ impl BridgeWindow {
                     .pt_1p5()
                     .child(self.render_group(Group::People, cx)),
             )
-            .when(nobody, |content| content.child(t("Nobody is here yet.")))
+            .when(nobody, |content| content.child(t("activity.nobodyHere")))
             .child(
                 v_flex()
                     .id("voices")
@@ -90,9 +90,13 @@ impl BridgeWindow {
             )
             .when(voices.len() > SHOWN_VOICES, |content| {
                 let label = if self.shows_all_voices {
-                    t("Show fewer").to_string()
+                    t("activity.showFewer").to_string()
                 } else {
-                    format!("{} (+{})", t("Show everybody"), voices.len() - SHOWN_VOICES)
+                    format!(
+                        "{} (+{})",
+                        t("activity.showEverybody"),
+                        voices.len() - SHOWN_VOICES
+                    )
                 };
                 content.child(
                     h_flex().flex_none().child(
@@ -113,15 +117,11 @@ impl BridgeWindow {
     fn render_group(&self, group: Group, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (id, title, hint) = match group {
-            Group::Agent => (
-                "mute-agent",
-                t("Agent"),
-                t("Click to mute or unmute the agent."),
-            ),
+            Group::Agent => ("mute-agent", t("activity.agent"), t("activity.toggleAgent")),
             Group::People => (
                 "mute-people",
-                t("People"),
-                t("Click to mute or unmute all people in the call."),
+                t("activity.people"),
+                t("activity.toggleEverybody"),
             ),
         };
         let label = h_flex()
@@ -172,8 +172,8 @@ impl BridgeWindow {
     fn render_voice(&self, index: usize, voice: &Voice, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (color, state) = match voice {
-            Voice { muted: true, .. } => (theme.danger, t("muted")),
-            Voice { speaking: true, .. } => (theme.success, t("speaking")),
+            Voice { muted: true, .. } => (theme.danger, t("voices.muted")),
+            Voice { speaking: true, .. } => (theme.success, t("voices.speaking")),
             _ => (theme.muted_foreground, ""),
         };
         let is_speaking = voice.speaking && !voice.muted;
@@ -235,9 +235,9 @@ impl BridgeWindow {
             );
         let (name, muted) = (voice.name.clone(), voice.muted);
         let hint = if index == 0 {
-            t("Click the agent to mute it. Nobody in the channel hears it then.")
+            t("activity.muteAgentHint")
         } else {
-            t("Click a person to mute only them.")
+            t("activity.mutePersonHint")
         };
         row.cursor_pointer()
             .hover(move |style| style.bg(hover))
@@ -286,7 +286,10 @@ impl BridgeWindow {
                 TabBar::new("activity")
                     .segmented()
                     .selected_index(index.unwrap_or_default())
-                    .children([t("History"), t("Spoke last")].map(|label| Tab::new().label(label)))
+                    .children(
+                        [t("activity.history"), t("activity.spokeLast")]
+                            .map(|label| Tab::new().label(label)),
+                    )
                     .on_click(cx.listener(move |view, index: &usize, _, cx| {
                         view.activity_tab = tabs.get(*index).copied().unwrap_or_default();
                         cx.notify();
@@ -299,7 +302,7 @@ impl BridgeWindow {
     fn render_turns(&self, cx: &App) -> Div {
         let turns: Vec<_> = self.session.turns.latest().take(SHOWN_TURNS).collect();
         if turns.is_empty() {
-            return empty(t("Nobody has spoken yet."), cx);
+            return empty(t("activity.nobodySpoke"), cx);
         }
         let rows = turns.into_iter().map(|turn| turn_row(turn, cx));
         v_flex().gap_1p5().children(rows)
@@ -308,7 +311,7 @@ impl BridgeWindow {
     fn render_history(&self, cx: &App) -> Div {
         let history = &self.session.history;
         if history.is_empty() {
-            return empty(t("Nothing has happened yet."), cx);
+            return empty(t("activity.nothingHappened"), cx);
         }
         let rows = history.iter().rev().map(|entry| history_row(entry, cx));
         v_flex().gap_1p5().children(rows)

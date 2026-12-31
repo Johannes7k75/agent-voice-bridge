@@ -27,66 +27,99 @@ impl BridgeWindow {
             .position(|(value, _)| *value == self.profile_backend)
             .unwrap_or(0);
         card(cx)
-            .child(div().font_weight(FontWeight::MEDIUM).child(t("Audio")))
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(t("audio.heading")),
+            )
             .when(BACKENDS.len() > 1, |card| {
-                card.child(self.explained("help-sound-system", profile_field(
-                    t("Sound system"),
-                    choice(
-                        TabBar::new("audio-backend")
-                            .segmented()
-                            .selected_index(backend)
-                            .children(BACKENDS.iter().map(|(_, label)| Tab::new().label(*label)))
-                            .on_click(cx.listener(|view, index: &usize, _, cx| {
-                                if let Some((value, _)) = BACKENDS.get(*index) {
-                                    view.profile_backend = (*value).to_string();
-                                    cx.notify();
-                                }
-                            })),
+                card.child(
+                    self.explained(
+                        "help-sound-system",
+                        profile_field(
+                            t("audio.soundSystem"),
+                            choice(
+                                TabBar::new("audio-backend")
+                                    .segmented()
+                                    .selected_index(backend)
+                                    .children(
+                                        BACKENDS.iter().map(|(_, label)| Tab::new().label(*label)),
+                                    )
+                                    .on_click(cx.listener(|view, index: &usize, _, cx| {
+                                        if let Some((value, _)) = BACKENDS.get(*index) {
+                                            view.profile_backend = (*value).to_string();
+                                            cx.notify();
+                                        }
+                                    })),
+                            ),
+                            cx,
+                        ),
+                        t("audio.soundSystemHint"),
+                        cx,
                     ),
-                    cx,
-                ), t("Claude and ChatGPT need PipeWire. Pulse works for everything else."), cx))
-                .child(self.explained("help-devices", profile_field(
-                    t("Devices"),
-                    choice(
-                        TabBar::new("audio-devices")
-                            .segmented()
-                            .selected_index(usize::from(self.own_devices))
-                            .child(Tab::new().label(t("Automatic")))
-                            .child(Tab::new().label(t("Custom")))
-                            .on_click(cx.listener(|view, index: &usize, window, cx| {
-                                view.choose_own_devices(*index == 1, window, cx);
-                            })),
+                )
+                .child(
+                    self.explained(
+                        "help-devices",
+                        profile_field(
+                            t("audio.devices"),
+                            choice(
+                                TabBar::new("audio-devices")
+                                    .segmented()
+                                    .selected_index(usize::from(self.own_devices))
+                                    .child(Tab::new().label(t("audio.automatic")))
+                                    .child(Tab::new().label(t("audio.custom")))
+                                    .on_click(cx.listener(|view, index: &usize, window, cx| {
+                                        view.choose_own_devices(*index == 1, window, cx);
+                                    })),
+                            ),
+                            cx,
+                        ),
+                        t("audio.devicesHint"),
+                        cx,
                     ),
-                    cx,
-                ), t("Automatic: each call gets two devices named after the app. Custom: your own names, {name} stands for the app."), cx))
+                )
             })
             .child(if self.own_devices {
                 self.render_own_devices(cx)
             } else {
                 self.render_automatic_devices(cx)
             })
-            .child(self.explained("help-interrupt", profile_field(
-                t("Interrupt from"),
-                Input::new(&self.profile_barge_in_rms_input).small(),
-                cx,
-            ), t("How loud somebody must speak to interrupt the agent, from 35 to 10000. At 35, any speech is enough. If quiet remarks disturb it, take more, for example 1000."), cx))
-            .child(self.explained("help-audible", profile_field(
-                t("Agent audible from"),
-                Input::new(&self.profile_vad_rms_input).small(),
-                cx,
-            ), t("From this loudness, sound of the agent counts as speech, from 10 to 5000. Usually 80. Take less if quiet words are missing on Discord, more if noise gets through."), cx))
-            .child(self.explained("help-names",
-                Switch::new("profile-speaker-tags")
-                    .small()
-                    .checked(self.profile_speaker_tags)
-                    .label(t("Tell the agent who is speaking"))
-                    .on_click(cx.listener(|view, is_on: &bool, _, cx| {
-                        view.profile_speaker_tags = *is_on;
-                        cx.notify();
-                    })),
-                t("A computer voice says the name before somebody speaks. Only the agent hears it."),
+            .child(self.explained(
+                "help-interrupt",
+                profile_field(
+                    t("audio.interruptFrom"),
+                    Input::new(&self.profile_barge_in_rms_input).small(),
+                    cx,
+                ),
+                t("audio.interruptFromHint"),
                 cx,
             ))
+            .child(self.explained(
+                "help-audible",
+                profile_field(
+                    t("audio.audibleFrom"),
+                    Input::new(&self.profile_vad_rms_input).small(),
+                    cx,
+                ),
+                t("audio.audibleFromHint"),
+                cx,
+            ))
+            .child(
+                self.explained(
+                    "help-names",
+                    Switch::new("profile-speaker-tags")
+                        .small()
+                        .checked(self.profile_speaker_tags)
+                        .label(t("audio.announceSpeakers"))
+                        .on_click(cx.listener(|view, is_on: &bool, _, cx| {
+                            view.profile_speaker_tags = *is_on;
+                            cx.notify();
+                        })),
+                    t("audio.announceSpeakersHint"),
+                    cx,
+                ),
+            )
     }
 
     /// The question mark beside the setting explains it while the pointer rests on it. After a
@@ -163,19 +196,19 @@ impl BridgeWindow {
             .iter()
             .all(|input| input.read(cx).value().contains("{name}"));
         let text = if cfg!(windows) {
-            Some(t("The numbers of the devices, as shown by: bun run doctor"))
+            Some(t("audio.deviceNumbersHint"))
         } else {
-            (!suits_claude).then(|| t("For Claude, both names need {name}."))
+            (!suits_claude).then(|| t("audio.nameNeededForClaude"))
         };
         v_flex()
             .gap_2()
             .child(profile_field(
-                t("From the agent"),
+                t("audio.fromAgent"),
                 Input::new(&self.profile_capture_input).small(),
                 cx,
             ))
             .child(profile_field(
-                t("To the agent"),
+                t("audio.toAgent"),
                 Input::new(&self.profile_playback_input).small(),
                 cx,
             ))
@@ -190,8 +223,8 @@ impl BridgeWindow {
         };
         v_flex()
             .gap_1()
-            .child(devices(t("With an app"), t("<app>")))
-            .child(devices(t("Without an app"), "dot"))
+            .child(devices(t("audio.withApp"), t("audio.appPlaceholder")))
+            .child(devices(t("audio.withoutApp"), "dot"))
     }
 }
 

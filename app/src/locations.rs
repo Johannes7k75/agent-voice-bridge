@@ -19,9 +19,7 @@ pub fn project_folder() -> Result<PathBuf> {
         .iter()
         .flatten()
         .find_map(|start| find_upwards(start))
-        .with_context(|| {
-            t("Bridge project folder not found. Set AGENT_VOICE_BRIDGE_DIR to its location.")
-        })
+        .with_context(|| t("bridge.folderNotFound"))
 }
 
 pub fn bun() -> Result<PathBuf> {
@@ -31,7 +29,7 @@ pub fn bun() -> Result<PathBuf> {
         .chain([home.join(".bun/bin"), home.join(".local/share/mise/shims")])
         .map(|folder| folder.join(BUN))
         .find(|candidate| candidate.is_file())
-        .context(t("Bun was not found. Install it from https://bun.com"))
+        .context(t("bridge.bunNotFound"))
 }
 
 fn find_upwards(start: &Path) -> Option<PathBuf> {

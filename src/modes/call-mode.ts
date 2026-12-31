@@ -104,7 +104,7 @@ export async function runCallMode(
     await system.repairLeftovers(report);
     const call = await waitForCall(mode, context);
     if (!call) {
-      report({ type: 'message', level: 'info', text: t`No ${mode.appName} call connected.` });
+      report({ type: 'message', level: 'info', text: t('mode.noCall', { app: mode.appName }) });
       return;
     }
     await system.assertNoOtherBridge();
@@ -114,7 +114,7 @@ export async function runCallMode(
     await system.applyRoute(plan);
     await system.sleep(ROUTE_SETTLE_MS);
     if (!mode.isRouteIntact(await system.readGraph(), call, plan)) {
-      throw new Error(t`${mode.appName} audio routing did not persist. ${mode.routeLostHint}`);
+      throw new Error(t('mode.routeLost', { app: mode.appName, hint: mode.routeLostHint }));
     }
     if (signal.aborted) {
       return;
@@ -128,7 +128,7 @@ export async function runCallMode(
     onMute?.((request) => running.mute(request));
     await accompanyCall(mode, call, plan, bridge, context);
   } finally {
-    report({ type: 'phase', phase: 'stopping', text: t`Cleaning up …` });
+    report({ type: 'phase', phase: 'stopping', text: t('mode.cleaningUp') });
     await bridge?.stop();
     if (plan && (await restore(plan, mode, context))) {
       journal.routesRestored();
@@ -145,7 +145,7 @@ async function waitForCall(
   report({
     type: 'phase',
     phase: 'waiting',
-    text: t`Waiting up to 5 minutes for an unambiguous ${mode.appName} voice call. Ctrl+C cancels.`,
+    text: t('mode.waitingForCall', { app: mode.appName }),
   });
   const deadline = system.now() + WAIT_FOR_CALL_MS;
   let previous: AppCall | null = null;
@@ -187,7 +187,7 @@ async function accompanyCall(
   let misses = 0;
   while (!signal.aborted && !bridge.hasExited && system.now() < end) {
     if (!bridge.isConnected && system.now() > connectDeadline) {
-      throw new Error(t`Discord bot not ready.`);
+      throw new Error(t('mode.botNotReady'));
     }
     const intact = mode.isRouteIntact(await system.readGraph(), call, plan);
     misses = intact ? 0 : misses + 1;
@@ -195,7 +195,7 @@ async function accompanyCall(
       report({
         type: 'message',
         level: 'info',
-        text: t`${mode.appName} call ended or audio route changed. Disconnecting the bot.`,
+        text: t('mode.callEnded', { app: mode.appName }),
       });
       return;
     }
@@ -215,7 +215,7 @@ async function restore(
     report({
       type: 'message',
       level: 'warning',
-      text: t`Audio routes were not fully restored (${errorMessage(error)}). Restart the ${mode.appName} call.`,
+      text: t('mode.routesNotRestored', { problem: errorMessage(error), app: mode.appName }),
     });
     return false;
   }

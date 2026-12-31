@@ -25,7 +25,7 @@ const { values } = parseArgs({
 
 await runCommand({ title: 'Bridge', events: values.events }, async ({ report, signal, onMute }) => {
   if (values.assistant !== 'claude' && values.assistant !== 'chatgpt') {
-    throw new Error(t`Unknown assistant. Use chatgpt or claude.`);
+    throw new Error(t('command.unknownAssistant'));
   }
   const settings = loadBridgeConfig(values.assistant, undefined, values.profile?.trim());
   const captureDevice = values['capture-device'];
@@ -37,13 +37,13 @@ await runCommand({ title: 'Bridge', events: values.events }, async ({ report, si
   const config: BridgeConfig = { ...settings, audio: { ...settings.audio, ...devices } };
   const isStartedByMode = process.send !== undefined;
   if (!isStartedByMode) {
-    report({ type: 'check', check: 'consent', text: t`Consent confirmed by all participants` });
+    report({ type: 'check', check: 'consent', text: t('bridge.consentConfirmed') });
   }
   const profile = chosenProfile();
   const bridge = new VoiceBridge({ config, report, ...(profile ? { profile } : {}) });
-  signal.addEventListener('abort', () => bridge.stop(t`on request`));
+  signal.addEventListener('abort', () => bridge.stop(t('bridge.stopReason.onRequest')));
   if (signal.aborted) {
-    bridge.stop(t`on request`);
+    bridge.stop(t('bridge.stopReason.onRequest'));
   }
   onMute((request) => bridge.mute(request));
   process.on('message', (message) => {
@@ -52,7 +52,7 @@ await runCommand({ title: 'Bridge', events: values.events }, async ({ report, si
     }
   });
   // Never keep running unattended if the mode that started this process is gone.
-  process.on('disconnect', () => bridge.stop(t`mode ended`));
+  process.on('disconnect', () => bridge.stop(t('bridge.stopReason.modeEnded')));
   await bridge.start();
   const exitCode = await bridge.stopped;
   if (isStartedByMode) {

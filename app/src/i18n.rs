@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
+use serde_json::Value;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
     English,
@@ -51,19 +53,47 @@ pub fn set_language(language: Language) {
     }
 }
 
+/// The text of a key like `bridge.stopped`. A missing one is shown in English, else as its key.
 pub fn translate(key: &'static str, language: Language) -> &'static str {
-    if language == Language::English {
-        return key;
-    }
-    static GERMAN: OnceLock<HashMap<String, String>> = OnceLock::new();
-    GERMAN
-        .get_or_init(|| {
-            serde_json::from_str(include_str!("../../locales/de.json"))
-                .expect("valid translation catalog")
-        })
-        .get(key)
-        .map(String::as_str)
+    let find = |language| messages(language).get(key).map(String::as_str);
+    find(language)
+        .or_else(|| find(Language::English))
         .unwrap_or(key)
+}
+
+fn messages(language: Language) -> &'static HashMap<String, String> {
+    static ENGLISH: OnceLock<HashMap<String, String>> = OnceLock::new();
+    static GERMAN: OnceLock<HashMap<String, String>> = OnceLock::new();
+    match language {
+        Language::English => {
+            ENGLISH.get_or_init(|| parse_messages(include_str!("../../locales/en.json")))
+        }
+        Language::German => {
+            GERMAN.get_or_init(|| parse_messages(include_str!("../../locales/de.json")))
+        }
+    }
+}
+
+fn parse_messages(json: &str) -> HashMap<String, String> {
+    let groups = serde_json::from_str(json).expect("valid language file");
+    let mut messages = HashMap::new();
+    collect_messages(&groups, "", &mut messages);
+    messages
+}
+
+fn collect_messages(entry: &Value, key: &str, messages: &mut HashMap<String, String>) {
+    match entry {
+        Value::Object(group) => {
+            for (name, entry) in group {
+                let separator = if key.is_empty() { "" } else { "." };
+                collect_messages(entry, &format!("{key}{separator}{name}"), messages);
+            }
+        }
+        Value::String(message) => {
+            messages.insert(key.to_owned(), message.clone());
+        }
+        _ => unreachable!("a language file only holds groups and texts"),
+    }
 }
 
 pub fn t(key: &'static str) -> &'static str {
@@ -77,13 +107,13 @@ mod tests {
 
     #[test]
     fn english_is_the_default_and_german_is_explicit() {
-        let ready = |language: &str| translate("Ready", Language::parse(language));
+        let ready = |language: &str| translate("state.ready", Language::parse(language));
         assert_eq!(ready(""), "Ready");
         assert_eq!(ready("fr"), "Ready");
         assert_eq!(ready("en"), "Ready");
         assert_eq!(ready(" de-DE "), "Bereit");
         assert_eq!(ready("de_DE.UTF-8"), "Bereit");
-        assert_eq!(translate("Missing key", Language::German), "Missing key");
+        assert_eq!(translate("missing.key", Language::German), "missing.key");
         assert_eq!(Language::resolve(Some("de")), Language::German);
     }
 }

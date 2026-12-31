@@ -29,7 +29,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 - The list **Add another app** shows the picture and name each app will have on Discord.
 - The entries of the bar can be dragged to another place, besides the arrows. A line separates them from those that can be added. **Cancel** undoes all changes since opening the editor.
 - A click on the heading **Agent** or **People** mutes or unmutes the whole group.
-- English as the default interface language, with a shared German translation catalog and locale checks.
+- English as the default interface language, and German, with one text file per language in `locales` and checks that compare them.
 - English primary documentation, a German guide, Linux/Windows support matrix and release acceptance checklist.
 - Linux/Windows CI, weekly dependency checks and reviewable source archive packaging with checksums.
 - MIT license with copyright notice and license metadata in the npm and Cargo packages.

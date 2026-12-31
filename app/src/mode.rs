@@ -21,30 +21,22 @@ impl Mode {
         match self {
             Mode::Claude => "Claude",
             Mode::ChatGpt => "ChatGPT",
-            Mode::Manual => t("Manual"),
+            Mode::Manual => t("mode.manual"),
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            Mode::Claude => {
-                t("Waits for a voice call in Claude Desktop and connects it to Discord.")
-            }
-            Mode::ChatGpt => {
-                t("Waits for a voice call in the ChatGPT app and connects it to Discord.")
-            }
+            Mode::Claude => t("mode.claude.description"),
+            Mode::ChatGpt => t("mode.chatgpt.description"),
             Mode::Manual => {
                 #[cfg(target_os = "linux")]
                 {
-                    t(
-                        "Routes the selected active app through the bridge to Discord, or uses the configured devices directly.",
-                    )
+                    t("mode.app.description")
                 }
                 #[cfg(not(target_os = "linux"))]
                 {
-                    t(
-                        "Connects the chosen app or your own audio devices to Discord until you stop.",
-                    )
+                    t("mode.manualDescription")
                 }
             }
         }

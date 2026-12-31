@@ -195,7 +195,7 @@ src/
   mcp/              dasselbe und der Sprachanruf als Werkzeuge für Claude
   reporting/        Meldungen für Terminal und Fenster
   config/           Einstellungen lesen und prüfen
-locales/            deutsche Übersetzungen
+locales/            Texte auf Englisch und Deutsch
 skills/             Anleitung für Claude, wird vom MCP-Server mitgeschickt
 app/                das Fenster (Rust mit GPUI)
 scripts/            Audiogeräte unter Linux, Audiohelfer für Windows

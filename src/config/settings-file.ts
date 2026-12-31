@@ -28,7 +28,7 @@ export function readSettings(
     if (requested) {
       const selected = toml.profiles[requested];
       if (!selected) {
-        throw new Error(t`Unknown profile: ${requested}.`);
+        throw new Error(t('config.unknownProfile', { name: requested }));
       }
       const isUnified = Object.keys(toml.profiles).length === 1 || requested !== assistant;
       return profileToSettings(selected, assistant, isUnified);
@@ -40,14 +40,14 @@ export function readSettings(
     const defaultKey = toml.defaultProfile ?? 'default';
     const selected = toml.profiles[defaultKey] ?? Object.values(toml.profiles)[0];
     if (!selected) {
-      throw new Error(t`No bot profile configured in config.toml.`);
+      throw new Error(t('config.noProfile'));
     }
     return profileToSettings(selected, assistant, true);
   }
 
   const requested = profileId?.trim();
   if (requested && requested !== 'default' && requested !== 'chatgpt' && requested !== 'claude') {
-    throw new Error(t`Unknown profile: ${requested}.`);
+    throw new Error(t('config.unknownProfile', { name: requested }));
   }
 
   const file = SETTINGS_FILES[assistant];
@@ -57,7 +57,7 @@ export function readSettings(
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
       throw error;
     }
-    throw new Error(t`There are no settings yet. Enter them in the window: bun run app`, {
+    throw new Error(t('config.noSettings'), {
       cause: error,
     });
   }

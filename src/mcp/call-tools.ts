@@ -16,29 +16,21 @@ export function registerCallTools(
   server.registerTool(
     'start_voice_call',
     {
-      title: t`Connect the assistant to the Discord voice channel`,
-      description:
-        t`Connects a Claude or ChatGPT app voice call to the Discord voice channel. ` +
-        t`Call only at the explicit request of the user in this session. If requested by a ` +
-        t`direct message, the user must confirm here first. An existing voice call is ` +
-        t`connected immediately; otherwise the user has five minutes to ` +
-        t`start one in the app. Returns when the bot is connected or startup has failed.`,
+      title: t('mcp.call.start.title'),
+      description: t('mcp.call.start.description'),
       inputSchema: z.object({
         assistant: z
           .enum(['claude', 'chatgpt'])
           .default('claude')
-          .describe(t`Which assistant's voice call`),
-        showWindow: z
-          .boolean()
-          .default(true)
-          .describe(t`Open the bridge window`),
+          .describe(t('mcp.call.start.assistant')),
+        showWindow: z.boolean().default(true).describe(t('mcp.call.start.showWindow')),
       }),
       annotations: { destructiveHint: false, openWorldHint: true },
     },
     async ({ assistant, showWindow }, context) => {
       call.start(assistant, showWindow);
       if (!longRunning.isSupported(context)) {
-        return answer({ ...call.status, next: t`Use voice_call_status to check progress.` });
+        return answer({ ...call.status, next: t('mcp.call.start.next') });
       }
       return longRunning.run(context, LONGEST_START_MS, async (signal) => {
         const cancel = () => void call.stop();
@@ -53,7 +45,7 @@ export function registerCallTools(
           signal.removeEventListener('abort', cancel);
         }
         const { text, problems } = call.status;
-        return failure([t`No call connected.`, text, ...problems].join('\n'));
+        return failure([t('mcp.call.start.failed'), text, ...problems].join('\n'));
       });
     },
   );
@@ -61,10 +53,8 @@ export function registerCallTools(
   server.registerTool(
     'voice_call_status',
     {
-      title: t`Voice call status`,
-      description:
-        t`Shows whether the call started here is connected, who is in the voice channel and which ` +
-        t`problems occurred. phase is stopped when no call is running.`,
+      title: t('mcp.call.status.title'),
+      description: t('mcp.call.status.description'),
       annotations: { readOnlyHint: true },
     },
     () => answer(call.status),
@@ -73,10 +63,8 @@ export function registerCallTools(
   server.registerTool(
     'stop_voice_call',
     {
-      title: t`Leave the Discord voice channel`,
-      description:
-        t`Ends the call started here. The bot leaves the voice channel and all ` +
-        t`audio connections are restored.`,
+      title: t('mcp.call.stop.title'),
+      description: t('mcp.call.stop.description'),
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     async () => {

@@ -62,13 +62,14 @@ export class TerminalReporter {
       case 'message':
         return this.#printEntry(MESSAGES[event.level], event.text);
       case 'speaker':
-        return this.#printEntry({ symbol: '♪', style: 'cyan' }, t`${event.name} is speaking`);
+        return this.#printEntry(
+          { symbol: '♪', style: 'cyan' },
+          t('voices.isSpeaking', { name: event.name }),
+        );
       case 'muted':
         return this.#printEntry(
           { symbol: event.muted ? '■' : '♪', style: 'cyan' },
-          event.muted
-            ? t`Muted: the assistant cannot hear anyone.`
-            : t`The assistant is listening again.`,
+          event.muted ? t('voices.assistantMuted') : t('voices.assistantUnmuted'),
         );
       case 'voices':
         return this.#updateLiveLine([event.assistant, ...event.participants]);
@@ -86,11 +87,17 @@ export class TerminalReporter {
   #printStatistics(statistics: Statistics): void {
     const { framesToDiscord, framesToAssistant, droppedCapture, skippedPlayback } = statistics;
     this.#printLine(
-      t`  · 10 s: Assistant→Discord ${framesToDiscord}, Discord→Assistant ${framesToAssistant}, ` +
-        t`dropped ${droppedCapture + skippedPlayback}, while waiting ${statistics.droppedWaiting}`,
+      t('statistics.total', {
+        toDiscord: framesToDiscord,
+        toAssistant: framesToAssistant,
+        dropped: droppedCapture + skippedPlayback,
+        droppedWaiting: statistics.droppedWaiting,
+      }),
     );
     for (const { name, decoded, forwarded, errors } of statistics.participants) {
-      this.#printLine(t`    ${name}: received ${decoded}, speech ${forwarded}, errors ${errors}`);
+      this.#printLine(
+        t('statistics.participant', { name, received: decoded, speech: forwarded, errors }),
+      );
     }
   }
 

@@ -15,10 +15,10 @@ export const STATUSES = ['started', 'update', 'done', 'failed'] as const;
 export type Status = (typeof STATUSES)[number];
 
 const STATUS_TEXTS: Record<Status, string> = {
-  started: t`I am working on it now.`,
+  started: t('messages.reply.started'),
   update: '',
-  done: t`Done.`,
-  failed: t`It did not work.`,
+  done: t('messages.reply.done'),
+  failed: t('messages.reply.failed'),
 };
 
 /** A message as it is handed to Claude. */
@@ -97,7 +97,7 @@ export class DirectMessages {
   /** Answers a message that was read before. The recipient is never chosen by the caller. */
   async sendStatus(messageId: string, status: string, note = ''): Promise<SentMessage> {
     if (!isStatus(status)) {
-      throw new Error(t`Status must be one of ${STATUSES.join(', ')}.`);
+      throw new Error(t('messages.invalidStatus', { statuses: STATUSES.join(', ') }));
     }
     const content = statusText(status, note);
     return this.#state.exclusively(async () => {
@@ -106,9 +106,9 @@ export class DirectMessages {
         ? state.messages[messageId]
         : undefined;
       if (!record) {
-        throw new Error(t`This message was not read with check or wait.`);
+        throw new Error(t('messages.notRead'));
       }
-      const name = this.#config.people.get(record.user) ?? t`This person`;
+      const name = this.#config.people.get(record.user) ?? t('messages.thisPerson');
       this.#assertMayReceive(record.user, name);
       if (status !== 'update') {
         assertNotReported(record.status, status);
@@ -133,7 +133,7 @@ export class DirectMessages {
     const person = [...this.#config.people].find(([, name]) => name === to);
     if (!person) {
       const known = [...this.#config.people.values()].join(', ');
-      throw new Error(t`${to} is unknown; known recipients: ${known}. Nothing was sent.`);
+      throw new Error(t('messages.unknownRecipient', { name: to, known }));
     }
     const [userId, name] = person;
     this.#assertMayReceive(userId, name);
@@ -149,7 +149,7 @@ export class DirectMessages {
     if (this.#config.mayAssignWork.has(userId)) {
       return;
     }
-    throw new Error(t`${name} may not assign work. Nothing was sent.`);
+    throw new Error(t('messages.mayNotAssignWork', { name }));
   }
 
   async #openChannel(userId: string): Promise<string> {
@@ -217,7 +217,7 @@ export class DirectMessages {
   async #describeAttachment(file: DiscordAttachment): Promise<IncomingAttachment> {
     const attachment: IncomingAttachment = {
       name: file.filename,
-      type: file.content_type ?? t`unknown`,
+      type: file.content_type ?? t('common.unknown'),
       bytes: file.size,
       url: file.url,
     };
@@ -251,12 +251,10 @@ function statusText(status: Status, note: string): string {
 
 function checkedText(content: string): string {
   if (!content) {
-    throw new Error(t`The message needs text.`);
+    throw new Error(t('messages.textMissing'));
   }
   if (content.length > MAX_TEXT_LENGTH) {
-    throw new Error(
-      t`The text is too long (${content.length} of at most ${MAX_TEXT_LENGTH} characters).`,
-    );
+    throw new Error(t('messages.textTooLong', { length: content.length, limit: MAX_TEXT_LENGTH }));
   }
   return content;
 }
@@ -265,6 +263,6 @@ function checkedText(content: string): string {
 function assertNotReported(reported: ReportedStatus | undefined, status: ReportedStatus): void {
   const isFinished = reported === 'done' || reported === 'failed';
   if (isFinished || reported === status) {
-    throw new Error(t`This message already has status “${reported}”. Nothing was sent.`);
+    throw new Error(t('messages.alreadyReported', { status: reported }));
   }
 }

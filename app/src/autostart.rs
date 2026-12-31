@@ -60,7 +60,7 @@ pub fn read(folder: &Path) -> Option<OpenAs> {
 
 pub fn write(folder: &Path, program: &Path, choice: Option<OpenAs>) -> Result<()> {
     let path = folder.join(FILE);
-    let failed = || t("The autostart could not be changed");
+    let failed = || t("autostart.notChanged");
     let Some(way) = choice else {
         return match fs::remove_file(&path) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
@@ -84,7 +84,7 @@ pub fn program() -> Result<PathBuf> {
     let current = env::current_exe()?;
     let text = current.to_string_lossy();
     let path = PathBuf::from(text.strip_suffix(" (deleted)").unwrap_or(&text));
-    anyhow::ensure!(path.is_file(), "{}", t("The program file was not found"));
+    anyhow::ensure!(path.is_file(), "{}", t("autostart.programNotFound"));
     Ok(path)
 }
 

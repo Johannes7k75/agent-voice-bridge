@@ -20,7 +20,7 @@ export function parseSpeakerNames(value: string, allowedIds: ReadonlySet<string>
     const [id = '', ...rest] = entry.trim().split(':');
     const name = rest.join(':').trim();
     if (!allowedIds.has(id) || !isSpeakerName(name)) {
-      throw new Error(t`An allowed user has an invalid name or ID.`);
+      throw new Error(t('config.invalidAllowedUser'));
     }
     names.set(id, name);
   }
@@ -28,5 +28,5 @@ export function parseSpeakerNames(value: string, allowedIds: ReadonlySet<string>
 }
 
 export function speakerName(id: string, names: SpeakerNames): string {
-  return names.get(id) ?? t`Participant ${id.slice(-4)}`;
+  return names.get(id) ?? t('voices.unnamedParticipant', { id: id.slice(-4) });
 }

@@ -8,15 +8,9 @@ import { openDirectMessages } from '../direct-messages/open.ts';
 import { t } from '../i18n.ts';
 import { errorMessage } from '../shared/errors.ts';
 
-const USAGE = t`Usage: bun src/commands/claude-dm.ts COMMAND
-  check                          print new direct messages, one JSON line per message
-  wait [--timeout MINUTES]        wait for a new message (default: 60)
-  status ID started [TEXT]        reply that work has started
-  status ID update TEXT           send progress or a question
-  status ID done [TEXT]           reply that work is done
-  status ID failed [TEXT]         reply that work failed`;
+const USAGE = t('command.dm.usage');
 
-const NOTHING_NEW = t`No new direct messages.`;
+const NOTHING_NEW = t('command.dm.none');
 const MAX_TIMEOUT_MINUTES = 1440;
 
 // print() already reports a broken output.
@@ -25,7 +19,7 @@ process.stdout.on('error', () => {});
 try {
   await main();
 } catch (error) {
-  console.error(t`Direct messages:`, errorMessage(error));
+  console.error(t('command.dm.heading'), errorMessage(error));
   process.exitCode = 1;
 }
 
@@ -95,7 +89,7 @@ async function checkOnce(messages: DirectMessages): Promise<boolean> {
 async function sendStatus(messageId: string, status: string, note: string): Promise<void> {
   const messages = openDirectMessages(loadDirectMessageConfig());
   const { to, content } = await messages.sendStatus(messageId, status, note);
-  console.log(t`Sent to ${to}: ${content}`);
+  console.log(t('command.dm.sent', { name: to, text: content }));
 }
 
 function parseTimeout(value: string): number {
@@ -103,7 +97,7 @@ function parseTimeout(value: string): number {
   if (minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES) {
     return minutes;
   }
-  throw new Error(t`--timeout must be greater than 0 and at most 1440 minutes.`);
+  throw new Error(t('command.dm.invalidTimeout'));
 }
 
 /** Only a message that was really written counts as delivered. */

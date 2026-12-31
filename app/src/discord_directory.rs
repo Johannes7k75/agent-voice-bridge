@@ -127,7 +127,7 @@ fn ask<T: DeserializeOwned>(request: &serde_json::Value) -> Result<T> {
 
 /// The request holds the token, so it goes through standard input and never into the arguments.
 fn run<T: DeserializeOwned>(bun: &Path, project: &Path, request: &serde_json::Value) -> Result<T> {
-    let failed = || t("Discord could not be asked.");
+    let failed = || t("directory.failed");
     let mut command = Command::new(bun);
     command
         .arg(project.join("src/commands/discord-directory.ts"))

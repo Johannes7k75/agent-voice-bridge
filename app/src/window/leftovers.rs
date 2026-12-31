@@ -64,7 +64,7 @@ impl BridgeWindow {
             if let Some(problem) = &answer.problem {
                 self.session.record(Level::Error, problem);
             } else if answer.repaired {
-                let text = t("The audio connections are as before again.");
+                let text = t("leftovers.restored");
                 self.session.record(Level::Info, text);
             }
         }
@@ -81,7 +81,7 @@ impl BridgeWindow {
             return None;
         }
         let warning = cx.theme().warning;
-        let text = t("An interrupted session left changed audio connections behind.");
+        let text = t("leftovers.found");
         Some(
             h_flex()
                 .flex_none()
@@ -94,7 +94,7 @@ impl BridgeWindow {
                 .child(
                     Button::new("repair-leftovers")
                         .small()
-                        .label(t("Restore"))
+                        .label(t("leftovers.restore"))
                         .loading(self.is_repairing)
                         .on_click(cx.listener(|view, _, _, cx| view.look_for_leftovers(true, cx))),
                 ),

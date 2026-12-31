@@ -13,15 +13,15 @@ const { values } = parseArgs({
   },
 });
 
-await runCommand({ title: t`ChatGPT mode`, events: values.events }, async (context) => {
+await runCommand({ title: t('mode.chatgpt.name'), events: values.events }, async (context) => {
   const profileId = values.profile?.trim() || undefined;
   const sinks = assertChatGptModePossible(loadBridgeConfig('chatgpt', undefined, profileId));
   const { report } = context;
-  report({ type: 'check', check: 'consent', text: t`Consent confirmed by all participants` });
+  report({ type: 'check', check: 'consent', text: t('bridge.consentConfirmed') });
   try {
     await runCallMode(createChatGptMode(sinks, profileId), context);
   } finally {
-    report({ type: 'phase', phase: 'stopped', text: t`ChatGPT mode stopped.` });
+    report({ type: 'phase', phase: 'stopped', text: t('mode.chatgpt.stopped') });
   }
   return 0;
 });

@@ -20,16 +20,12 @@ pub enum Start {
 
 pub fn requested_start(arguments: impl IntoIterator<Item = String>) -> Result<Start> {
     let arguments: Vec<String> = arguments.into_iter().collect();
-    let usage = || {
-        t(
-            "Usage: dot-voice-bridge-app [--remote claude|chatgpt|manual] [--start window|minimized|tray]",
-        )
-    };
+    let usage = || t("window.usage");
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => Ok(Start::Open(OpenAs::Window)),
         ["--remote", name] => Mode::from_argument(name)
             .map(Start::Call)
-            .with_context(|| format!("{}: {name}", t("This mode is not available here"))),
+            .with_context(|| format!("{}: {name}", t("bridge.modeUnavailable"))),
         ["--start", name] => OpenAs::from_argument(name)
             .map(Start::Open)
             .with_context(usage),

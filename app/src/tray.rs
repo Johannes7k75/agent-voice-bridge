@@ -114,9 +114,9 @@ mod linux {
 
         fn status(&self) -> &'static str {
             match self.state.look {
-                Look::Idle => t("Not connected"),
-                Look::Connected => t("Connected"),
-                Look::Muted => t("Muted – the assistant cannot hear anyone"),
+                Look::Idle => t("tray.notConnected"),
+                Look::Connected => t("state.connected"),
+                Look::Muted => t("window.mutedNotice"),
             }
         }
     }
@@ -156,20 +156,20 @@ mod linux {
                 })
             };
             let window = if self.state.has_window {
-                t("Close window")
+                t("tray.closeWindow")
             } else {
-                t("Open window")
+                t("tray.openWindow")
             };
             let mute = if self.state.look == Look::Muted {
-                t("Unmute")
+                t("tray.unmute")
             } else {
-                t("Mute")
+                t("common.mute")
             };
             vec![
                 item(window, true, TrayMessage::ToggleWindow),
                 item(mute, self.state.look != Look::Idle, TrayMessage::ToggleMute),
                 MenuItem::Separator,
-                item(t("Quit"), true, TrayMessage::Quit),
+                item(t("tray.quit"), true, TrayMessage::Quit),
             ]
         }
 

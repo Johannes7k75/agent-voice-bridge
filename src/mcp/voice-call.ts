@@ -36,7 +36,7 @@ export interface VoiceCallOptions {
 export class VoiceCall {
   readonly #chooseCommand: NonNullable<VoiceCallOptions['chooseCommand']>;
   readonly #checkSettings: NonNullable<VoiceCallOptions['checkSettings']>;
-  #status: VoiceCallStatus = idle(t`No call is running.`);
+  #status: VoiceCallStatus = idle(t('call.notRunning'));
   #program: ChildProcess | null = null;
   #ended: Promise<void> = Promise.resolve();
   #onChange = () => {};
@@ -52,10 +52,10 @@ export class VoiceCall {
 
   start(assistant: Assistant, showWindow: boolean): void {
     if (this.#program) {
-      throw new Error(t`A call is already running.`);
+      throw new Error(t('call.alreadyRunning'));
     }
     this.#checkSettings(assistant);
-    this.#status = { ...idle(t`Starting …`), phase: 'starting' };
+    this.#status = { ...idle(t('call.starting')), phase: 'starting' };
 
     const [program = '', ...args] = this.#chooseCommand(assistant, showWindow);
     // Consent is given in the settings file. One given for another call must not leak in here.

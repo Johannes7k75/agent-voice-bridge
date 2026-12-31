@@ -74,7 +74,7 @@ export class ReadStateFile {
         continue;
       }
       if (Date.now() > deadline) {
-        throw new Error(t`Another session is reading direct messages and has not finished.`);
+        throw new Error(t('messages.otherSessionReading'));
       }
       await sleep(LOCK_RETRY_MS);
     }

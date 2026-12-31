@@ -84,12 +84,14 @@ impl BridgeWindow {
     pub(super) fn render_title_bar_choice(&self, cx: &mut Context<Self>) -> Div {
         let is_system = self.draft_config.system_title_bar;
         let field = profile_field(
-            t("Title bar"),
+            t("titleBar.heading"),
             choice(
                 TabBar::new("title-bar")
                     .segmented()
                     .selected_index(usize::from(is_system))
-                    .children([t("Own design"), t("From the desktop")].map(|s| Tab::new().label(s)))
+                    .children(
+                        [t("titleBar.own"), t("titleBar.desktop")].map(|s| Tab::new().label(s)),
+                    )
                     .on_click(cx.listener(|view, index: &usize, _, cx| {
                         view.draft_config.system_title_bar = *index == 1;
                         cx.notify();
@@ -102,7 +104,7 @@ impl BridgeWindow {
             .gap_1p5()
             .child(field)
             .when(!cfg!(target_os = "linux"), |fields| {
-                let text = t("Applies the next time the window is opened.");
+                let text = t("titleBar.hint");
                 fields.child(div().text_xs().text_color(muted).child(text))
             })
     }

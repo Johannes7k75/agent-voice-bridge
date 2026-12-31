@@ -15,9 +15,9 @@ const FORMAT = ['--raw', '--rate=48000', '--channels=2', '--format=s16', '--late
 const CHECK_TIMEOUT_MS = 2000;
 
 const MESSAGES = {
-  unconfirmed: t`The direct PipeWire connection could not be verified.`,
-  changed: t`PipeWire routing was redirected or tapped; bridge stopped.`,
-  uncheckable: t`PipeWire routing cannot be verified; bridge stopped.`,
+  unconfirmed: t('devices.pipewire.unconfirmed'),
+  changed: t('devices.pipewire.changed'),
+  uncheckable: t('devices.pipewire.uncheckable'),
 };
 
 export function openPipeWireDevices(config: AudioConfig, onFailure: FailureHandler): AudioDevices {

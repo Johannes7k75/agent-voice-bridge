@@ -60,11 +60,11 @@ impl BridgeWindow {
                         .update(cx, |s, cx| s.set_value("", window, cx));
                 }
                 Some((_, Some(_))) => {
-                    let text = t("The bot cannot speak in this channel.");
+                    let text = t("channel.cannotSpeak");
                     self.connection.problem = Some(text.to_string());
                 }
                 None => {
-                    let text = t("The bot sees no server or voice channel with this ID.");
+                    let text = t("channel.notFound");
                     self.connection.problem = Some(text.to_string());
                 }
             }
@@ -82,18 +82,14 @@ impl BridgeWindow {
         let server = servers.iter().find(|server| server.id == server_id);
         let channel = server.and_then(|server| server.channels.iter().find(|c| c.id == channel_id));
         let (title, detail) = match (server, channel) {
-            _ if self.connection.servers.is_none() => (
-                t("Loading servers and channels …").to_string(),
-                String::new(),
-            ),
+            _ if self.connection.servers.is_none() => {
+                (t("channel.loading").to_string(), String::new())
+            }
             _ if channel_id.is_empty() => {
-                (t("Choose a voice channel …").to_string(), String::new())
+                (t("channel.choosePlaceholder").to_string(), String::new())
             }
             (Some(server), Some(channel)) => (channel.name.clone(), server.name.clone()),
-            _ => (
-                channel_id,
-                t("The bot does not see this channel.").to_string(),
-            ),
+            _ => (channel_id, t("channel.notVisible").to_string()),
         };
         let muted = cx.theme().muted_foreground;
         let hover = cx.theme().muted;
@@ -169,7 +165,7 @@ impl BridgeWindow {
                             .p_2()
                             .text_xs()
                             .text_color(cx.theme().muted_foreground)
-                            .child(t("No voice channel found.")),
+                            .child(t("channel.none")),
                     )
                 },
             )
@@ -193,7 +189,7 @@ impl BridgeWindow {
                     .child(channels),
             );
         let reload = self.render_reload(cx).into_any_element();
-        let title = t("Choose a voice channel");
+        let title = t("channel.choose");
         let close = Self::close_channel_picker;
         Some(self.render_overlay("channel-picker", title, Some(reload), close, content, cx))
     }
@@ -217,7 +213,7 @@ impl BridgeWindow {
                         .ghost()
                         .small()
                         .icon(Icon::empty().path(X))
-                        .tooltip(t("Close"))
+                        .tooltip(t("common.close"))
                         .on_click(cx.listener(move |view, _, _, cx| close(view, cx))),
                 ),
             );
@@ -310,8 +306,8 @@ impl BridgeWindow {
                 );
             }
             let (icon, hint) = match channel.kind {
-                ChannelKind::Stage => (PODIUM, Some(t("Stage, not supported"))),
-                ChannelKind::Voice if !channel.can_join => (LOCK, Some(t("No access"))),
+                ChannelKind::Stage => (PODIUM, Some(t("channel.stage"))),
+                ChannelKind::Voice if !channel.can_join => (LOCK, Some(t("channel.noAccess"))),
                 ChannelKind::Voice => (VOLUME_2, None),
             };
             let row = h_flex()

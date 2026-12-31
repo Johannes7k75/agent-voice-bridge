@@ -96,7 +96,7 @@ impl OfferedApp {
     pub fn other() -> Self {
         Self {
             id: OTHER_APP.into(),
-            label: t("Other app …").into(),
+            label: t("apps.other").into(),
             icon: None,
             search_key: String::new(),
         }
@@ -195,7 +195,7 @@ pub fn build_options(
         .collect();
     options.push(AppOption {
         choice: AppChoice::ManualDevices,
-        label: t("None (manual audio routing)").into(),
+        label: t("apps.none").into(),
         icon: None,
         search_key: "manual none devices".into(),
     });
@@ -204,9 +204,9 @@ pub fn build_options(
 
 fn directions(app: &ActiveApp) -> Option<&'static str> {
     match (app.has_output, app.has_input) {
-        (true, true) => Some(t("Output + Mic")),
-        (true, false) => Some(t("Output")),
-        (false, true) => Some(t("Mic")),
+        (true, true) => Some(t("apps.outputAndMicrophone")),
+        (true, false) => Some(t("apps.output")),
+        (false, true) => Some(t("apps.microphone")),
         (false, false) => None,
     }
 }
@@ -219,16 +219,16 @@ pub fn list_active_apps(bun: &Path, project: &Path) -> Result<Vec<ActiveApp>> {
         .arg("--json")
         .current_dir(project)
         .output()
-        .context(t("Active apps could not be listed."))?;
+        .context(t("apps.notListed"))?;
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr);
         let reason = reason.trim();
         if reason.is_empty() {
-            anyhow::bail!("{}", t("Active apps could not be listed."));
+            anyhow::bail!("{}", t("apps.notListed"));
         }
         anyhow::bail!("{reason}");
     }
-    serde_json::from_slice(&output.stdout).context(t("Active app list could not be parsed."))
+    serde_json::from_slice(&output.stdout).context(t("apps.notReadable"))
 }
 
 #[cfg(not(target_os = "linux"))]

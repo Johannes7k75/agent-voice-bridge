@@ -28,7 +28,9 @@ export async function runProgram(
   if (exitCode === 0) {
     return output;
   }
-  const reason = child.signalCode ? t`terminated` : problem.trim() || t`exit code ${exitCode}`;
+  const reason = child.signalCode
+    ? t('program.terminated')
+    : problem.trim() || t('program.exitCode', { code: exitCode });
   throw new Error(`${program}: ${reason}`);
 }
 

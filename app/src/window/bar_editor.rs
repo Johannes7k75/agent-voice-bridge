@@ -125,7 +125,7 @@ impl BridgeWindow {
                 .border_color(cx.theme().border)
                 .text_xs()
                 .text_color(muted)
-                .child(t("Can be added"));
+                .child(t("barEditor.available"));
             rows.insert(shown.len(), divider.into_any_element());
         }
         v_flex()
@@ -137,9 +137,12 @@ impl BridgeWindow {
             .rounded_md()
             .border_1()
             .border_color(cx.theme().border)
-            .child(div().text_xs().text_color(muted).child(t(
-                "Choose what stands at the top. Apps appear here while they run.",
-            )))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(muted)
+                    .child(t("barEditor.explanation")),
+            )
             .child(
                 v_flex()
                     .id("bar-rows")
@@ -160,8 +163,8 @@ impl BridgeWindow {
                         Button::new("cancel-bar-editor")
                             .small()
                             .ghost()
-                            .label(t("Cancel"))
-                            .tooltip(t("Undo all changes since opening"))
+                            .label(t("common.cancel"))
+                            .tooltip(t("barEditor.undo"))
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.cancel_bar_editor(window, cx);
                             })),
@@ -169,7 +172,7 @@ impl BridgeWindow {
                     .child(
                         Button::new("close-bar-editor")
                             .small()
-                            .label(t("Done"))
+                            .label(t("common.done"))
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.toggle_bar_editor(window, cx);
                             })),
@@ -205,14 +208,14 @@ impl BridgeWindow {
         let up = arrow(
             "bar-up",
             IconName::ChevronUp,
-            t("Further to the left"),
+            t("barEditor.moveLeft"),
             false,
             cx,
         );
         let down = arrow(
             "bar-down",
             IconName::ChevronDown,
-            t("Further to the right"),
+            t("barEditor.moveRight"),
             true,
             cx,
         );

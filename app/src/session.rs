@@ -123,9 +123,9 @@ impl Session {
                 self.record(
                     Level::Info,
                     if muted {
-                        t("Muted: the assistant cannot hear anyone.")
+                        t("voices.assistantMuted")
                     } else {
-                        t("The assistant is listening again.")
+                        t("voices.assistantUnmuted")
                     },
                 );
             }

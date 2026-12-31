@@ -118,7 +118,7 @@ export async function repairBeforeCall(
       report({
         type: 'message',
         level: 'info',
-        text: t`Cleaned up after an interrupted session. Audio devices removed: ${result.devices}, connections restored: ${result.links}.`,
+        text: t('leftovers.cleaned', { devices: result.devices, links: result.links }),
       });
     }
   } catch (error) {
@@ -128,7 +128,7 @@ export async function repairBeforeCall(
     report({
       type: 'message',
       level: 'warning',
-      text: t`Leftovers of an interrupted session could not be cleaned up completely (${problem}). The next start tries again.`,
+      text: t('leftovers.notCleaned', { problem }),
     });
   }
 }
@@ -191,7 +191,7 @@ async function readState(
   const graph = await system.readGraph();
   // An empty answer must not look as if everything was gone already.
   if (graph.server === undefined) {
-    throw new Error(t`PipeWire did not describe itself completely.`);
+    throw new Error(t('leftovers.incompleteGraph'));
   }
   return { graph, modules: await listNullSinks(system) };
 }
@@ -218,7 +218,7 @@ export async function withRepairLock<T>(
   let lock = await tryListen(path);
   while (!lock) {
     if (Date.now() >= deadline) {
-      throw new Error(t`Another cleanup is still running.`);
+      throw new Error(t('leftovers.alreadyCleaning'));
     }
     await sleep(LOCK_INTERVAL_MS);
     lock = await tryListen(path);

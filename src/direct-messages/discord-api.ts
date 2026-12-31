@@ -106,7 +106,7 @@ export function createDiscordCall(
         continue;
       }
       throw new DiscordError(
-        t`Discord: ${method} failed (${describe(status, problem)}).`,
+        t('messages.discordFailed', { method, problem: describe(status, problem) }),
         temporary,
         status,
       );
@@ -116,7 +116,7 @@ export function createDiscordCall(
 
 function describe(status: number | undefined, problem: ApiProblem | null | undefined): string {
   if (status === undefined) {
-    return t`no connection`;
+    return t('messages.noConnection');
   }
   return problem?.message ? `HTTP ${status}, ${problem.message}` : `HTTP ${status}`;
 }

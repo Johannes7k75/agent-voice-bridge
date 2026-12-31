@@ -29,22 +29,20 @@ export function createClaudeMode(sinks: AppSinkPair, profileId?: string): CallMo
     devices: new VirtualSinks(sinkDefinitions(sinks)),
     checkIntervalMs: 250,
     toleratedMisses: 0,
-    routeLostHint: t`Check only Claude in OpenXLR and Nativecast; do not change global devices.`,
+    routeLostHint: t('mode.claude.routeLostHint'),
   };
 }
 
 export function assertLinux(): void {
   if (process.platform !== 'linux') {
-    throw new Error(t`Claude mode requires Claude Desktop on Linux.`);
+    throw new Error(t('mode.claude.notSupported'));
   }
 }
 
 /** Claude always uses its own devices, never those of the other assistant. */
 export function assertClaudeModePossible({ audio }: BridgeConfig): AppSinkPair {
   if (audio.backend !== 'pipewire' || !areNamedAfterApp(audio)) {
-    throw new Error(
-      t`Claude mode requires PipeWire and separate Claude devices: automatic ones, or names with {name}.`,
-    );
+    throw new Error(t('mode.claude.ownDevicesNeeded'));
   }
   return sinksFor(audio, 'claude');
 }
@@ -53,24 +51,22 @@ export function assertClaudeModePossible({ audio }: BridgeConfig): AppSinkPair {
 export function describeClaudeAudio(graph: AudioGraph): string[] {
   const streams = claudeStreams(graph);
   return [
-    t`Claude Desktop audio streams: ${streams.length}`,
+    t('mode.claude.streams', { count: streams.length }),
     ...streams.map(
       ({ mediaClass, mediaName, running }) =>
-        `${mediaClass} | ${mediaName ?? '–'} | ${running ? t`active` : t`inactive`}`,
+        `${mediaClass} | ${mediaName ?? '–'} | ${running ? t('mode.claude.active') : t('mode.claude.inactive')}`,
     ),
-    findClaudeCall(graph)
-      ? t`An unambiguous active Claude voice route was detected.`
-      : t`No unambiguous voice route yet. Start a Claude voice call and let Claude respond briefly if needed.`,
+    findClaudeCall(graph) ? t('mode.claude.routeFound') : t('mode.claude.noRouteYet'),
   ];
 }
 
 function planCurrentCall(graph: AudioGraph, call: AppCall, sinks: AppSinkPair): RoutePlan {
   if (!isSameCall(findClaudeCall(graph), call)) {
-    throw new Error(t`The Claude call has changed.`);
+    throw new Error(t('mode.claude.callChanged'));
   }
   const plan = planClaudeRoute(graph, call, sinks);
   if (!plan.originals.length) {
-    throw new Error(t`The original audio route is missing; safe restoration is not possible.`);
+    throw new Error(t('mode.claude.originalRouteMissing'));
   }
   return plan;
 }

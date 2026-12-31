@@ -41,7 +41,7 @@ export function sinksFor(settings: DeviceSettings, appId: string): AppSinkPair {
   const output = fillIn(configured.output, appId);
   const microphone = fillIn(configured.microphone, appId);
   if (!output || !microphone || output === microphone) {
-    throw new Error(t`The two audio devices must be different.`);
+    throw new Error(t('devices.mustDiffer'));
   }
   return { output, microphone };
 }
@@ -78,9 +78,7 @@ function fillIn(template: string, appId: string): string {
   }
   const name = template.replaceAll(PLACEHOLDER, plainName(appId));
   if (!DEVICE_NAME.test(name)) {
-    throw new Error(
-      t`Device names with {name} may otherwise only contain letters, digits, dots, hyphens and underscores.`,
-    );
+    throw new Error(t('devices.invalidName'));
   }
   return name;
 }

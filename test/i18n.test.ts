@@ -3,8 +3,20 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import german from '../locales/de.json';
-import { resolveLanguage, translate } from '../src/i18n.ts';
+import english from '../locales/en.json';
+import { flattenMessages, resolveLanguage, translate } from '../src/i18n.ts';
 import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
+
+const ENGLISH = flattenMessages(english);
+const GERMAN = flattenMessages(german);
+
+/** These explain device names like “{name}_in” and show the placeholder itself. */
+const SHOWS_NAME_PATTERN = new Set([
+  'audio.nameNeededForClaude',
+  'audio.devicesHint',
+  'devices.invalidName',
+  'mode.claude.ownDevicesNeeded',
+]);
 
 test('English is the default; German accepts regional locale names', () => {
   for (const value of [undefined, '', 'en', 'fr', 'debug']) {
@@ -13,41 +25,35 @@ test('English is the default; German accepts regional locale names', () => {
   for (const value of ['de', 'DE', 'de-DE', 'de_DE.UTF-8', ' de ']) {
     expect(resolveLanguage(value)).toBe('de');
   }
-  expect(translate('Unknown key', [], 'de')).toBe('Unknown key');
-  expect(translate('Ready', [], 'en')).toBe('Ready');
-  expect(translate('Ready', [], 'de')).toBe('Bereit');
+  expect(translate('state.ready', {}, 'en')).toBe('Ready');
+  expect(translate('state.ready', {}, 'de')).toBe('Bereit');
 });
 
 test('translation preserves values literally without interpreting them again', () => {
-  expect(translate('{0} is speaking', ['$& {1}'], 'de')).toBe('$& {1} spricht');
+  expect(translate('voices.isSpeaking', { name: '$& {name}' }, 'de')).toBe('$& {name} spricht');
 });
 
-test('all translations preserve their interpolation placeholders', () => {
-  const placeholders = (message: string) =>
-    [...message.matchAll(/\{\d+\}/g)].map(([key]) => key).sort();
-  for (const [english, translated] of Object.entries(german)) {
-    expect(translated.trim().length).toBeGreaterThan(0);
-    expect(placeholders(translated)).toEqual(placeholders(english));
+test('both languages have the same messages with the same placeholders', () => {
+  expect([...GERMAN.keys()]).toEqual([...ENGLISH.keys()]);
+  for (const [key, message] of ENGLISH) {
+    const translated = GERMAN.get(key) ?? '';
+    expect(message.trim(), key).not.toBe('');
+    expect(translated.trim(), key).not.toBe('');
+    expect(placeholdersOf(translated), key).toEqual(placeholdersOf(message));
   }
 });
 
-test('TypeScript and Rust messages have German translations', () => {
-  const catalog: Record<string, string> = german;
-  // Bun finds nothing with both folders in one pattern.
-  const [typescript, rust] = ['src/**/*.ts', 'app/src/**/*.rs'].map((pattern) => [
-    ...new Bun.Glob(pattern).scanSync({ cwd: PROJECT_ROOT }),
-  ]);
-  expect(typescript?.length).toBeGreaterThan(0);
-  expect(rust?.length).toBeGreaterThan(0);
-  for (const path of [...(typescript ?? []), ...(rust ?? [])]) {
-    const source = readFileSync(projectFile(path), 'utf8');
-    const pattern = path.endsWith('.rs') ? /\bt\(\s*"([^"\n]+)",?\s*\)/g : /\bt`([^`]+)`/g;
-    for (const match of source.matchAll(pattern)) {
-      let index = 0;
-      const key = match[1]!.replace(/\$\{[^}]+\}/g, () => `{${index++}}`);
-      expect(catalog[key], `${path}: ${key}`).toBeDefined();
+test('every message is used, and every use names an existing message and its values', () => {
+  const used = new Set<string>();
+  for (const { path, key, values } of findUses()) {
+    const message = ENGLISH.get(key);
+    expect(message, `${path}: ${key}`).toBeDefined();
+    used.add(key);
+    if (!SHOWS_NAME_PATTERN.has(key)) {
+      expect(values, `${path}: ${key}`).toEqual(placeholdersOf(message ?? ''));
     }
   }
+  expect([...ENGLISH.keys()].filter((key) => !used.has(key))).toEqual([]);
 });
 
 test.each(['en', 'de'])('CLI help follows the selected language: %s', (language) => {
@@ -72,3 +78,59 @@ test('the language chosen in the settings wins over the environment', () => {
   rmSync(folder, { recursive: true });
   expect(result.stdout.toString()).toContain('Aufruf:');
 });
+
+function placeholdersOf(message: string): string[] {
+  return [...new Set([...message.matchAll(/\{(\w+)\}/g)].map(([, name]) => name!))].sort();
+}
+
+interface MessageUse {
+  path: string;
+  key: string;
+  /** Names of the values passed along. */
+  values: string[];
+}
+
+function findUses(): MessageUse[] {
+  // Bun finds nothing with several folders in one pattern.
+  const paths = ['src/**/*.ts', 'app/src/**/*.rs', 'scripts/*.py'].flatMap((pattern) => {
+    const found = [...new Bun.Glob(pattern).scanSync({ cwd: PROJECT_ROOT })];
+    expect(found.length, pattern).toBeGreaterThan(0);
+    return found;
+  });
+  return paths.flatMap((path) => {
+    const source = readFileSync(projectFile(path), 'utf8');
+    const uses = source.matchAll(/\bt(?:ranslate)?\(\s*(['"])([\w.]+)\1,?\s*(\{)?/g);
+    return [...uses]
+      .filter(([, , key]) => key !== 'missing.key')
+      .map((use) => ({
+        path,
+        key: use[2]!,
+        values: use[3] ? namesOfObject(source, use.index + use[0].length) : [],
+      }));
+  });
+}
+
+/** Names of the properties of an object literal whose content starts at the given position. */
+function namesOfObject(source: string, start: number): string[] {
+  const properties = [''];
+  let depth = 0;
+  for (const character of source.slice(start)) {
+    if (character === '}' && depth === 0) {
+      break;
+    }
+    if ('([{'.includes(character)) {
+      depth += 1;
+    } else if (')]}'.includes(character)) {
+      depth -= 1;
+    }
+    if (character === ',' && depth === 0) {
+      properties.push('');
+    } else {
+      properties[properties.length - 1] += character;
+    }
+  }
+  return properties
+    .map((property) => property.trim().split(':')[0]!)
+    .filter(Boolean)
+    .sort();
+}

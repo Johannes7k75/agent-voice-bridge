@@ -50,8 +50,8 @@ const MAX_PARTICIPANTS = 16;
 const PLACEHOLDER_TOKEN = 'REPLACE_ME';
 
 const CONSENT_MISSING: Record<Assistant, string> = {
-  chatgpt: t`The consent is missing. Confirm it in the settings once everybody agreed to their voice being sent to ChatGPT.`,
-  claude: t`The consent is missing. Confirm it in the settings once everybody agreed to their voice being sent to Claude.`,
+  chatgpt: t('config.consentMissing.chatgpt'),
+  claude: t('config.consentMissing.claude'),
 };
 
 /** Reads and checks the settings of one assistant. Throws a readable message without any values. */
@@ -81,11 +81,8 @@ export function parseBridgeConfig(
   return {
     assistant,
     token,
-    guildId: discordId(settings.DISCORD_GUILD_ID, t`The server ID is missing or invalid.`),
-    channelId: discordId(
-      settings.DISCORD_CHANNEL_ID,
-      t`The voice channel is missing or its ID is invalid.`,
-    ),
+    guildId: discordId(settings.DISCORD_GUILD_ID, t('config.invalidServerId')),
+    channelId: discordId(settings.DISCORD_CHANNEL_ID, t('config.invalidChannelId')),
     allowedUserIds,
     ignoresStrangers: settings.IGNORE_UNLISTED_USERS === 'yes',
     speakerNames: parseSpeakerNames(settings.SPEAKER_LABELS ?? '', allowedUserIds),
@@ -123,9 +120,7 @@ function agentThresholdKey({ AGENT_VAD_RMS, DOT_VAD_RMS }: Settings): string {
 export function parseBotToken(settings: Settings): string {
   const token = settings.DISCORD_BOT_TOKEN?.trim();
   if (!token || token === PLACEHOLDER_TOKEN) {
-    throw new Error(
-      t`The bot token is missing. Enter it in the settings, never the token of a user account.`,
-    );
+    throw new Error(t('config.tokenMissing'));
   }
   return token;
 }
@@ -145,9 +140,7 @@ function parseAllowedUserIds(settings: Settings): ReadonlySet<string> {
   const ids = new Set(listSetting(settings, 'ALLOWED_USER_IDS'));
   const valid = [...ids].every((id) => DISCORD_ID.test(id));
   if (ids.size < 1 || ids.size > MAX_PARTICIPANTS || !valid) {
-    throw new Error(
-      t`The list of allowed users must have 1 to 16 people or bots with valid Discord IDs.`,
-    );
+    throw new Error(t('config.invalidAllowedUsers'));
   }
   return ids;
 }
@@ -155,12 +148,12 @@ function parseAllowedUserIds(settings: Settings): ReadonlySet<string> {
 function parseAudioConfig(settings: Settings): AudioConfig {
   const backend = settings.AUDIO_BACKEND || (process.platform === 'win32' ? 'windows' : 'pulse');
   if (!isAudioBackend(backend)) {
-    throw new Error(t`Unknown sound system. Use pipewire, pulse or windows.`);
+    throw new Error(t('config.unknownSoundSystem'));
   }
   const captureDevice = settings.CAPTURE_DEVICE?.trim();
   const playbackDevice = settings.PLAYBACK_DEVICE?.trim();
   if (!captureDevice || !playbackDevice) {
-    throw new Error(t`The audio devices are missing. Enter both in the settings.`);
+    throw new Error(t('config.devicesMissing'));
   }
   return { backend, captureDevice, playbackDevice, python: pythonProgram(settings) };
 }
@@ -184,7 +177,7 @@ function numberSetting(
 ): number {
   const value = Number(settings[key] || fallback);
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw new Error(t`${key} must be between ${min} and ${max}.`);
+    throw new Error(t('config.outOfRange', { name: key, min, max }));
   }
   return value;
 }

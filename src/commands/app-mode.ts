@@ -14,13 +14,13 @@ const { values } = parseArgs({
   },
 });
 
-await runCommand({ title: t`App mode`, events: values.events }, async (context) => {
+await runCommand({ title: t('mode.app.name'), events: values.events }, async (context) => {
   if (values.assistant !== 'claude' && values.assistant !== 'chatgpt') {
-    throw new Error(t`Unknown assistant. Use chatgpt or claude.`);
+    throw new Error(t('command.unknownAssistant'));
   }
   const appId = values.app?.trim();
   if (!appId) {
-    throw new Error(t`Select an app with --app.`);
+    throw new Error(t('mode.app.appMissing'));
   }
   const profileId = values.profile?.trim() || undefined;
   const config = loadBridgeConfig(values.assistant, undefined, profileId);
@@ -28,7 +28,7 @@ await runCommand({ title: t`App mode`, events: values.events }, async (context) 
   context.report({
     type: 'check',
     check: 'consent',
-    text: t`Consent confirmed by all participants`,
+    text: t('bridge.consentConfirmed'),
   });
   try {
     await runAppMode(
@@ -36,7 +36,7 @@ await runCommand({ title: t`App mode`, events: values.events }, async (context) 
       context,
     );
   } finally {
-    context.report({ type: 'phase', phase: 'stopped', text: t`App mode stopped.` });
+    context.report({ type: 'phase', phase: 'stopped', text: t('mode.app.stopped') });
   }
   return 0;
 });

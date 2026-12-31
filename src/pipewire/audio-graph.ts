@@ -117,7 +117,7 @@ function isPlasmaMeter(node: AudioNode | undefined): boolean {
 export function theOnly<T>(entries: readonly T[], description: string): T {
   const [entry] = entries;
   if (entry === undefined || entries.length !== 1) {
-    throw new Error(t`Ambiguous: ${description}`);
+    throw new Error(t('route.ambiguous', { description }));
   }
   return entry;
 }

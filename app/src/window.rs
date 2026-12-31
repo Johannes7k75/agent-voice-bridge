@@ -282,7 +282,7 @@ impl BridgeWindow {
         });
         let profile_token_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(t("Discord bot token"))
+                .placeholder(t("connection.tokenPlaceholder"))
                 .masked(true)
                 .default_value(draft.bot_token.clone())
         });
@@ -316,12 +316,12 @@ impl BridgeWindow {
                 .placeholder("80")
                 .default_value(draft.agent_vad_rms.to_string())
         });
-        let new_user_id_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(t("Search for a name or enter an ID"))
-        });
-        let new_user_name_input = cx.new(|cx| InputState::new(window, cx).placeholder(t("Name")));
+        let new_user_id_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t("people.searchPlaceholder")));
+        let new_user_name_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder(t("common.name")));
         let map_id_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder(t("App ID, e.g. firefox")));
+            cx.new(|cx| InputState::new(window, cx).placeholder(t("mappings.appIdExample")));
         let new_app = NewApp::new(&map_id_input, window, cx);
         let name_input = cx.new(|cx| InputState::new(window, cx));
         let name_sub = cx.subscribe(&name_input, |view, _, event: &InputEvent, cx| {
@@ -720,7 +720,7 @@ impl BridgeWindow {
         }
         if self.new_app.card.is_some() {
             self.settings_tab = SettingsTab::Mappings;
-            self.settings_error = Some(t("Add or discard the new app first.").to_string());
+            self.settings_error = Some(t("mappings.unfinished").to_string());
             cx.notify();
             return;
         }
@@ -733,7 +733,7 @@ impl BridgeWindow {
 
         if let Some(path) = &self.config_path {
             if std::fs::read_to_string(path).ok() != self.known_file {
-                let text = t("config.toml was edited elsewhere. Cancel and reopen the settings.");
+                let text = t("config.editedElsewhere");
                 self.settings_error = Some(text.to_string());
                 cx.notify();
                 return;
@@ -769,17 +769,11 @@ impl BridgeWindow {
     /// Everything else is translated while drawing.
     fn translate_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for (input, text) in [
-            (&self.profile_token_input, t("Discord bot token")),
-            (
-                &self.new_user_id_input,
-                t("Search for a name or enter an ID"),
-            ),
-            (&self.new_user_name_input, t("Name")),
-            (&self.map_id_input, t("App ID, e.g. firefox")),
-            (
-                &self.connection.id_input,
-                t("Search, or paste a server or channel ID"),
-            ),
+            (&self.profile_token_input, t("connection.tokenPlaceholder")),
+            (&self.new_user_id_input, t("people.searchPlaceholder")),
+            (&self.new_user_name_input, t("common.name")),
+            (&self.map_id_input, t("mappings.appIdExample")),
+            (&self.connection.id_input, t("connection.searchPlaceholder")),
         ] {
             input.update(cx, |state, cx| state.set_placeholder(text, window, cx));
         }
@@ -832,14 +826,14 @@ impl BridgeWindow {
             .value()
             .trim()
             .parse::<u32>()
-            .map_err(|_| t("“Interrupt from” must be between 35 and 10000.").to_string())?;
+            .map_err(|_| t("audio.interruptOutOfRange").to_string())?;
         let agent_vad_rms = self
             .profile_vad_rms_input
             .read(cx)
             .value()
             .trim()
             .parse::<u32>()
-            .map_err(|_| t("“Agent audible from” must be between 10 and 5000.").to_string())?;
+            .map_err(|_| t("audio.audibleOutOfRange").to_string())?;
         let Some(profile) = self.draft_config.profiles.get_mut(&self.draft_profile_id) else {
             return Ok(());
         };
@@ -910,7 +904,7 @@ impl BridgeWindow {
         self.draft_config.profiles.insert(
             id.clone(),
             BotProfileConfig {
-                label: format!("{} {index}", t("Profile")),
+                label: format!("{} {index}", t("profiles.profile")),
                 ..BotProfileConfig::default()
             },
         );
@@ -935,7 +929,7 @@ impl BridgeWindow {
 
     fn description(&self) -> &'static str {
         match &self.selection {
-            BarItem::App(_) => t("Waits for sound of this app and connects it to Discord."),
+            BarItem::App(_) => t("window.waitsForApp"),
             item => item.mode().description(),
         }
     }
@@ -1060,7 +1054,7 @@ impl BridgeWindow {
                                 .ghost()
                                 .small()
                                 .icon(Icon::empty().path(SETTINGS))
-                                .label(t("Settings"))
+                                .label(t("common.settings"))
                                 .on_click(cx.listener(|view, _, window, cx| {
                                     view.open_settings(window, cx);
                                 })),
@@ -1128,9 +1122,9 @@ impl BridgeWindow {
         let editable_app = editable_app.map(|app| {
             let has_card = find_same_app(&self.config.mappings, &app.0, app.1.as_deref()).is_some();
             let (icon, tooltip) = if has_card {
-                (PENCIL, t("Edit name and picture"))
+                (PENCIL, t("window.editLook"))
             } else {
-                (PLUS, t("Add to the app mappings and edit"))
+                (PLUS, t("window.addMapping"))
             };
             (app, icon, tooltip)
         });
@@ -1139,21 +1133,23 @@ impl BridgeWindow {
         let profile_name = preview
             .name
             .clone()
-            .unwrap_or_else(|| t("Bot default").to_string());
+            .unwrap_or_else(|| t("window.botDefault").to_string());
         let summary_primary = match chosen {
-            BarItem::Manual => format!("{}: {}", t("Active app"), self.selected_app_display()),
+            BarItem::Manual => {
+                format!("{}: {}", t("window.activeApp"), self.selected_app_display())
+            }
             item => self.bar_label(item, &self.config.mappings),
         };
         let summary_secondary = if multiple_profiles {
             format!(
                 "{}: {} · {}: {}",
-                t("Discord profile"),
+                t("window.discordProfile"),
                 profile_name,
-                t("Bot profile"),
+                t("profiles.botProfile"),
                 self.config.profile_label(&self.selected_profile_id)
             )
         } else {
-            format!("{}: {}", t("Discord profile"), profile_name)
+            format!("{}: {}", t("window.discordProfile"), profile_name)
         };
 
         v_flex()
@@ -1176,7 +1172,7 @@ impl BridgeWindow {
                                         .flex_none()
                                         .icon(Icon::empty().path(PENCIL))
                                         .selected(self.edits_bar)
-                                        .tooltip(t("Choose what stands here"))
+                                        .tooltip(t("barEditor.open"))
                                         .on_click(cx.listener(|view, _, window, cx| {
                                             view.toggle_bar_editor(window, cx);
                                         })),
@@ -1245,7 +1241,7 @@ impl BridgeWindow {
                 |controls| {
                     controls.child(div().text_color(cx.theme().muted_foreground).child(
                         if self.is_remote {
-                            t("Started by an assistant. This window closes after the call.")
+                            t("window.startedByAssistant")
                         } else {
                             self.description()
                         },
@@ -1256,14 +1252,14 @@ impl BridgeWindow {
 
     #[cfg(target_os = "linux")]
     fn render_app_choice(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        choice_row("app-choice", t("App"), cx)
+        choice_row("app-choice", t("window.app"), cx)
             .child(
                 div().flex_1().min_w_0().child(
                     Select::new(&self.app_select)
                         .id("app-select")
                         .small()
-                        .placeholder(t("Select an active app …"))
-                        .search_placeholder(t("Filter apps …")),
+                        .placeholder(t("apps.select"))
+                        .search_placeholder(t("apps.filter")),
                 ),
             )
             .child(
@@ -1282,7 +1278,7 @@ impl BridgeWindow {
         let ids = self.config.profile_ids();
         let selected = ids.iter().position(|id| *id == self.selected_profile_id);
         let labels: Vec<String> = ids.iter().map(|id| self.config.profile_label(id)).collect();
-        choice_row("profile-choice", t("Profile"), cx).child(
+        choice_row("profile-choice", t("profiles.profile"), cx).child(
             TabBar::new("bot-profile")
                 .segmented()
                 .selected_index(selected.unwrap_or(0))
@@ -1316,15 +1312,15 @@ impl BridgeWindow {
                 div()
                     .text_lg()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(t("Settings")),
+                    .child(t("common.settings")),
             )
             .child(
                 TabBar::new("settings-tab")
                     .segmented()
                     .selected_index(tab_index)
-                    .child(Tab::new().label(t("Bot Profiles")))
-                    .child(Tab::new().label(t("App Mappings")))
-                    .child(Tab::new().label(t("General")))
+                    .child(Tab::new().label(t("profiles.heading")))
+                    .child(Tab::new().label(t("mappings.heading")))
+                    .child(Tab::new().label(t("general.heading")))
                     .on_click(cx.listener(|view, index: &usize, _, cx| {
                         view.settings_tab = match *index {
                             0 => SettingsTab::Profiles,
@@ -1370,7 +1366,7 @@ impl BridgeWindow {
             .ghost()
             .small()
             .disabled(file.is_none())
-            .tooltip(t("Open in the default editor"))
+            .tooltip(t("config.openInEditor"))
             .label("config.toml")
             .child(Icon::empty().path(ARROW_UP_RIGHT).xsmall())
             .on_click(move |_, _, cx| {
@@ -1395,14 +1391,14 @@ impl BridgeWindow {
                         Button::new("settings-cancel")
                             .ghost()
                             .small()
-                            .label(t("Cancel"))
+                            .label(t("common.cancel"))
                             .on_click(cx.listener(|view, _, _, cx| view.cancel_settings(cx))),
                     )
                     .child(
                         Button::new("settings-save")
                             .primary()
                             .small()
-                            .label(t("Save"))
+                            .label(t("common.save"))
                             .on_click(
                                 cx.listener(|view, _, window, cx| view.save_settings(window, cx)),
                             ),
@@ -1446,7 +1442,7 @@ impl BridgeWindow {
                     .ghost()
                     .small()
                     .icon(Icon::empty().path(PLUS))
-                    .tooltip(t("New profile"))
+                    .tooltip(t("profiles.new"))
                     .on_click(cx.listener(|view, _, window, cx| {
                         view.add_draft_profile(window, cx);
                     })),
@@ -1462,7 +1458,7 @@ impl BridgeWindow {
                         .ghost()
                         .small()
                         .icon(Icon::empty().path(STAR))
-                        .label(t("Use as default"))
+                        .label(t("profiles.useAsDefault"))
                         .on_click(cx.listener(|view, _, _, cx| {
                             view.draft_config.default_profile = view.draft_profile_id.clone();
                             cx.notify();
@@ -1474,7 +1470,7 @@ impl BridgeWindow {
                     .ghost()
                     .small()
                     .icon(Icon::empty().path(TRASH))
-                    .label(t("Delete"))
+                    .label(t("common.delete"))
                     .on_click(cx.listener(|view, _, window, cx| {
                         view.delete_draft_profile(window, cx);
                     })),
@@ -1485,15 +1481,15 @@ impl BridgeWindow {
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(t("Discord connection")),
+                    .child(t("connection.heading")),
             )
             .child(profile_field(
-                t("Profile name"),
+                t("profiles.name"),
                 Input::new(&self.profile_label_input).small(),
                 cx,
             ))
             .child(profile_field(
-                t("Bot token"),
+                t("connection.token"),
                 Input::new(&self.profile_token_input).small().mask_toggle(),
                 cx,
             ))
@@ -1503,7 +1499,7 @@ impl BridgeWindow {
             .child(
                 div()
                     .font_weight(FontWeight::MEDIUM)
-                    .child(t("Allowed users")),
+                    .child(t("people.heading")),
             )
             .child(self.render_others(cx))
             .child(self.render_people(cx))
@@ -1511,10 +1507,8 @@ impl BridgeWindow {
                 Switch::new("profile-consent")
                     .small()
                     .checked(self.profile_consent)
-                    .label(t("Everyone on this list agreed"))
-                    .tooltip(t(
-                        "Their voices are sent to Claude or ChatGPT. Without this, no call starts.",
-                    ))
+                    .label(t("people.consent"))
+                    .tooltip(t("people.consentHint"))
                     .on_click(cx.listener(|view, is_on: &bool, _, cx| {
                         view.profile_consent = *is_on;
                         cx.notify();
@@ -1540,19 +1534,21 @@ impl BridgeWindow {
             .gap_2()
             .pb_1()
             .child(profile_field(
-                t("If others join"),
-                choice(TabBar::new("unlisted-users")
-                    .segmented()
-                    .selected_index(usize::from(ignores))
-                    .child(Tab::new().label(t("Leave channel")))
-                    .child(Tab::new().label(t("Ignore them")))
-                    .on_click(cx.listener(|view, index: &usize, _, cx| {
-                        let id = &view.draft_profile_id;
-                        if let Some(profile) = view.draft_config.profiles.get_mut(id) {
-                            profile.ignore_unlisted_users = *index == 1;
-                        }
-                        cx.notify();
-                    }))),
+                t("people.strangers.heading"),
+                choice(
+                    TabBar::new("unlisted-users")
+                        .segmented()
+                        .selected_index(usize::from(ignores))
+                        .child(Tab::new().label(t("people.strangers.leave")))
+                        .child(Tab::new().label(t("people.strangers.ignore")))
+                        .on_click(cx.listener(|view, index: &usize, _, cx| {
+                            let id = &view.draft_profile_id;
+                            if let Some(profile) = view.draft_config.profiles.get_mut(id) {
+                                profile.ignore_unlisted_users = *index == 1;
+                            }
+                            cx.notify();
+                        })),
+                ),
                 cx,
             ))
             .child(
@@ -1560,9 +1556,9 @@ impl BridgeWindow {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(if ignores {
-                        t("Only people on this list are forwarded. Others stay unheard, but they hear the assistant.")
+                        t("people.strangers.ignoreHint")
                     } else {
-                        t("Only people on this list are forwarded. If somebody else joins, the bot leaves the channel.")
+                        t("people.strangers.leaveHint")
                     }),
             )
     }
@@ -1571,17 +1567,17 @@ impl BridgeWindow {
         let button = Button::new("start-stop");
         match self.session.status {
             Status::Stopping => button
-                .label(t("Cleaning up …"))
+                .label(t("mode.cleaningUp"))
                 .loading(true)
                 .disabled(true),
             Status::Running(_) => button
                 .danger()
-                .label(t("Stop"))
+                .label(t("window.stop"))
                 .icon(IconName::Square)
                 .on_click(cx.listener(|view, _, _, cx| view.stop(cx))),
             Status::Ready | Status::Ended { .. } => button
                 .primary()
-                .label(t("Start"))
+                .label(t("window.start"))
                 .icon(IconName::Play)
                 .on_click(cx.listener(|view, _, _, cx| view.start(cx))),
         }
@@ -1600,7 +1596,7 @@ impl BridgeWindow {
                     .text_xs()
                     .text_color(cx.theme().muted_foreground)
                     .child(running_dot(cx))
-                    .child(format!("{} {running}", t("Still running:"))),
+                    .child(format!("{} {running}", t("window.stillRunning"))),
             )
             .child(
                 h_flex()
@@ -1611,7 +1607,7 @@ impl BridgeWindow {
                             .small()
                             .flex_1()
                             .icon(Icon::empty().path(UNDO))
-                            .label(format!("{} {running}", t("Back to")))
+                            .label(format!("{} {running}", t("window.backTo")))
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.select(view.selection.clone(), window, cx);
                                 view.show_selection_in_bar();
@@ -1623,7 +1619,7 @@ impl BridgeWindow {
                             .small()
                             .flex_1()
                             .icon(Icon::empty().path(REFRESH_CW))
-                            .label(format!("{} {}", t("Restart with"), label(item)))
+                            .label(format!("{} {}", t("window.restartWith"), label(item)))
                             .disabled(self.session.status == Status::Stopping)
                             .on_click(cx.listener(|view, _, _, cx| view.restart(cx))),
                     ),
@@ -1633,13 +1629,13 @@ impl BridgeWindow {
     fn render_mute(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (label, background, foreground) = if self.session.muted {
-            (
-                t("Muted – the assistant cannot hear anyone"),
-                theme.danger,
-                theme.background,
-            )
+            (t("window.mutedNotice"), theme.danger, theme.background)
         } else {
-            (t("Mute"), theme.secondary, theme.secondary_foreground)
+            (
+                t("common.mute"),
+                theme.secondary,
+                theme.secondary_foreground,
+            )
         };
         v_flex()
             .gap_1p5()
@@ -1672,7 +1668,7 @@ impl BridgeWindow {
                 div()
                     .text_xs()
                     .text_color(theme.muted_foreground)
-                    .child(t("Click to toggle, or hold to mute only while pressed.")),
+                    .child(t("window.muteHint")),
             )
     }
 
@@ -1680,14 +1676,14 @@ impl BridgeWindow {
         h_flex()
             .gap_5()
             .child(if self.session.consent_confirmed {
-                confirmed(t("Consent confirmed"), cx)
+                confirmed(t("window.consentConfirmed"), cx)
             } else {
-                unconfirmed(t("Consent not checked"), cx)
+                unconfirmed(t("window.consentUnchecked"), cx)
             })
             .child(if self.session.routes_verified {
-                confirmed(t("Audio routes verified"), cx)
+                confirmed(t("bridge.routesVerified"), cx)
             } else {
-                unconfirmed(t("Audio routes not verified"), cx)
+                unconfirmed(t("window.routesUnverified"), cx)
             })
     }
 }
@@ -1695,13 +1691,13 @@ impl BridgeWindow {
 fn status_label(status: Status, cx: &App) -> (&'static str, Hsla) {
     let theme = cx.theme();
     match status {
-        Status::Ready => (t("Ready"), theme.muted_foreground),
-        Status::Running(Phase::Connected) => (t("Connected"), theme.success),
-        Status::Running(Phase::Waiting) => (t("Waiting for a call"), theme.warning),
-        Status::Running(_) => (t("Connecting"), theme.warning),
-        Status::Stopping => (t("Cleaning up"), theme.warning),
-        Status::Ended { success: true } => (t("Stopped"), theme.muted_foreground),
-        Status::Ended { success: false } => (t("Stopped with an error"), theme.danger),
+        Status::Ready => (t("state.ready"), theme.muted_foreground),
+        Status::Running(Phase::Connected) => (t("state.connected"), theme.success),
+        Status::Running(Phase::Waiting) => (t("state.waiting"), theme.warning),
+        Status::Running(_) => (t("state.connecting"), theme.warning),
+        Status::Stopping => (t("state.cleaningUp"), theme.warning),
+        Status::Ended { success: true } => (t("state.stopped"), theme.muted_foreground),
+        Status::Ended { success: false } => (t("state.failed"), theme.danger),
     }
 }
 
