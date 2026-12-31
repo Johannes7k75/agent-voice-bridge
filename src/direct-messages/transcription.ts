@@ -1,8 +1,10 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { t } from '../i18n.ts';
 import { isMissingProgram, runProgram } from '../shared/programs.ts';
+import { parseJson } from '../shared/values.ts';
 import type { DiscordAttachment } from './discord-api.ts';
 
 const DISCORD_HOSTS = ['cdn.discordapp.com', 'media.discordapp.net'];
@@ -10,6 +12,8 @@ const MAX_BYTES = 25e6;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 const CONVERT_TIMEOUT_MS = 60_000;
 const TRANSCRIBE_TIMEOUT_MS = 180_000;
+
+const transcriptSchema = z.object({ text: z.string() });
 
 type RunProgram = typeof runProgram;
 type Download = (
@@ -104,16 +108,11 @@ function convertArgs(input: string, output: string): string[] {
 }
 
 function parseTranscript(output: string): string {
-  let text: unknown;
-  try {
-    ({ text } = JSON.parse(output) as { text?: unknown });
-  } catch {
-    // Reported below.
-  }
-  if (typeof text !== 'string') {
+  const { data } = transcriptSchema.safeParse(parseJson(output));
+  if (!data) {
     throw new Error(t('transcription.noText'));
   }
-  return text.trim();
+  return data.text.trim();
 }
 
 /** `quiet-run` keeps the work away from a running game; without it the program runs normally. */

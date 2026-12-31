@@ -1,29 +1,36 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { z } from 'zod';
 import { t } from '../i18n.ts';
 import { sleep } from '../shared/sleep.ts';
+import { parseJson } from '../shared/values.ts';
 
 const KEPT_MESSAGES = 500;
 const LOCK_TIMEOUT_MS = 300_000;
 const LOCK_RETRY_MS = 200;
 const PRIVATE_FILE = 0o600;
 
-export type ReportedStatus = 'started' | 'done' | 'failed';
+const reportedStatusSchema = z.enum(['started', 'done', 'failed']);
+const messageRecordSchema = z.object({
+  user: z.string(),
+  channel: z.string(),
+  status: reportedStatusSchema.optional(),
+});
 
-export interface MessageRecord {
-  user: string;
-  channel: string;
-  status?: ReportedStatus;
-}
-
-/** What has been read so far. Holds only ids, never any text. */
-export interface ReadState {
+/**
+ * What has been read so far. Holds only ids, never any text. A missing or damaged part starts
+ * empty, so that it cannot keep new messages from arriving.
+ */
+const readStateSchema = z.object({
   /** Direct message channel per user. */
-  channels: Record<string, string>;
+  channels: z.record(z.string(), z.string()).catch(() => ({})),
   /** Last message seen per user. */
-  cursors: Record<string, string>;
+  cursors: z.record(z.string(), z.string()).catch(() => ({})),
   /** Delivered messages, so that a status can be sent to their author. */
-  messages: Record<string, MessageRecord>;
-}
+  messages: z.record(z.string(), messageRecordSchema).catch(() => ({})),
+});
+
+export type ReportedStatus = z.infer<typeof reportedStatusSchema>;
+export type ReadState = z.infer<typeof readStateSchema>;
 
 /** Keeps the read state in a file that several sessions can share. */
 export class ReadStateFile {
@@ -36,13 +43,8 @@ export class ReadStateFile {
   }
 
   read(): ReadState {
-    const saved = readIfExists(this.#path);
-    return {
-      channels: {},
-      cursors: {},
-      messages: {},
-      ...(saved ? (JSON.parse(saved) as Partial<ReadState>) : {}),
-    };
+    const saved = parseJson(readIfExists(this.#path) ?? '');
+    return readStateSchema.safeParse(saved).data ?? readStateSchema.parse({});
   }
 
   write(state: ReadState): void {

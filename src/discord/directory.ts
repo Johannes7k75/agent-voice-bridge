@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { isSpeakerName } from '../config/speaker-names.ts';
 import { DiscordError, type DiscordCall } from '../direct-messages/discord-api.ts';
 import { t } from '../i18n.ts';
+import { parseJson } from '../shared/values.ts';
 
 const CATEGORY = 4;
 const VOICE_KINDS: Record<number, 'voice' | 'stage' | undefined> = { 2: 'voice', 13: 'stage' };
@@ -54,10 +56,23 @@ export interface FoundMembers {
   mayList: boolean;
 }
 
-export type DirectoryRequest =
-  | { request: 'servers'; token: string }
-  | { request: 'members'; token: string; serverId: string; query: string }
-  | { request: 'users'; token: string; ids: string[] };
+const tokenSchema = z.string().min(1);
+const directoryRequestSchema = z.discriminatedUnion('request', [
+  z.object({ request: z.literal('servers'), token: tokenSchema }),
+  z.object({
+    request: z.literal('members'),
+    token: tokenSchema,
+    serverId: z.string(),
+    query: z.string(),
+  }),
+  z.object({
+    request: z.literal('users'),
+    token: tokenSchema,
+    ids: z.array(z.string().regex(DISCORD_ID)),
+  }),
+]);
+
+export type DirectoryRequest = z.infer<typeof directoryRequestSchema>;
 
 interface ApiChannel {
   id: string;
@@ -207,35 +222,16 @@ function hasStatus(error: unknown, status: number): boolean {
   return error instanceof DiscordError && error.status === status;
 }
 
-function isDiscordId(value: unknown): value is string {
-  return typeof value === 'string' && DISCORD_ID.test(value);
+function isDiscordId(value: string): boolean {
+  return DISCORD_ID.test(value);
 }
 
 export function parseDirectoryRequest(input: string): DirectoryRequest {
-  let request: Partial<Record<string, unknown>> | null;
-  try {
-    request = JSON.parse(input) as typeof request;
-  } catch {
-    request = null; // The original error could quote the token.
+  const { data } = directoryRequestSchema.safeParse(parseJson(input));
+  if (!data) {
+    throw new Error(t('directory.invalidRequest')); // The original error could quote the token.
   }
-  const { token, serverId, query } = request ?? {};
-  if (typeof token === 'string' && token) {
-    if (request?.request === 'servers') {
-      return { request: 'servers', token };
-    }
-    const ids = request?.ids;
-    if (request?.request === 'users' && Array.isArray(ids) && ids.every(isDiscordId)) {
-      return { request: 'users', token, ids };
-    }
-    if (
-      request?.request === 'members' &&
-      typeof serverId === 'string' &&
-      typeof query === 'string'
-    ) {
-      return { request: 'members', token, serverId, query };
-    }
-  }
-  throw new Error(t('directory.invalidRequest'));
+  return data;
 }
 
 function voiceChannels(

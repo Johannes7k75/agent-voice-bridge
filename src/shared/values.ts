@@ -28,3 +28,12 @@ export function withoutUndefined<T extends object>(values: T): WithoutUndefined<
   const entries = Object.entries(values).filter(([, value]) => value !== undefined);
   return Object.fromEntries(entries) as WithoutUndefined<T>;
 }
+
+/** Returns nothing for damaged JSON, so that a schema can decide what to do about it. */
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}

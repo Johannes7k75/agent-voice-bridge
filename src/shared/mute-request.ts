@@ -1,5 +1,5 @@
 import type { Readable } from 'node:stream';
-import { isRecord } from './values.ts';
+import { isRecord, parseJson } from './values.ts';
 
 /** What the window and the modes send to mute somebody, as one JSON line or message. */
 export interface MuteRequest {
@@ -28,18 +28,10 @@ export function readMuteRequests(input: Readable, onRequest: (request: MuteReque
     const lines = (rest + chunk.toString()).split('\n');
     rest = lines.pop() ?? '';
     for (const line of lines) {
-      const request = parse(line);
+      const request = parseJson(line);
       if (isMuteRequest(request)) {
         onRequest(request);
       }
     }
   });
-}
-
-function parse(line: string): unknown {
-  try {
-    return JSON.parse(line);
-  } catch {
-    return undefined;
-  }
 }

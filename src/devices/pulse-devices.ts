@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
@@ -22,13 +23,16 @@ const MESSAGES = {
   uncheckable: t('devices.pulse.uncheckable'),
 };
 
-interface PulseObject {
-  index: number;
-  name?: string;
-  source?: number;
-  sink?: number;
-  properties?: Record<string, unknown>;
-}
+/** One entry of `pactl list`. Only the parts used here. */
+const pulseObjectSchema = z.object({
+  index: z.number(),
+  name: z.string().optional(),
+  source: z.number().optional(),
+  sink: z.number().optional(),
+  properties: z.record(z.string(), z.unknown()).optional(),
+});
+
+type PulseObject = z.infer<typeof pulseObjectSchema>;
 
 /** What to look up for a recording or a playing stream. */
 interface StreamKind {
@@ -142,5 +146,5 @@ class StreamPlacement {
 
 async function listPulse(kind: string): Promise<PulseObject[]> {
   const output = await runProgram('pactl', ['-f', 'json', 'list', kind], CHECK_TIMEOUT_MS);
-  return JSON.parse(output) as PulseObject[];
+  return z.array(pulseObjectSchema).parse(JSON.parse(output));
 }
