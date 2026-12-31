@@ -69,4 +69,4 @@ They are only needed in special cases.
 
 ## Older `.env` files
 
-`.env` (ChatGPT) and `.env.claude` are only read while there is no `config.toml`. The window takes them over when settings are saved for the first time; after that they no longer count. They use capital names such as `DISCORD_BOT_TOKEN`; the templates `.env.example` and `.env.claude.example` list them all.
+`.env` (ChatGPT) and `.env.claude` are only read while there is no `config.toml`. The window takes them over when settings are saved for the first time; after that they no longer count. They use capital names such as `DISCORD_BOT_TOKEN`; the templates `.env.example` and `.env.claude.example` show the most common ones.
