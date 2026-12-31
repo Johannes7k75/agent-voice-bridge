@@ -28,7 +28,9 @@ async function confirmRoute(processes: AudioProcesses, options: RouteGuardOption
   let confirmations = 0;
   for (let attempt = 0; attempt < ATTEMPTS && !processes.isClosed; attempt++) {
     if (await options.isCorrect()) {
-      if (++confirmations >= CONFIRMATIONS) return;
+      if (++confirmations >= CONFIRMATIONS) {
+        return;
+      }
     } else {
       confirmations = 0;
       await options.repair?.();
@@ -43,7 +45,9 @@ function watchRoute(processes: AudioProcesses, options: RouteGuardOptions): void
   const check = async () => {
     busy = true;
     try {
-      if (!(await options.isCorrect())) processes.fail(options.messages.changed);
+      if (!(await options.isCorrect())) {
+        processes.fail(options.messages.changed);
+      }
     } catch {
       processes.fail(options.messages.uncheckable);
     } finally {
@@ -51,7 +55,10 @@ function watchRoute(processes: AudioProcesses, options: RouteGuardOptions): void
     }
   };
   const timer = setInterval(() => {
-    if (processes.isClosed) clearInterval(timer);
-    else if (!busy) void check();
+    if (processes.isClosed) {
+      clearInterval(timer);
+    } else if (!busy) {
+      void check();
+    }
   }, options.intervalMs ?? INTERVAL_MS);
 }

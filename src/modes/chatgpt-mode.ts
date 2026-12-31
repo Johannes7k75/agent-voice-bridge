@@ -1,11 +1,5 @@
-import { t } from '../i18n.ts';
 import type { BridgeConfig } from '../config/bridge-config.ts';
-import {
-  explainMissingChatGptCall,
-  findChatGptCall,
-  isChatGptRouteIntact,
-  planChatGptRoute,
-} from '../pipewire/chatgpt-route.ts';
+import { t } from '../i18n.ts';
 import {
   type AppSinkPair,
   appSinks,
@@ -13,6 +7,12 @@ import {
   sinkDefinitions,
   sinksFor,
 } from '../pipewire/bridge-sinks.ts';
+import {
+  explainMissingChatGptCall,
+  findChatGptCall,
+  isChatGptRouteIntact,
+  planChatGptRoute,
+} from '../pipewire/chatgpt-route.ts';
 import { VirtualSinks } from '../pipewire/virtual-sinks.ts';
 import type { CallMode } from './call-mode.ts';
 

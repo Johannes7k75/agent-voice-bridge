@@ -1,7 +1,7 @@
-import { t } from '../i18n.ts';
 // Routes any active Linux audio app through the bridge until it is stopped.
 import { parseArgs } from 'node:util';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
+import { t } from '../i18n.ts';
 import { assertAppModePossible, runAppMode } from '../modes/app-mode.ts';
 import { runCommand } from './command.ts';
 

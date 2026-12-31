@@ -43,9 +43,13 @@ const BRIDGE_APP_NAMES = new Set([
 export function listActiveApps(graph: AudioGraph): ActiveApp[] {
   const groups = new Map<string, AudioNode[]>();
   for (const node of graph.nodes) {
-    if (!isSelectableStream(graph, node)) continue;
+    if (!isSelectableStream(graph, node)) {
+      continue;
+    }
     const id = appIdOf(graph, node);
-    if (!id) continue;
+    if (!id) {
+      continue;
+    }
     const list = groups.get(id) ?? [];
     list.push(node);
     groups.set(id, list);
@@ -63,18 +67,28 @@ export function listActiveApps(graph: AudioGraph): ActiveApp[] {
   }
 
   const nameCounts = new Map<string, number>();
-  for (const app of apps) nameCounts.set(app.name, (nameCounts.get(app.name) ?? 0) + 1);
   for (const app of apps) {
-    if ((nameCounts.get(app.name) ?? 0) > 1) app.name = `${app.name} (${app.id})`;
+    nameCounts.set(app.name, (nameCounts.get(app.name) ?? 0) + 1);
+  }
+  for (const app of apps) {
+    if ((nameCounts.get(app.name) ?? 0) > 1) {
+      app.name = `${app.name} (${app.id})`;
+    }
   }
 
   return apps.sort((a, b) => {
-    if (a.running !== b.running) return a.running ? -1 : 1;
+    if (a.running !== b.running) {
+      return a.running ? -1 : 1;
+    }
     const aDuplex = a.hasOutput && a.hasInput;
     const bDuplex = b.hasOutput && b.hasInput;
-    if (aDuplex !== bDuplex) return aDuplex ? -1 : 1;
+    if (aDuplex !== bDuplex) {
+      return aDuplex ? -1 : 1;
+    }
     const byName = a.name.toLowerCase().localeCompare(b.name.toLowerCase());
-    if (byName !== 0) return byName;
+    if (byName !== 0) {
+      return byName;
+    }
     return a.id.localeCompare(b.id);
   });
 }
@@ -99,7 +113,9 @@ function appStreams(graph: AudioGraph, appId: string): AudioNode[] {
     }
     const group = node.properties['node.group'];
     const originalId = typeof group === 'string' ? /-(\d+)$/.exec(group)?.[1] : undefined;
-    if (originalId !== undefined) mirroredIds.add(Number(originalId));
+    if (originalId !== undefined) {
+      mirroredIds.add(Number(originalId));
+    }
   }
   return matched.filter(
     (node) => !(node.mediaClass === 'Stream/Output/Audio' && mirroredIds.has(node.id)),
@@ -109,7 +125,9 @@ function appStreams(graph: AudioGraph, appId: string): AudioNode[] {
 /** Returns matched streams that have a stable serial and at least one port in their direction. */
 export function routableAppStreams(graph: AudioGraph, appId: string): AudioNode[] {
   return appStreams(graph, appId).filter((node) => {
-    if (node.serial == null) return false;
+    if (node.serial == null) {
+      return false;
+    }
     const direction = node.mediaClass === 'Stream/Output/Audio' ? 'out' : 'in';
     return graph.portsOf(node.id, direction).length > 0;
   });
@@ -140,7 +158,9 @@ export function planAppRoute(
     } else if (stream.mediaClass === 'Stream/Input/Audio') {
       const microphone = channelPorts(graph, stream.id, 'in');
       desired.push([micSink.left, microphone.left]);
-      if (!microphone.isMono) desired.push([micSink.right, microphone.right]);
+      if (!microphone.isMono) {
+        desired.push([micSink.right, microphone.right]);
+      }
       targetInputs.add(stream.id);
     }
   }
@@ -186,12 +206,20 @@ function isSelectableStream(graph: AudioGraph, node: AudioNode): boolean {
   if (node.mediaClass !== 'Stream/Output/Audio' && node.mediaClass !== 'Stream/Input/Audio') {
     return false;
   }
-  if (isLevelMeter(node)) return false;
+  if (isLevelMeter(node)) {
+    return false;
+  }
   const program = programString(graph, node);
-  if (program && LEVEL_METER_PROGRAMS.has(program.toLowerCase())) return false;
-  if (node.name && BRIDGE_NODE_NAMES.has(node.name)) return false;
+  if (program && LEVEL_METER_PROGRAMS.has(program.toLowerCase())) {
+    return false;
+  }
+  if (node.name && BRIDGE_NODE_NAMES.has(node.name)) {
+    return false;
+  }
   const appName = graph.appNameOf(node);
-  if (appName && BRIDGE_APP_NAMES.has(appName)) return false;
+  if (appName && BRIDGE_APP_NAMES.has(appName)) {
+    return false;
+  }
   return true;
 }
 
@@ -207,9 +235,15 @@ function chooseDisplayName(graph: AudioGraph, id: string, nodes: readonly AudioN
   const allowChromium = /chrom/i.test(id);
   for (const node of nodes) {
     const candidate = graph.appNameOf(node)?.trim();
-    if (!candidate) continue;
-    if (GENERIC_STREAM_LABELS.test(candidate)) continue;
-    if (!allowChromium && CHROMIUM_LABEL.test(candidate)) continue;
+    if (!candidate) {
+      continue;
+    }
+    if (GENERIC_STREAM_LABELS.test(candidate)) {
+      continue;
+    }
+    if (!allowChromium && CHROMIUM_LABEL.test(candidate)) {
+      continue;
+    }
     return candidate;
   }
   return id;
@@ -237,9 +271,13 @@ function channelPorts(graph: AudioGraph, nodeId: number, direction: 'in' | 'out'
   const byChannel = new Map(ports.map((port) => [port.channel, port.id]));
   const left = byChannel.get('FL');
   const right = byChannel.get('FR');
-  if (left !== undefined && right !== undefined) return { left, right, isMono: false };
+  if (left !== undefined && right !== undefined) {
+    return { left, right, isMono: false };
+  }
   const [first, second] = ports;
-  if (ports.length === 1 && first) return { left: first.id, right: first.id, isMono: true };
+  if (ports.length === 1 && first) {
+    return { left: first.id, right: first.id, isMono: true };
+  }
   if (ports.length === 2 && first && second) {
     return { left: first.id, right: second.id, isMono: false };
   }
@@ -271,7 +309,9 @@ function judgeAppLink(
   const isMeter = isLevelMeter(to);
 
   if (context.targetOutputs.has(link.fromNode)) {
-    if (isMeter) return 'ignore';
+    if (isMeter) {
+      return 'ignore';
+    }
     if (
       to?.mediaClass !== 'Audio/Sink' ||
       (to.id !== context.outputSinkId && isForbidden(to, FORBIDDEN_OUTPUT_TARGETS))
@@ -329,7 +369,9 @@ function assertSinkLinkAllowed(
 }
 
 function isBridgeCapture(graph: AudioGraph, node: AudioNode | undefined): boolean {
-  if (!node) return false;
+  if (!node) {
+    return false;
+  }
   return (
     node.name === BRIDGE_CAPTURE_NODE ||
     node.name === 'DotVoiceBridgeCapture' ||
@@ -338,7 +380,9 @@ function isBridgeCapture(graph: AudioGraph, node: AudioNode | undefined): boolea
 }
 
 function isBridgePlayback(graph: AudioGraph, node: AudioNode | undefined): boolean {
-  if (!node) return false;
+  if (!node) {
+    return false;
+  }
   return (
     node.name === BRIDGE_PLAYBACK_NODE ||
     node.name === 'DotVoiceBridgePlayback' ||

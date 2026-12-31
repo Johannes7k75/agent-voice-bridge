@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
+import { appSinks } from '../../src/pipewire/bridge-sinks.ts';
 import {
   explainMissingChatGptCall,
   findChatGptCall,
   isChatGptRouteIntact,
   planChatGptRoute,
 } from '../../src/pipewire/chatgpt-route.ts';
-import { appSinks } from '../../src/pipewire/bridge-sinks.ts';
 import type { AppCall } from '../../src/pipewire/route-plan.ts';
 import { graphOf, link, node, sink, stereoPorts } from '../support/pipewire.ts';
 

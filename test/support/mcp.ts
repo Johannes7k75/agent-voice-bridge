@@ -97,7 +97,9 @@ export class McpSetup implements AsyncDisposable {
       params: { ...params, _meta: envelope },
     });
     const { result, error } = await answer;
-    if (error) throw new Error(error.message);
+    if (error) {
+      throw new Error(error.message);
+    }
     return result;
   }
 
@@ -109,7 +111,9 @@ export class McpSetup implements AsyncDisposable {
   async finishTask(taskId: string): Promise<Answer> {
     for (;;) {
       const task = await this.request('tasks/get', { taskId });
-      if (task.status !== 'working') return task;
+      if (task.status !== 'working') {
+        return task;
+      }
       await sleep(10);
     }
   }

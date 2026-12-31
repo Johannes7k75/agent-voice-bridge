@@ -1,7 +1,7 @@
-import { t } from '../i18n.ts';
 // Accompanies one voice call of the ChatGPT desktop app and connects it with Discord.
 import { parseArgs } from 'node:util';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
+import { t } from '../i18n.ts';
 import { runCallMode } from '../modes/call-mode.ts';
 import { assertChatGptModePossible, createChatGptMode } from '../modes/chatgpt-mode.ts';
 import { runCommand } from './command.ts';

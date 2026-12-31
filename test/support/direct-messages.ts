@@ -80,7 +80,9 @@ export class DirectMessageSetup implements Disposable {
   async read(): Promise<IncomingMessage[]> {
     const messages: IncomingMessage[] = [];
     const count = await this.open().check((incoming) => void messages.push(incoming));
-    if (count !== messages.length) throw new Error('check() counted wrong');
+    if (count !== messages.length) {
+      throw new Error('check() counted wrong');
+    }
     return messages;
   }
 

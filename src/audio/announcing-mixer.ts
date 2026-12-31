@@ -65,17 +65,23 @@ export class AnnouncingMixer implements ParticipantMixer {
   }
 
   push(userId: string, pcm: Buffer): boolean {
-    if (!this.accepts(userId)) return false;
+    if (!this.accepts(userId)) {
+      return false;
+    }
     const needsNoProof = userId === this.#lastAnnounced || this.#queues.has(userId);
     const frames = needsNoProof ? [pcm] : this.#proveSpeech(userId, pcm);
-    for (const frame of frames) this.#queues.push(userId, frame);
+    for (const frame of frames) {
+      this.#queues.push(userId, frame);
+    }
     return true;
   }
 
   remove(userId: string): void {
     this.#queues.remove(userId);
     this.#unproven.delete(userId);
-    if (this.#speaker !== userId) return;
+    if (this.#speaker !== userId) {
+      return;
+    }
     this.#speaker = null;
     this.#pendingAnnouncement = [];
   }
@@ -115,34 +121,46 @@ export class AnnouncingMixer implements ParticipantMixer {
 
   /** Returns nothing as soon as the current speaker's turn is over. */
   #continueTurn(): Buffer | undefined {
-    if (this.#speaker === null) return undefined;
+    if (this.#speaker === null) {
+      return undefined;
+    }
     const frame = this.#queues.shift(this.#speaker);
     if (!frame) {
-      if (++this.#silentFrames < END_OF_TURN_FRAMES) return SILENCE;
+      if (++this.#silentFrames < END_OF_TURN_FRAMES) {
+        return SILENCE;
+      }
       this.#speaker = null;
       return undefined;
     }
     this.#silentFrames = 0;
     this.#turnFrames++;
     const next = this.#queues.firstWaiting(this.#speaker);
-    if (next === undefined || this.#turnFrames < MAX_TURN_FRAMES) return frame;
+    if (next === undefined || this.#turnFrames < MAX_TURN_FRAMES) {
+      return frame;
+    }
     // Others get their turn too. This one frame is lost at the change of speakers.
     return this.#startTurn(next);
   }
 
   #startTurn(userId: string | undefined): Buffer | undefined {
-    if (userId === undefined) return undefined;
+    if (userId === undefined) {
+      return undefined;
+    }
     this.#speaker = userId;
     this.#silentFrames = 0;
     this.#turnFrames = 0;
     if (this.#lastAnnounced !== userId) {
       const previous = this.#lastAnnounced;
       this.#lastAnnounced = userId;
-      if (previous !== null) this.#checkRestAgain(previous);
+      if (previous !== null) {
+        this.#checkRestAgain(previous);
+      }
       this.#pendingAnnouncement = [...(this.#announcements.get(userId) ?? [])];
       this.#onSpeakerChange(userId);
       const announcement = this.#pendingAnnouncement.shift();
-      if (announcement) return announcement;
+      if (announcement) {
+        return announcement;
+      }
     }
     return this.#queues.shift(userId);
   }
@@ -153,6 +171,8 @@ export class AnnouncingMixer implements ParticipantMixer {
     for (let frame = this.#queues.shift(userId); frame; frame = this.#queues.shift(userId)) {
       rest.push(frame);
     }
-    for (const frame of rest) this.push(userId, frame);
+    for (const frame of rest) {
+      this.push(userId, frame);
+    }
   }
 }

@@ -28,9 +28,12 @@ serveStdio(() =>
 );
 
 process.stdout.on('error', () => {});
-for (const event of ['end', 'close', 'error']) process.stdin.once(event, () => void shutDown());
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+for (const event of ['end', 'close', 'error']) {
+  process.stdin.once(event, () => void shutDown());
+}
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
   process.once(signal, () => void shutDown());
+}
 
 /** The bot leaves the voice channel. The bridge would also do so if this server crashed. */
 async function shutDown(): Promise<void> {

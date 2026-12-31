@@ -40,7 +40,9 @@ export class AssistantVoice {
     this.player.on('error', options.onFailure);
     this.player.on('stateChange', (_, state) => {
       // Never keep feeding a stream that the player has already given up on.
-      if (state.status !== AudioPlayerStatus.Idle || !this.#stream) return;
+      if (state.status !== AudioPlayerStatus.Idle || !this.#stream) {
+        return;
+      }
       this.#stream = null;
       this.#floor.streamLost();
     });
@@ -52,10 +54,14 @@ export class AssistantVoice {
 
   /** Muted, it falls silent at once. What it says meanwhile is thrown away, not sent later. */
   mute(muted: boolean): void {
-    if (muted === this.#muted) return;
+    if (muted === this.#muted) {
+      return;
+    }
     this.#muted = muted;
     this.#gate = this.#newGate();
-    if (!muted) return;
+    if (!muted) {
+      return;
+    }
     this.#floor.clear();
     const stream = this.#stream;
     this.#stream = null;
@@ -66,7 +72,9 @@ export class AssistantVoice {
 
   /** Called every 20 ms with the next recorded frame. */
   tick(recorded: Buffer): void {
-    if (this.#muted) return;
+    if (this.#muted) {
+      return;
+    }
     this.#floor.assistantSpoke(this.#gate.next(recorded).frames);
     const decision = this.#floor.next();
     switch (decision.action) {
@@ -102,7 +110,9 @@ export class AssistantVoice {
     this.#stream?.destroy();
     const stream = new Readable({ read() {}, highWaterMark: MAX_BUFFERED_BYTES });
     this.#stream = stream;
-    for (const frame of frames) this.#send(stream, frame);
+    for (const frame of frames) {
+      this.#send(stream, frame);
+    }
     this.player.play(createAudioResource(stream, { inputType: StreamType.Raw }));
   }
 

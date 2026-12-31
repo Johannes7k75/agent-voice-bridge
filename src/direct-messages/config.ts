@@ -1,7 +1,7 @@
-import { t } from '../i18n.ts';
 import { parseBotToken } from '../config/bridge-config.ts';
 import { listSetting, readSettings, type Settings } from '../config/settings-file.ts';
 import { parseSpeakerNames, type SpeakerNames } from '../config/speaker-names.ts';
+import { t } from '../i18n.ts';
 
 export interface DirectMessageConfig {
   token: string;

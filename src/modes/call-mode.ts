@@ -1,5 +1,5 @@
-import { t } from '../i18n.ts';
 import type { Assistant } from '../config/settings-file.ts';
+import { t } from '../i18n.ts';
 import type { AudioGraph } from '../pipewire/audio-graph.ts';
 import { readAudioGraph } from '../pipewire/audio-graph.ts';
 import { AudioJournal, type SinkJournal } from '../pipewire/audio-journal.ts';
@@ -116,7 +116,9 @@ export async function runCallMode(
     if (!mode.isRouteIntact(await system.readGraph(), call, plan)) {
       throw new Error(t`${mode.appName} audio routing did not persist. ${mode.routeLostHint}`);
     }
-    if (signal.aborted) return;
+    if (signal.aborted) {
+      return;
+    }
     const { assistant, sinks, profileId } = mode;
     const running = system.startBridge(
       { assistant, sinks, ...(profileId ? { profileId } : {}) },
@@ -128,7 +130,9 @@ export async function runCallMode(
   } finally {
     report({ type: 'phase', phase: 'stopping', text: t`Cleaning up …` });
     await bridge?.stop();
-    if (plan && (await restore(plan, mode, context))) journal.routesRestored();
+    if (plan && (await restore(plan, mode, context))) {
+      journal.routesRestored();
+    }
     await mode.devices?.remove();
   }
 }
@@ -153,7 +157,9 @@ async function waitForCall(
     const graph = await system.readGraph();
     const call = mode.findCall(graph);
     confirmations = call && isSameCall(call, previous) ? confirmations + 1 : 1;
-    if (call && confirmations >= CALL_CONFIRMATIONS) return call;
+    if (call && confirmations >= CALL_CONFIRMATIONS) {
+      return call;
+    }
     previous = call;
     const newReason = call ? null : (mode.explainMissingCall?.(graph) ?? null);
     if (newReason !== reason) {

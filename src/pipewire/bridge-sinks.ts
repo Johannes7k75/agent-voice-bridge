@@ -35,7 +35,9 @@ export function appSinks(appId: string): AppSinkPair {
 /** The devices for a call with this app: the automatic ones, or those from the settings. */
 export function sinksFor(settings: DeviceSettings, appId: string): AppSinkPair {
   const configured = configuredSinks(settings);
-  if (areAutomatic(configured)) return appSinks(appId);
+  if (areAutomatic(configured)) {
+    return appSinks(appId);
+  }
   const output = fillIn(configured.output, appId);
   const microphone = fillIn(configured.microphone, appId);
   if (!output || !microphone || output === microphone) {
@@ -71,7 +73,9 @@ function configuredSinks({ captureDevice, playbackDevice }: DeviceSettings): App
 }
 
 function fillIn(template: string, appId: string): string {
-  if (!template.includes(PLACEHOLDER)) return template;
+  if (!template.includes(PLACEHOLDER)) {
+    return template;
+  }
   const name = template.replaceAll(PLACEHOLDER, plainName(appId));
   if (!DEVICE_NAME.test(name)) {
     throw new Error(
@@ -108,7 +112,9 @@ export function sinkDefinitions({ output, microphone }: AppSinkPair): VirtualSin
 /** `claude_desktop_bridge_out` is shown as `Claude_Desktop_Output`. */
 function sinkLabel(name: string): string {
   const [, app, direction] = SINK_NAME.exec(name) ?? [];
-  if (!app) return name;
+  if (!app) {
+    return name;
+  }
   const words = app.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1));
   const title = SPELLINGS.get(app) ?? words.join('_');
   return `${title}_${direction === 'out' ? 'Output' : 'Microphone'}`;

@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Guild } from 'discord.js';
+import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import type { Assistant } from '../config/settings-file.ts';
 import { isRecord, textOf, withoutUndefined } from '../shared/values.ts';
 import {
@@ -9,7 +10,6 @@ import {
   isValidAvatarFile,
   resolveAppIdentity,
 } from './app-identity.ts';
-import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import { type BotProfile, clampNickname, readProfileConfig } from './profile-config.ts';
 
 interface ManagedProfile {
@@ -49,18 +49,24 @@ export async function showAssistant(
       (managed !== null && (nickname === managed.nick || (nickname === null && avatar !== null)));
     if (shouldReset) {
       await guild.members.editMe({ nick: null, avatar: null });
-      if (guild.id && stateFile) deleteManagedProfile(stateFile, guild.id);
+      if (guild.id && stateFile) {
+        deleteManagedProfile(stateFile, guild.id);
+      }
     }
     return;
   }
 
   const iconPath = target.icon && isValidAvatarFile(target.icon) ? target.icon : null;
   const nickChanged = nickname !== target.name;
-  if (nickChanged) await guild.members.editMe({ nick: target.name });
+  if (nickChanged) {
+    await guild.members.editMe({ nick: target.name });
+  }
 
   if (iconPath !== null) {
     const needsAvatar = !avatar || nickChanged || (managed !== null && managed.icon !== iconPath);
-    if (needsAvatar) await guild.members.editMe({ avatar: iconPath });
+    if (needsAvatar) {
+      await guild.members.editMe({ avatar: iconPath });
+    }
   } else if (avatar && (nickChanged || (managed !== null && managed.icon !== null))) {
     await guild.members.editMe({ avatar: null });
   }
@@ -78,12 +84,16 @@ function resolveTarget(
   const app = ASSISTANT_APPS[assistant];
   const { name, icon, useDefault } =
     profile ?? resolveAppIdentity(app.id, app.name, searchPaths, readProfileConfig(configFile));
-  if (useDefault || !name?.trim()) return null;
+  if (useDefault || !name?.trim()) {
+    return null;
+  }
   return withoutUndefined({ name: clampNickname(name), icon });
 }
 
 function defaultStateFile(guild: Guild): string | null {
-  if (!guild.id) return null;
+  if (!guild.id) {
+    return null;
+  }
   const base =
     process.env.XDG_STATE_HOME?.trim() || (homedir() ? join(homedir(), '.local/state') : '');
   return base
@@ -94,10 +104,14 @@ function defaultStateFile(guild: Guild): string | null {
 function readStateMap(stateFile: string): Record<string, ManagedProfile> {
   try {
     const parsed: unknown = JSON.parse(readFileSync(stateFile, 'utf8'));
-    if (!isRecord(parsed)) return {};
+    if (!isRecord(parsed)) {
+      return {};
+    }
     const map: Record<string, ManagedProfile> = {};
     for (const [guildId, entry] of Object.entries(parsed)) {
-      if (!isRecord(entry) || typeof entry.nick !== 'string') continue;
+      if (!isRecord(entry) || typeof entry.nick !== 'string') {
+        continue;
+      }
       map[guildId] = { nick: entry.nick, icon: textOf(entry.icon) ?? null };
     }
     return map;
@@ -124,7 +138,9 @@ function writeManagedProfile(stateFile: string, guildId: string, profile: Manage
 function deleteManagedProfile(stateFile: string, guildId: string): void {
   try {
     const map = readStateMap(stateFile);
-    if (!(guildId in map)) return;
+    if (!(guildId in map)) {
+      return;
+    }
     delete map[guildId];
     mkdirSync(dirname(stateFile), { recursive: true });
     writeFileSync(stateFile, JSON.stringify(map, null, 2), 'utf8');

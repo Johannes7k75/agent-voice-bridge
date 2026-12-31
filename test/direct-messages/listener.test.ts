@@ -22,7 +22,9 @@ function setup(results: (boolean | Error)[], options: Partial<WaitOptions> = {})
     check: async () => {
       checks++;
       const result = results.shift() ?? false;
-      if (result instanceof Error) throw result;
+      if (result instanceof Error) {
+        throw result;
+      }
       return result;
     },
     startListener: (given) => {
@@ -61,7 +63,9 @@ test('a signal during a check is not lost', async () => {
   let checks = 0;
   const delivered = await waitForMessages({
     check: async () => {
-      if (++checks > 1) return true;
+      if (++checks > 1) {
+        return true;
+      }
       handlers?.onSignal();
       return false;
     },
@@ -126,7 +130,9 @@ class FakeClient extends EventEmitter {
   }
 
   async login(): Promise<void> {
-    if (!this.#canLogIn) throw new Error('x');
+    if (!this.#canLogIn) {
+      throw new Error('x');
+    }
   }
 
   async destroy(): Promise<void> {

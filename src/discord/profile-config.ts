@@ -24,9 +24,13 @@ export function readProfileConfig(
   configFile: string | null = defaultConfigFilePath(),
 ): ProfileConfig {
   try {
-    if (configFile?.toLowerCase().endsWith('.json')) return readJson(configFile);
+    if (configFile?.toLowerCase().endsWith('.json')) {
+      return readJson(configFile);
+    }
     const config = readTomlConfig(configFile);
-    if (config) return config.mappings;
+    if (config) {
+      return config.mappings;
+    }
   } catch {
     // Reported by whoever reads the other settings.
   }
@@ -51,10 +55,14 @@ function readJson(path: string | null): ProfileConfig {
 /** Looks up a custom app override by exact id, falling back to case-insensitive matching. */
 export function findAppOverride(config: ProfileConfig, appId: string): ProfileOverride | undefined {
   const { apps } = config;
-  if (Object.hasOwn(apps, appId)) return apps[appId];
+  if (Object.hasOwn(apps, appId)) {
+    return apps[appId];
+  }
   const needle = appId.toLowerCase();
   for (const [key, value] of Object.entries(apps)) {
-    if (key.toLowerCase() === needle) return value;
+    if (key.toLowerCase() === needle) {
+      return value;
+    }
   }
   return undefined;
 }

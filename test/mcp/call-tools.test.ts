@@ -24,7 +24,9 @@ const connects = script(
 );
 
 async function waitFor(condition: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 200 && !condition(); attempt++) await sleep(10);
+  for (let attempt = 0; attempt < 200 && !condition(); attempt++) {
+    await sleep(10);
+  }
   expect(condition()).toBe(true);
 }
 

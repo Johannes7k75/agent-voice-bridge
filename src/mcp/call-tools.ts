@@ -1,6 +1,6 @@
-import { t } from '../i18n.ts';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { t } from '../i18n.ts';
 import { answer, failure } from './answer.ts';
 import type { LongRunning } from './long-running.ts';
 import type { VoiceCall } from './voice-call.ts';
@@ -45,7 +45,9 @@ export function registerCallTools(
         signal.addEventListener('abort', cancel);
         try {
           const isConnected = await call.waitUntilConnected();
-          if (isConnected) return answer(call.status);
+          if (isConnected) {
+            return answer(call.status);
+          }
         } finally {
           // A connected call goes on, even when the task is forgotten.
           signal.removeEventListener('abort', cancel);

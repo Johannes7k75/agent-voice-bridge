@@ -1,4 +1,5 @@
 import { t } from '../i18n.ts';
+
 export type SpeakerNames = ReadonlyMap<string, string>;
 
 const MAX_NAME_LENGTH = 24;

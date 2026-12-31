@@ -10,7 +10,9 @@ const { values } = parseArgs({
 });
 
 if (process.platform !== 'linux') {
-  if (values.json) console.log('[]');
+  if (values.json) {
+    console.log('[]');
+  }
 } else {
   const apps = listActiveApps(await readAudioGraph(2000));
   if (values.json) {

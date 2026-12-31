@@ -1,7 +1,7 @@
-import { language, t } from '../i18n.ts';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { type SpeakerNames, speakerName } from '../config/speaker-names.ts';
+import { language, t } from '../i18n.ts';
 import type { Announcements } from './announcing-mixer.ts';
 import { CHANNELS, FRAME_BYTES, SAMPLE_RATE } from './pcm.ts';
 
@@ -10,8 +10,18 @@ const MAX_ANNOUNCEMENT_FRAMES = 100;
 
 const SPEECH_ARGS = ['-s', '245', '--stdout'];
 const CONVERT_ARGS = [
-  ...['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0'],
-  ...['-f', 's16le', '-ar', String(SAMPLE_RATE), '-ac', String(CHANNELS), 'pipe:1'],
+  '-hide_banner',
+  '-loglevel',
+  'error',
+  '-i',
+  'pipe:0',
+  '-f',
+  's16le',
+  '-ar',
+  String(SAMPLE_RATE),
+  '-ac',
+  String(CHANNELS),
+  'pipe:1',
 ];
 
 /** Creates “Anna spricht.” for every allowed participant, offline and in memory only. */
@@ -64,6 +74,8 @@ async function pipeThrough(program: string, args: string[], input?: Buffer): Pro
   const chunks: Buffer[] = [];
   child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
   const [exitCode] = (await once(child, 'close')) as [number | null];
-  if (exitCode !== 0) throw new Error(`${program}: ${exitCode}`);
+  if (exitCode !== 0) {
+    throw new Error(`${program}: ${exitCode}`);
+  }
   return Buffer.concat(chunks);
 }

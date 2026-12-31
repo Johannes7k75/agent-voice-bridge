@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
 import metadata from '../package.json';
+import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
 
 const name = `${metadata.name}-${metadata.version}-source`;
 const files = [
@@ -25,6 +25,8 @@ const files = [
   'tsconfig.json',
   'requirements.txt',
   '.gitignore',
+  '.oxfmtrc.json',
+  '.oxlintrc.json',
   '.github',
   '.env.example',
   '.env.claude.example',

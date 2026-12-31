@@ -1,7 +1,7 @@
-import { t } from '../i18n.ts';
 import type { BridgeConfig } from '../config/bridge-config.ts';
 import type { Assistant } from '../config/settings-file.ts';
 import { resolveAppIdentity } from '../discord/app-identity.ts';
+import { t } from '../i18n.ts';
 import {
   assertBridgeSinksIsolated,
   listActiveApps,
@@ -9,8 +9,8 @@ import {
   routableAppStreams,
 } from '../pipewire/app-route.ts';
 import { type AudioGraph, type AudioNode, readAudioGraph } from '../pipewire/audio-graph.ts';
-import { type AppSinkPair, sinkDefinitions, sinksFor } from '../pipewire/bridge-sinks.ts';
 import { AudioJournal, type SinkJournal } from '../pipewire/audio-journal.ts';
+import { type AppSinkPair, sinkDefinitions, sinksFor } from '../pipewire/bridge-sinks.ts';
 import { type RoutePlan, applyRoute, isRestorable, restoreRoute } from '../pipewire/route-plan.ts';
 import { VirtualSinks } from '../pipewire/virtual-sinks.ts';
 import type { Report } from '../reporting/events.ts';
@@ -163,7 +163,9 @@ export async function runAppMode(
         t`${displayName} audio routing did not persist. Check whether another audio router is moving its streams.`,
       );
     }
-    if (signal.aborted) return;
+    if (signal.aborted) {
+      return;
+    }
 
     const profile = resolveAppIdentity(options.appId, displayName);
     const { assistant, sinks, profileId } = options;
@@ -177,7 +179,9 @@ export async function runAppMode(
   } finally {
     report({ type: 'phase', phase: 'stopping', text: t`Cleaning up …` });
     await bridge?.stop();
-    if (await restore(plans, displayName, context)) journal.routesRestored();
+    if (await restore(plans, displayName, context)) {
+      journal.routesRestored();
+    }
     await devices.remove();
   }
 }
@@ -204,7 +208,9 @@ async function waitForAppStreams(
       return { displayName: resolveDisplayName(graph, appId) };
     }
     await system.sleep(WAIT_INTERVAL_MS);
-    if (signal.aborted) break;
+    if (signal.aborted) {
+      break;
+    }
     graph = await system.readGraph();
   }
   return null;
@@ -214,7 +220,9 @@ function resolveDisplayName(graph: AudioGraph, appId: string): string {
   const needle = appId.toLowerCase();
   const apps = listActiveApps(graph);
   const exact = apps.find((app) => app.id === appId);
-  if (exact) return exact.name;
+  if (exact) {
+    return exact.name;
+  }
   const fallback = apps.find(
     (app) => app.id.toLowerCase() === needle || app.name.toLowerCase() === needle,
   );
@@ -230,7 +238,9 @@ function verifySettled(
 ): boolean {
   const current = routableAppStreams(graph, appId);
   const existing = current.filter((stream) => tracked.get(stream.id) === stream.serial);
-  if (!existing.length) return false;
+  if (!existing.length) {
+    return false;
+  }
   try {
     const plan = planAppRoute(
       graph,
@@ -263,15 +273,20 @@ async function accompanyApp(
     const graph = await system.readGraph();
     const current = routableAppStreams(graph, appId);
     const currentById = new Map<number, AudioNode>(current.map((stream) => [stream.id, stream]));
-    for (const [id, serial] of [...tracked]) {
-      if (currentById.get(id)?.serial !== serial) tracked.delete(id);
+    for (const [id, serial] of tracked) {
+      if (currentById.get(id)?.serial !== serial) {
+        tracked.delete(id);
+      }
     }
 
     const existing: AudioNode[] = [];
     const added: AudioNode[] = [];
     for (const stream of current) {
-      if (tracked.get(stream.id) === stream.serial) existing.push(stream);
-      else added.push(stream);
+      if (tracked.get(stream.id) === stream.serial) {
+        existing.push(stream);
+      } else {
+        added.push(stream);
+      }
     }
 
     const allCurrentIds = new Set(current.map((stream) => stream.id));
@@ -285,7 +300,9 @@ async function accompanyApp(
       }
       if (ok && added.length) {
         await addRoute(graph, planAppRoute(graph, added, sinks, displayName, allCurrentIds));
-        for (const stream of added) tracked.set(stream.id, stream.serial);
+        for (const stream of added) {
+          tracked.set(stream.id, stream.serial);
+        }
       }
     } catch {
       ok = false;
@@ -314,7 +331,9 @@ async function restore(
   for (const plan of plans.toReversed()) {
     await system.restoreRoute(plan).catch((error: unknown) => problems.add(errorMessage(error)));
   }
-  if (!problems.size) return true;
+  if (!problems.size) {
+    return true;
+  }
   report({
     type: 'message',
     level: 'warning',

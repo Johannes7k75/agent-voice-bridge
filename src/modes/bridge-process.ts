@@ -31,12 +31,18 @@ export function bridgeArguments({ assistant, sinks, profile, profileId }: Bridge
   const args = ['--assistant', assistant];
   args.push('--capture-device', `${sinks.output}.monitor`);
   args.push('--playback-device', sinks.microphone);
-  if (profileId) args.push('--profile', profileId);
+  if (profileId) {
+    args.push('--profile', profileId);
+  }
   if (profile?.useDefault) {
     args.push('--profile-default');
   } else {
-    if (profile?.name) args.push('--profile-name', profile.name);
-    if (profile?.icon) args.push('--profile-icon', profile.icon);
+    if (profile?.name) {
+      args.push('--profile-name', profile.name);
+    }
+    if (profile?.icon) {
+      args.push('--profile-icon', profile.icon);
+    }
   }
   return args;
 }
@@ -67,7 +73,9 @@ export class BridgeProcess implements RunningBridge {
     this.#child.on('message', (message) => this.#forward(message as BridgeEvent, report));
     const reportOutput = (output: Buffer) => {
       const text = output.toString().trim();
-      if (text) report({ type: 'message', level: 'warning', text });
+      if (text) {
+        report({ type: 'message', level: 'warning', text });
+      }
     };
     this.#child.stdout?.on('data', reportOutput);
     this.#child.stderr?.on('data', reportOutput);
@@ -82,11 +90,15 @@ export class BridgeProcess implements RunningBridge {
   }
 
   mute(request: MuteRequest): void {
-    if (!this.#hasExited) this.#child.send(request);
+    if (!this.#hasExited) {
+      this.#child.send(request);
+    }
   }
 
   async stop(): Promise<void> {
-    if (this.#hasExited) return;
+    if (this.#hasExited) {
+      return;
+    }
     this.#child.kill('SIGTERM');
     const timer = setTimeout(() => this.#child.kill('SIGKILL'), STOP_TIMEOUT_MS);
     await this.#exited;

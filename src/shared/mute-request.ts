@@ -29,7 +29,9 @@ export function readMuteRequests(input: Readable, onRequest: (request: MuteReque
     rest = lines.pop() ?? '';
     for (const line of lines) {
       const request = parse(line);
-      if (isMuteRequest(request)) onRequest(request);
+      if (isMuteRequest(request)) {
+        onRequest(request);
+      }
     }
   });
 }

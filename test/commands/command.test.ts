@@ -20,7 +20,9 @@ afterEach(() => {
 /** Starts a command that needs a moment to clean up, like the modes. */
 async function start(...flags: string[]) {
   const command = launch(...flags);
-  while (!existsSync(command.protocolFile)) await sleep(5);
+  while (!existsSync(command.protocolFile)) {
+    await sleep(5);
+  }
   return command;
 }
 

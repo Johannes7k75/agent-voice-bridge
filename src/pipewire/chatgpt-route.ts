@@ -17,7 +17,9 @@ export function findChatGptCall(graph: AudioGraph): AppCall | null {
   const inputs = microphoneStreams(graph);
   const [output] = outputs;
   const [input] = inputs;
-  if (!output || !input || outputs.length !== 1 || inputs.length !== 1) return null;
+  if (!output || !input || outputs.length !== 1 || inputs.length !== 1) {
+    return null;
+  }
   return {
     outputNode: output.id,
     inputNode: input.id,
@@ -121,10 +123,16 @@ export function isChatGptRouteIntact(
 }
 
 function judgeLink(graph: AudioGraph, call: AppCall, link: AudioLink): 'replace' | 'ignore' {
-  if (link.toNode === call.inputNode) return 'replace';
-  if (link.fromNode !== call.outputNode) return 'ignore';
+  if (link.toNode === call.inputNode) {
+    return 'replace';
+  }
+  if (link.fromNode !== call.outputNode) {
+    return 'ignore';
+  }
   const target = graph.node(link.toNode);
-  if (isLevelMeter(target)) return 'ignore';
+  if (isLevelMeter(target)) {
+    return 'ignore';
+  }
   if (target?.mediaClass !== 'Audio/Sink') {
     throw new Error(
       t`An additional tap on the ChatGPT output was detected. Disable screen audio sharing.`,

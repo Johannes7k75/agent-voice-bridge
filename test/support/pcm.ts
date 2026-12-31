@@ -24,5 +24,7 @@ export function firstSample(frame: Buffer | undefined): number | undefined {
 
 /** Calls the action for every 20 ms frame with its number and time. */
 export function everyFrame(count: number, action: (index: number, now: number) => void): void {
-  for (let index = 0; index < count; index++) action(index, index * FRAME_MS);
+  for (let index = 0; index < count; index++) {
+    action(index, index * FRAME_MS);
+  }
 }

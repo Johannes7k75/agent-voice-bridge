@@ -64,8 +64,11 @@ function makeGraph(parts: {
       }),
     );
     ports.push(...stereoPorts([10, 11], 1, 'out'));
-    if (parts.routedToBridge) links.push(link(1, 100, 10, 200), link(1, 100, 11, 201));
-    else links.push(link(1, 102, 10, 204), link(1, 102, 11, 205));
+    if (parts.routedToBridge) {
+      links.push(link(1, 100, 10, 200), link(1, 100, 11, 201));
+    } else {
+      links.push(link(1, 102, 10, 204), link(1, 102, 11, 205));
+    }
     if (parts.tapped) {
       nodes.push(node(80, 'nativecast-mixer', { mediaClass: 'Audio/Sink/Internal' }));
       links.push(link(1, 80, 10, 800));
@@ -80,8 +83,11 @@ function makeGraph(parts: {
       }),
     );
     ports.push(...stereoPorts([12, 13], 2, 'in'));
-    if (parts.routedToBridge) links.push(link(101, 2, 202, 12), link(101, 2, 203, 13));
-    else links.push(link(103, 2, 206, 12), link(103, 2, 207, 13));
+    if (parts.routedToBridge) {
+      links.push(link(101, 2, 202, 12), link(101, 2, 203, 13));
+    } else {
+      links.push(link(103, 2, 206, 12), link(103, 2, 207, 13));
+    }
   }
   if (parts.extraOut) {
     nodes.push(
@@ -92,8 +98,11 @@ function makeGraph(parts: {
       }),
     );
     ports.push(...stereoPorts([14, 15], 3, 'out'));
-    if (parts.extraOutRouted) links.push(link(3, 100, 14, 200), link(3, 100, 15, 201));
-    else links.push(link(3, 102, 14, 204), link(3, 102, 15, 205));
+    if (parts.extraOutRouted) {
+      links.push(link(3, 100, 14, 200), link(3, 100, 15, 201));
+    } else {
+      links.push(link(3, 102, 14, 204), link(3, 102, 15, 205));
+    }
   }
   return graphOf(nodes, ports, links);
 }
@@ -165,7 +174,9 @@ test('attaches new streams mid-call, survives brief stream closure, and restores
     },
     sleep: async (ms) => {
       now += ms;
-      if (now >= 1_200) user.abort();
+      if (now >= 1_200) {
+        user.abort();
+      }
     },
     now: () => now,
   };

@@ -20,7 +20,9 @@ export class FrameClock {
       this.#nextDueAt += FRAME_MS;
     }
     // After a long stall, skip the missed time instead of sending a burst.
-    if (now >= this.#nextDueAt) this.#nextDueAt = now + FRAME_MS;
+    if (now >= this.#nextDueAt) {
+      this.#nextDueAt = now + FRAME_MS;
+    }
     return frames;
   }
 }

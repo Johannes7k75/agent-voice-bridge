@@ -79,8 +79,12 @@ export async function applyRoute(
   plan: RoutePlan,
   system: LinkSystem = realLinkSystem,
 ): Promise<void> {
-  for (const pair of plan.originals) await system.disconnect(pair);
-  for (const pair of plan.missing) await system.connect(pair);
+  for (const pair of plan.originals) {
+    await system.disconnect(pair);
+  }
+  for (const pair of plan.missing) {
+    await system.connect(pair);
+  }
 }
 
 /** What is still to be done to put the app's connections back. */
@@ -94,7 +98,9 @@ export interface RouteRestoration {
  * because the call has ended) is never touched. After a restart of PipeWire no port is the same.
  */
 export function planRestoration(graph: AudioGraph, plan: RoutePlan): RouteRestoration {
-  if (plan.server !== graph.server) return { disconnect: [], connect: [] };
+  if (plan.server !== graph.server) {
+    return { disconnect: [], connect: [] };
+  }
   const stillExists = existingPairs(graph, plan);
   const connected = new Set(graph.links.map((link) => pairKey(link.ports)));
   return {
@@ -106,7 +112,9 @@ export function planRestoration(graph: AudioGraph, plan: RoutePlan): RouteRestor
 /** False once all streams of the plan are closed, so that there is nothing left to put back. */
 export function isRestorable(graph: AudioGraph, plan: RoutePlan): boolean {
   // An incomplete answer says nothing.
-  if (graph.server === undefined) return true;
+  if (graph.server === undefined) {
+    return true;
+  }
   return (
     plan.server === graph.server &&
     [...plan.missing, ...plan.originals].some(existingPairs(graph, plan))
@@ -126,9 +134,15 @@ export async function restoreRoute(
   const restoration = planRestoration(graph, plan);
   let failed = 0;
   const attempt = (change: Promise<void>) => change.catch(() => void failed++);
-  for (const pair of restoration.disconnect) await attempt(system.disconnect(pair));
-  for (const pair of restoration.connect) await attempt(system.connect(pair));
-  if (failed) throw new Error(t`${failed} audio connections could not be restored.`);
+  for (const pair of restoration.disconnect) {
+    await attempt(system.disconnect(pair));
+  }
+  for (const pair of restoration.connect) {
+    await attempt(system.connect(pair));
+  }
+  if (failed) {
+    throw new Error(t`${failed} audio connections could not be restored.`);
+  }
 }
 
 /**

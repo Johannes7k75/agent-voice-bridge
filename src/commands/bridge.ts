@@ -1,11 +1,12 @@
-import { t } from '../i18n.ts';
-// Connects the configured audio devices with the Discord voice channel until it is stopped.
 import { parseArgs } from 'node:util';
 import { type BridgeConfig, loadBridgeConfig } from '../config/bridge-config.ts';
 import type { BotProfile } from '../discord/profile-config.ts';
 import { VoiceBridge } from '../discord/voice-bridge.ts';
+import { t } from '../i18n.ts';
 import { devicesWithoutApp } from '../pipewire/bridge-sinks.ts';
 import { isMuteRequest } from '../shared/mute-request.ts';
+// Connects the configured audio devices with the Discord voice channel until it is stopped.
+import { textOf, withoutUndefined } from '../shared/values.ts';
 import { runCommand } from './command.ts';
 
 const { values } = parseArgs({
@@ -38,26 +39,33 @@ await runCommand({ title: 'Bridge', events: values.events }, async ({ report, si
   if (!isStartedByMode) {
     report({ type: 'check', check: 'consent', text: t`Consent confirmed by all participants` });
   }
-  const profileName = values['profile-name']?.trim();
-  const profileIcon = values['profile-icon']?.trim();
-  const profile: BotProfile | undefined = values['profile-default']
-    ? { useDefault: true }
-    : profileName
-      ? profileIcon
-        ? { name: profileName, icon: profileIcon }
-        : { name: profileName }
-      : undefined;
+  const profile = chosenProfile();
   const bridge = new VoiceBridge({ config, report, ...(profile ? { profile } : {}) });
   signal.addEventListener('abort', () => bridge.stop(t`on request`));
-  if (signal.aborted) bridge.stop(t`on request`);
+  if (signal.aborted) {
+    bridge.stop(t`on request`);
+  }
   onMute((request) => bridge.mute(request));
   process.on('message', (message) => {
-    if (isMuteRequest(message)) bridge.mute(message);
+    if (isMuteRequest(message)) {
+      bridge.mute(message);
+    }
   });
   // Never keep running unattended if the mode that started this process is gone.
   process.on('disconnect', () => bridge.stop(t`mode ended`));
   await bridge.start();
   const exitCode = await bridge.stopped;
-  if (isStartedByMode) process.disconnect?.();
+  if (isStartedByMode) {
+    process.disconnect?.();
+  }
   return exitCode;
 });
+
+/** The look that the starting mode has worked out for its app, if there is one. */
+function chosenProfile(): BotProfile | undefined {
+  if (values['profile-default']) {
+    return { useDefault: true };
+  }
+  const name = textOf(values['profile-name']);
+  return name ? withoutUndefined({ name, icon: textOf(values['profile-icon']) }) : undefined;
+}

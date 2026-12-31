@@ -7,15 +7,3 @@ preload = ["./test/support/setup.ts"]
 
 [install]
 exact = true
-
-[fmt]
-printWidth = 100
-singleQuote = true
-
-[lint]
-typeAware = true
-
-# Stand-ins in tests are often async only because the real function is.
-[[lint.overrides]]
-files = ["test/**"]
-rules = { "@typescript-eslint/require-await" = "off" }

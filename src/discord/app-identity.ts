@@ -54,7 +54,9 @@ export function resolveAppIdentity(
 
   if (override?.icon?.trim()) {
     const customIcon = resolveIconCandidate(override.icon.trim(), iconDirs);
-    if (customIcon) return { name, icon: customIcon };
+    if (customIcon) {
+      return { name, icon: customIcon };
+    }
   }
 
   const candidates = uniqueNonEmpty([
@@ -69,7 +71,9 @@ export function resolveAppIdentity(
 
 /** True when `filePath` is a readable raster image supported by Discord avatars (<= 8 MB). */
 export function isValidAvatarFile(filePath: string): boolean {
-  if (!filePath || !hasAllowedExtension(filePath)) return false;
+  if (!filePath || !hasAllowedExtension(filePath)) {
+    return false;
+  }
   try {
     const stat = statSync(filePath);
     return stat.isFile() && stat.size > 0 && stat.size <= MAX_AVATAR_BYTES;
@@ -79,7 +83,9 @@ export function isValidAvatarFile(filePath: string): boolean {
 }
 
 function defaultApplicationDirs(): string[] {
-  if (process.platform !== 'linux') return [];
+  if (process.platform !== 'linux') {
+    return [];
+  }
   const home = homedir();
   const xdgDataHome = process.env.XDG_DATA_HOME?.trim() || (home ? join(home, '.local/share') : '');
   return uniqueNonEmpty([
@@ -92,7 +98,9 @@ function defaultApplicationDirs(): string[] {
 }
 
 function defaultIconDirs(): string[] {
-  if (process.platform !== 'linux') return [];
+  if (process.platform !== 'linux') {
+    return [];
+  }
   const home = homedir();
   const xdgDataHome = process.env.XDG_DATA_HOME?.trim() || (home ? join(home, '.local/share') : '');
   const bases = uniqueNonEmpty([
@@ -104,7 +112,9 @@ function defaultIconDirs(): string[] {
   ]);
   const dirs: string[] = [];
   for (const base of bases) {
-    for (const size of HICOLOR_SIZES) dirs.push(join(base, size));
+    for (const size of HICOLOR_SIZES) {
+      dirs.push(join(base, size));
+    }
   }
   dirs.push('/usr/share/pixmaps');
   return dirs;
@@ -113,7 +123,9 @@ function defaultIconDirs(): string[] {
 function loadDesktopEntries(dirs: readonly string[]): DesktopEntry[] {
   const entries: DesktopEntry[] = [];
   for (const dir of dirs) {
-    if (!existsSync(dir)) continue;
+    if (!existsSync(dir)) {
+      continue;
+    }
     let files: string[];
     try {
       files = readdirSync(dir);
@@ -121,9 +133,13 @@ function loadDesktopEntries(dirs: readonly string[]): DesktopEntry[] {
       continue;
     }
     for (const fileName of files) {
-      if (!fileName.endsWith('.desktop')) continue;
+      if (!fileName.endsWith('.desktop')) {
+        continue;
+      }
       const entry = parseDesktopFile(join(dir, fileName), fileName);
-      if (entry) entries.push(entry);
+      if (entry) {
+        entries.push(entry);
+      }
     }
   }
   return entries;
@@ -144,25 +160,42 @@ function parseDesktopFile(filePath: string, fileName: string): DesktopEntry | nu
   };
   for (const rawLine of content.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
     if (line.startsWith('[') && line.endsWith(']')) {
-      if (inDesktopEntry) break;
+      if (inDesktopEntry) {
+        break;
+      }
       inDesktopEntry = line === '[Desktop Entry]';
       continue;
     }
-    if (!inDesktopEntry) continue;
+    if (!inDesktopEntry) {
+      continue;
+    }
     const eq = line.indexOf('=');
-    if (eq === -1) continue;
+    if (eq === -1) {
+      continue;
+    }
     const key = line.slice(0, eq).trim();
     const value = line.slice(eq + 1).trim();
-    if (!value) continue;
-    if (key === 'Name') entry.name = value;
-    else if (key === 'Exec') {
+    if (!value) {
+      continue;
+    }
+    if (key === 'Name') {
+      entry.name = value;
+    } else if (key === 'Exec') {
       const execBase = extractExecBase(value);
-      if (execBase) entry.execBase = execBase;
-    } else if (key === 'Icon') entry.icon = value;
-    else if (key === 'StartupWMClass') entry.wmClass = value;
-    else if (key === 'NoDisplay') entry.noDisplay = value.toLowerCase() === 'true';
+      if (execBase) {
+        entry.execBase = execBase;
+      }
+    } else if (key === 'Icon') {
+      entry.icon = value;
+    } else if (key === 'StartupWMClass') {
+      entry.wmClass = value;
+    } else if (key === 'NoDisplay') {
+      entry.noDisplay = value.toLowerCase() === 'true';
+    }
   }
   return entry;
 }
@@ -170,17 +203,23 @@ function parseDesktopFile(filePath: string, fileName: string): DesktopEntry | nu
 function extractExecBase(execValue: string): string | undefined {
   const tokens = tokenizeCommand(execValue);
   let index = 0;
-  if (tokens[index] === 'env') index++;
+  if (tokens[index] === 'env') {
+    index++;
+  }
   while (index < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[index] ?? '')) {
     index++;
   }
   const command = tokens[index];
-  if (!command) return undefined;
+  if (!command) {
+    return undefined;
+  }
   const base = basename(command);
   if (base === 'flatpak' && tokens[index + 1] === 'run') {
     for (let next = index + 2; next < tokens.length; next++) {
       const arg = tokens[next];
-      if (arg && !arg.startsWith('-')) return arg;
+      if (arg && !arg.startsWith('-')) {
+        return arg;
+      }
     }
   }
   return base;
@@ -193,8 +232,11 @@ function tokenizeCommand(value: string): string[] {
   for (let i = 0; i < value.length; i++) {
     const ch = value[i] ?? '';
     if (quote) {
-      if (ch === quote) quote = null;
-      else current += ch;
+      if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
     } else if (ch === '"' || ch === "'") {
       quote = ch;
     } else if (/\s/.test(ch)) {
@@ -206,7 +248,9 @@ function tokenizeCommand(value: string): string[] {
       current += ch;
     }
   }
-  if (current) tokens.push(current);
+  if (current) {
+    tokens.push(current);
+  }
   return tokens;
 }
 
@@ -223,9 +267,11 @@ function findBestDesktopEntry(
   for (const entry of entries) {
     let score = 0;
     const stemLower = entry.stem.toLowerCase();
-    if (entry.execBase?.toLowerCase() === idLower) score = 300;
-    else if (stemLower === idLower || stemLower.endsWith(`.${idLower}`)) score = 200;
-    else if (
+    if (entry.execBase?.toLowerCase() === idLower) {
+      score = 300;
+    } else if (stemLower === idLower || stemLower.endsWith(`.${idLower}`)) {
+      score = 200;
+    } else if (
       entry.wmClass?.toLowerCase() === idLower ||
       entry.name?.toLowerCase() === idLower ||
       (fallbackLower &&
@@ -236,10 +282,18 @@ function findBestDesktopEntry(
     } else if (entry.execBase?.toLowerCase() === withoutSuffix || stemLower === withoutSuffix) {
       score = 50;
     }
-    if (!score) continue;
-    if (!entry.noDisplay) score += 20;
-    if (!entry.fileName.toLowerCase().endsWith('-url-handler.desktop')) score += 10;
-    if (!best || score > best.score) best = { entry, score };
+    if (!score) {
+      continue;
+    }
+    if (!entry.noDisplay) {
+      score += 20;
+    }
+    if (!entry.fileName.toLowerCase().endsWith('-url-handler.desktop')) {
+      score += 10;
+    }
+    if (!best || score > best.score) {
+      best = { entry, score };
+    }
   }
   return best?.entry;
 }
@@ -250,24 +304,32 @@ function findRasterIcon(
 ): string | undefined {
   for (const candidate of candidates) {
     const found = resolveIconCandidate(candidate, iconDirs);
-    if (found) return found;
+    if (found) {
+      return found;
+    }
   }
   return undefined;
 }
 
 function resolveIconCandidate(candidate: string, iconDirs: readonly string[]): string | undefined {
-  if (!candidate) return undefined;
+  if (!candidate) {
+    return undefined;
+  }
   if (isAbsolute(candidate)) {
     return isValidAvatarFile(candidate) ? candidate : undefined;
   }
   for (const dir of iconDirs) {
     if (hasAllowedExtension(candidate)) {
       const exact = join(dir, candidate);
-      if (isValidAvatarFile(exact)) return exact;
+      if (isValidAvatarFile(exact)) {
+        return exact;
+      }
     }
     for (const ext of RASTER_EXTENSIONS) {
       const path = join(dir, `${candidate}${ext}`);
-      if (isValidAvatarFile(path)) return path;
+      if (isValidAvatarFile(path)) {
+        return path;
+      }
     }
   }
   return undefined;
@@ -283,7 +345,9 @@ function uniqueNonEmpty(values: readonly (string | undefined)[]): string[] {
   const result: string[] = [];
   for (const value of values) {
     const trimmed = value?.trim();
-    if (!trimmed || seen.has(trimmed)) continue;
+    if (!trimmed || seen.has(trimmed)) {
+      continue;
+    }
     seen.add(trimmed);
     result.push(trimmed);
   }

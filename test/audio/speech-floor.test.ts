@@ -10,7 +10,9 @@ function holdConversation(floor: SpeechFloor, othersSpeakAt: (now: number) => bo
   const startedAt: number[] = [];
   let stops = 0;
   everyFrame(400, (index, now) => {
-    if (othersSpeakAt(now)) floor.participantSpoke(now);
+    if (othersSpeakAt(now)) {
+      floor.participantSpoke(now);
+    }
     if (index < 50 || (index >= 65 && index < 115)) {
       const frame = constantFrame(index + 1);
       spoken.push(frame);

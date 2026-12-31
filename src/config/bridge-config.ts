@@ -73,7 +73,9 @@ export function parseBridgeConfig(
   settings: Settings,
   assistant: Assistant = 'chatgpt',
 ): BridgeConfig {
-  if (settings.CONSENT_CONFIRMED !== 'yes') throw new Error(CONSENT_MISSING[assistant]);
+  if (settings.CONSENT_CONFIRMED !== 'yes') {
+    throw new Error(CONSENT_MISSING[assistant]);
+  }
   const token = parseBotToken(settings);
   const allowedUserIds = parseAllowedUserIds(settings);
   return {
@@ -131,7 +133,9 @@ export function parseBotToken(settings: Settings): string {
 /** A relative path belongs to the project, a bare name such as `python3` is looked up in PATH. */
 export function pythonProgram(settings: Settings): string {
   const configured = settings.PYTHON?.trim();
-  if (configured) return /[\\/]/.test(configured) ? projectFile(configured) : configured;
+  if (configured) {
+    return /[\\/]/.test(configured) ? projectFile(configured) : configured;
+  }
   return projectFile(
     process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python',
   );
@@ -167,7 +171,9 @@ function isAudioBackend(value: string): value is AudioBackend {
 
 function discordId(setting: string | undefined, problem: string): string {
   const value = setting?.trim() ?? '';
-  if (!DISCORD_ID.test(value)) throw new Error(problem);
+  if (!DISCORD_ID.test(value)) {
+    throw new Error(problem);
+  }
   return value;
 }
 

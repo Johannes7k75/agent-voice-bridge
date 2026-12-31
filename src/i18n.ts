@@ -6,7 +6,9 @@ export type Language = 'en' | 'de';
 
 // Chosen in the settings window, it wins over the environment, also for the programs started here.
 const chosenLanguage = readChosenLanguage();
-if (chosenLanguage) process.env.AGENT_VOICE_BRIDGE_LANGUAGE = chosenLanguage;
+if (chosenLanguage) {
+  process.env.AGENT_VOICE_BRIDGE_LANGUAGE = chosenLanguage;
+}
 
 export function resolveLanguage(value: string | undefined): Language {
   return /^de(?:[-_].*)?$/i.test(value?.trim() ?? '') ? 'de' : 'en';
@@ -25,7 +27,7 @@ export function translate(key: string, values: readonly unknown[], locale: Langu
 }
 
 export function t(parts: TemplateStringsArray, ...values: unknown[]): string {
-  const key = parts.reduce((text, part, index) => text + `{${index - 1}}` + part);
+  const key = parts.reduce((text, part, index) => `${text}{${index - 1}}${part}`);
   return translate(key, values, language());
 }
 

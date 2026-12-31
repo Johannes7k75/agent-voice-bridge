@@ -20,9 +20,13 @@ export function isVoiced(previous: Buffer, frame: Buffer): boolean {
 
   // Every slow signal resembles itself after a tiny shift, so the first decline is left out.
   let shift = 1;
-  while (shift < LONGEST_PERIOD && similarity(signal, shift) > VOICED_SIMILARITY / 2) shift++;
+  while (shift < LONGEST_PERIOD && similarity(signal, shift) > VOICED_SIMILARITY / 2) {
+    shift++;
+  }
   for (shift = Math.max(shift, SHORTEST_PERIOD); shift <= LONGEST_PERIOD; shift++) {
-    if (similarity(signal, shift) >= VOICED_SIMILARITY) return true;
+    if (similarity(signal, shift) >= VOICED_SIMILARITY) {
+      return true;
+    }
   }
   return false;
 }

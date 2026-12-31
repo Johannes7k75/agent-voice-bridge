@@ -1,5 +1,5 @@
-import { t } from '../i18n.ts';
 import type { AudioConfig } from '../config/bridge-config.ts';
+import { t } from '../i18n.ts';
 import { type AudioGraph, isLevelMeter, readAudioGraph } from '../pipewire/audio-graph.ts';
 import {
   BRIDGE_CAPTURE_NODE,
@@ -24,13 +24,21 @@ export function openPipeWireDevices(config: AudioConfig, onFailure: FailureHandl
   const processes = new AudioProcesses(onFailure);
   const captureSink = config.captureDevice.replace(/\.monitor$/, '');
   const capture = processes.startCapture('pw-cat', [
-    ...[...FORMAT, '--record', '--target', captureSink],
-    ...['--properties', streamProperties(BRIDGE_CAPTURE_NODE, { 'stream.capture.sink': true })],
+    ...FORMAT,
+    '--record',
+    '--target',
+    captureSink,
+    '--properties',
+    streamProperties(BRIDGE_CAPTURE_NODE, { 'stream.capture.sink': true }),
     '-',
   ]);
   const playback = processes.startPlayback('pw-cat', [
-    ...[...FORMAT, '--playback', '--target', config.playbackDevice],
-    ...['--properties', playbackProperties()],
+    ...FORMAT,
+    '--playback',
+    '--target',
+    config.playbackDevice,
+    '--properties',
+    playbackProperties(),
     '-',
   ]);
   return {

@@ -1,9 +1,9 @@
-import { t } from '../i18n.ts';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
 import type { Assistant } from '../config/settings-file.ts';
+import { t } from '../i18n.ts';
 import type { BridgeEvent, Phase } from '../reporting/events.ts';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
 import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
@@ -51,7 +51,9 @@ export class VoiceCall {
   }
 
   start(assistant: Assistant, showWindow: boolean): void {
-    if (this.#program) throw new Error(t`A call is already running.`);
+    if (this.#program) {
+      throw new Error(t`A call is already running.`);
+    }
     this.#checkSettings(assistant);
     this.#status = { ...idle(t`Starting …`), phase: 'starting' };
 
@@ -71,13 +73,17 @@ export class VoiceCall {
     const errorOutput: string[] = [];
     createInterface({ input: child.stderr }).on('line', (line) => {
       errorOutput.push(line);
-      if (errorOutput.length > KEPT_PROBLEMS) errorOutput.shift();
+      if (errorOutput.length > KEPT_PROBLEMS) {
+        errorOutput.shift();
+      }
     });
     this.#ended = new Promise((resolve) => {
       child.on('error', (error) => this.#addProblem(error.message));
       child.on('close', (code) => {
         this.#program = null;
-        if (code !== 0 && !this.#status.problems.length) errorOutput.forEach(this.#addProblem);
+        if (code !== 0 && !this.#status.problems.length) {
+          errorOutput.forEach(this.#addProblem);
+        }
         this.#status = { ...this.#status, phase: 'stopped', participants: [] };
         this.#onChange();
         resolve();
@@ -103,13 +109,17 @@ export class VoiceCall {
 
   #read(line: string): void {
     const event = parseEvent(line);
-    if (!event) return this.#addProblem(line);
+    if (!event) {
+      return this.#addProblem(line);
+    }
     switch (event.type) {
       case 'phase':
         this.#status = { ...this.#status, phase: event.phase, text: event.text };
         break;
       case 'message':
-        if (event.level !== 'info') this.#addProblem(event.text);
+        if (event.level !== 'info') {
+          this.#addProblem(event.text);
+        }
         break;
       case 'voices': {
         const participants = event.participants.map(({ name }) => name);
@@ -121,7 +131,9 @@ export class VoiceCall {
   }
 
   readonly #addProblem = (text: string): void => {
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      return;
+    }
     const problems = [...this.#status.problems, text.trim()].slice(-KEPT_PROBLEMS);
     this.#status = { ...this.#status, problems };
   };
@@ -134,7 +146,9 @@ function idle(text: string): VoiceCallStatus {
 /** The window shows the call to the user. Without a built window or a screen it runs unseen. */
 function chooseCommand(assistant: Assistant, showWindow: boolean): string[] {
   const window = projectFile(WINDOW);
-  if (showWindow && hasScreen() && existsSync(window)) return [window, '--remote', assistant];
+  if (showWindow && hasScreen() && existsSync(window)) {
+    return [window, '--remote', assistant];
+  }
   return [process.execPath, projectFile(MODES[assistant]), '--events'];
 }
 

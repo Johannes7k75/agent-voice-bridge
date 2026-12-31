@@ -88,7 +88,9 @@ export function createDiscordCall(
   ): Promise<T> => {
     for (let attempt = 1; ; attempt++) {
       const answer = await send(method, path, body);
-      if (answer?.response.ok && answer.data) return answer.data as T;
+      if (answer?.response.ok && answer.data) {
+        return answer.data as T;
+      }
 
       const status = answer?.response.status;
       const problem = answer?.data as ApiProblem | null | undefined;
@@ -113,6 +115,8 @@ export function createDiscordCall(
 }
 
 function describe(status: number | undefined, problem: ApiProblem | null | undefined): string {
-  if (status === undefined) return t`no connection`;
+  if (status === undefined) {
+    return t`no connection`;
+  }
   return problem?.message ? `HTTP ${status}, ${problem.message}` : `HTTP ${status}`;
 }

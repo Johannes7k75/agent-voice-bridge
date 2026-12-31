@@ -29,7 +29,9 @@ export const discordVoiceLink: VoiceLink = {
     const abort = () => giveUp.abort();
     const timer = setTimeout(abort, READY_TIMEOUT_MS);
     signal.addEventListener('abort', abort);
-    if (signal.aborted) abort();
+    if (signal.aborted) {
+      abort();
+    }
     try {
       await entersState(connection, VoiceConnectionStatus.Ready, giveUp.signal);
     } finally {

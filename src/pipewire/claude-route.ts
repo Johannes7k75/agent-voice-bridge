@@ -34,8 +34,12 @@ export function findClaudeCall(graph: AudioGraph): AppCall | null {
   const input = running.find(
     (node) => node.mediaClass === 'Stream/Input/Audio' && node.mediaName === 'RecordStream',
   );
-  if (running.length !== 2 || !output || !input) return null;
-  if (output.serial == null || input.serial == null) return null;
+  if (running.length !== 2 || !output || !input) {
+    return null;
+  }
+  if (output.serial == null || input.serial == null) {
+    return null;
+  }
   return {
     outputNode: output.id,
     inputNode: input.id,
@@ -64,7 +68,9 @@ export function planClaudeRoute(graph: AudioGraph, call: AppCall, names: AppSink
     [microphoneSink.left, microphone.left],
   ];
   // Chromium sometimes opens a mono microphone; the left side is enough for speech.
-  if (!microphone.isMono) desired.push([microphoneSink.right, microphone.right]);
+  if (!microphone.isMono) {
+    desired.push([microphoneSink.right, microphone.right]);
+  }
   return createRoutePlan(graph, desired, (link) => judgeLink(graph, call, sinks, link));
 }
 
@@ -90,7 +96,9 @@ export function isClaudeRouteIntact(
       node.running,
   );
   const others = streams.filter((node) => node.running && node !== output && node !== input);
-  if (!output || !input || others.length) return false;
+  if (!output || !input || others.length) {
+    return false;
+  }
   try {
     return isFulfilled(planClaudeRoute(graph, call, names), plan);
   } catch {
@@ -114,7 +122,9 @@ function channelPorts(graph: AudioGraph, nodeId: number, direction: 'in' | 'out'
   if (ports.length === 2 && left !== undefined && right !== undefined) {
     return { left, right, isMono: false };
   }
-  if (ports.length === 1 && mono !== undefined) return { left: mono, right: mono, isMono: true };
+  if (ports.length === 1 && mono !== undefined) {
+    return { left: mono, right: mono, isMono: true };
+  }
   const found = [...byChannel.keys()].join(',');
   throw new Error(t`Unknown audio channels on node ${nodeId} (${found}). No routing was changed.`);
 }
@@ -130,7 +140,9 @@ function judgeLink(
   const isMeter = isLevelMeter(to);
 
   if (link.fromNode === call.outputNode) {
-    if (isMeter) return 'ignore';
+    if (isMeter) {
+      return 'ignore';
+    }
     if (
       to?.mediaClass !== 'Audio/Sink' ||
       to.id === sinks.output ||
@@ -158,8 +170,9 @@ function judgeLink(
   if (link.fromNode === sinks.output && !isMeter && to?.name !== BRIDGE_CAPTURE_NODE) {
     throw new Error(t`Additional tap on ${sinks.names.output}.`);
   }
-  if (link.toNode === sinks.output)
+  if (link.toNode === sinks.output) {
     throw new Error(t`Unrelated audio routed to ${sinks.names.output}.`);
+  }
   if (link.fromNode === sinks.microphone && !isMeter) {
     throw new Error(t`Additional tap on ${sinks.names.microphone}.`);
   }

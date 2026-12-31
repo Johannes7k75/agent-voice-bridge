@@ -21,7 +21,9 @@ try {
   const search = values.repair ? repairLeftovers : findLeftovers;
   const result = process.platform === 'linux' ? await search() : NOTHING;
   console.log(describeLeftovers(result));
-  if ('problem' in result) process.exitCode = 1;
+  if ('problem' in result) {
+    process.exitCode = 1;
+  }
 } catch (error) {
   console.log(describeLeftovers({ ...NOTHING, problem: errorMessage(error) }));
   process.exitCode = 1;

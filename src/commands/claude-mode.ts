@@ -1,8 +1,8 @@
-import { t } from '../i18n.ts';
 // Accompanies one voice call of Claude Desktop and connects it with Discord.
 // With --probe it only shows which audio streams Claude Desktop has.
 import { parseArgs } from 'node:util';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
+import { t } from '../i18n.ts';
 import { runCallMode } from '../modes/call-mode.ts';
 import {
   assertClaudeModePossible,

@@ -56,9 +56,15 @@ export class FakeClient extends EventEmitter {
   readonly members = {
     me: this.member,
     editMe: async ({ nick, avatar }: { nick?: string | null; avatar?: string | null }) => {
-      if (!this.mayEditItself) throw new Error('Missing Permissions');
-      if (nick !== undefined) this.member.nickname = nick;
-      if (avatar !== undefined) this.member.avatar = avatar;
+      if (!this.mayEditItself) {
+        throw new Error('Missing Permissions');
+      }
+      if (nick !== undefined) {
+        this.member.nickname = nick;
+      }
+      if (avatar !== undefined) {
+        this.member.avatar = avatar;
+      }
     },
   };
   readonly channel = {
@@ -74,8 +80,12 @@ export class FakeClient extends EventEmitter {
   loginNeverEnds = false;
 
   async login(): Promise<void> {
-    if (this.loginError) throw this.loginError;
-    if (this.loginNeverEnds) return new Promise(() => {});
+    if (this.loginError) {
+      throw this.loginError;
+    }
+    if (this.loginNeverEnds) {
+      return new Promise(() => {});
+    }
     this.emit('clientReady', this);
   }
 
@@ -86,8 +96,11 @@ export class FakeClient extends EventEmitter {
   /** Somebody joins, leaves or changes the channel. */
   move(userId: string, to: string | null): void {
     const from = this.channel.members.has(userId) ? this.channel.id : null;
-    if (to === this.channel.id) this.channel.members.set(userId, {});
-    else this.channel.members.delete(userId);
+    if (to === this.channel.id) {
+      this.channel.members.set(userId, {});
+    } else {
+      this.channel.members.delete(userId);
+    }
     this.emit('voiceStateUpdate', { channelId: from }, { id: userId, channelId: to });
   }
 

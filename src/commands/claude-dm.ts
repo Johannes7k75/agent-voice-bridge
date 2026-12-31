@@ -1,4 +1,3 @@
-import { t } from '../i18n.ts';
 // Lets Claude read direct messages to its bot and answer their author with a status.
 // Standard output holds nothing but the messages, one JSON line each.
 import { parseArgs } from 'node:util';
@@ -6,6 +5,7 @@ import { loadDirectMessageConfig } from '../direct-messages/config.ts';
 import type { DirectMessages, IncomingMessage } from '../direct-messages/direct-messages.ts';
 import { listenForMessages, waitForMessages } from '../direct-messages/listener.ts';
 import { openDirectMessages } from '../direct-messages/open.ts';
+import { t } from '../i18n.ts';
 import { errorMessage } from '../shared/errors.ts';
 
 const USAGE = t`Usage: bun src/commands/claude-dm.ts COMMAND
@@ -37,11 +37,17 @@ async function main(): Promise<void> {
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
-  if (values.help) return console.log(USAGE);
+  if (values.help) {
+    return console.log(USAGE);
+  }
 
   const [command, ...rest] = positionals;
-  if (command === 'check' && !rest.length) return check();
-  if (command === 'wait' && !rest.length) return wait(parseTimeout(values.timeout));
+  if (command === 'check' && !rest.length) {
+    return check();
+  }
+  if (command === 'wait' && !rest.length) {
+    return wait(parseTimeout(values.timeout));
+  }
   const [messageId, status, ...note] = rest;
   if (command === 'status' && messageId && status) {
     return sendStatus(messageId, status, note.join(' '));
@@ -52,7 +58,9 @@ async function main(): Promise<void> {
 
 async function check(): Promise<void> {
   const messages = openDirectMessages(loadDirectMessageConfig());
-  if (!(await messages.check(print))) console.error(NOTHING_NEW);
+  if (!(await messages.check(print))) {
+    console.error(NOTHING_NEW);
+  }
 }
 
 async function wait(timeoutMinutes: number): Promise<void> {
@@ -63,7 +71,9 @@ async function wait(timeoutMinutes: number): Promise<void> {
     startListener: (handlers) => listenForMessages(config.token, handlers),
     timeoutMs: timeoutMinutes * 60_000,
   });
-  if (!delivered) console.error(NOTHING_NEW);
+  if (!delivered) {
+    console.error(NOTHING_NEW);
+  }
 }
 
 /** Tells whether anything was printed, even if the check failed afterwards. */
@@ -75,7 +85,9 @@ async function checkOnce(messages: DirectMessages): Promise<boolean> {
       printed++;
     });
   } catch (error) {
-    if (!printed) throw error;
+    if (!printed) {
+      throw error;
+    }
   }
   return printed > 0;
 }
@@ -88,7 +100,9 @@ async function sendStatus(messageId: string, status: string, note: string): Prom
 
 function parseTimeout(value: string): number {
   const minutes = Number(value);
-  if (minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES) return minutes;
+  if (minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES) {
+    return minutes;
+  }
   throw new Error(t`--timeout must be greater than 0 and at most 1440 minutes.`);
 }
 

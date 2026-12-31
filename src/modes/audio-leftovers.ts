@@ -85,11 +85,15 @@ export async function repairLeftovers(system = realSystem()): Promise<RepairResu
   return system.withLock(async () => {
     const journals = readAbandonedJournals(system.place);
     const found = await count(journals, system);
-    if (await isOtherBridgeRunning(system)) return { ...found, busy: true, repaired: false };
+    if (await isOtherBridgeRunning(system)) {
+      return { ...found, busy: true, repaired: false };
+    }
     const problems: string[] = [];
     for (const journal of journals) {
       const journalProblems = await undo(journal, system);
-      if (!journalProblems.length) rmSync(journal.path, { force: true });
+      if (!journalProblems.length) {
+        rmSync(journal.path, { force: true });
+      }
       problems.push(...journalProblems);
     }
     return {
@@ -146,11 +150,15 @@ async function count(
     for (const { content } of journals) {
       for (const sink of content?.sinks ?? []) {
         const moduleId = findOwnModule(sink, graph, modules);
-        if (moduleId) devices.add(moduleId);
+        if (moduleId) {
+          devices.add(moduleId);
+        }
       }
       for (const plan of content?.routes ?? []) {
         const { disconnect, connect } = planRestoration(graph, withoutMovedStreams(graph, plan));
-        for (const pair of [...disconnect, ...connect]) links.add(pair.join(':'));
+        for (const pair of [...disconnect, ...connect]) {
+          links.add(pair.join(':'));
+        }
       }
     }
   }
@@ -170,7 +178,9 @@ async function undo({ content }: AbandonedJournal, system: LeftoverSystem): Prom
   for (const sink of content?.sinks.toReversed() ?? []) {
     const { graph, modules } = await readState(system);
     const moduleId = findOwnModule(sink, graph, modules);
-    if (moduleId) await attempt(system.pactl('unload-module', moduleId));
+    if (moduleId) {
+      await attempt(system.pactl('unload-module', moduleId));
+    }
   }
   return problems;
 }
@@ -180,7 +190,9 @@ async function readState(
 ): Promise<{ graph: AudioGraph; modules: NullSinkModule[] }> {
   const graph = await system.readGraph();
   // An empty answer must not look as if everything was gone already.
-  if (graph.server === undefined) throw new Error(t`PipeWire did not describe itself completely.`);
+  if (graph.server === undefined) {
+    throw new Error(t`PipeWire did not describe itself completely.`);
+  }
   return { graph, modules: await listNullSinks(system) };
 }
 
@@ -205,7 +217,9 @@ export async function withRepairLock<T>(
   const deadline = Date.now() + timeoutMs;
   let lock = await tryListen(path);
   while (!lock) {
-    if (Date.now() >= deadline) throw new Error(t`Another cleanup is still running.`);
+    if (Date.now() >= deadline) {
+      throw new Error(t`Another cleanup is still running.`);
+    }
     await sleep(LOCK_INTERVAL_MS);
     lock = await tryListen(path);
   }
@@ -221,8 +235,11 @@ function tryListen(path: string): Promise<Server | null> {
   return new Promise((resolve, reject) => {
     const server = createServer((socket) => socket.destroy());
     server.once('error', (error: NodeJS.ErrnoException) => {
-      if (error.code === 'EADDRINUSE') resolve(null);
-      else reject(error);
+      if (error.code === 'EADDRINUSE') {
+        resolve(null);
+      } else {
+        reject(error);
+      }
     });
     server.listen({ path }, () => resolve(server));
   });

@@ -56,7 +56,9 @@ test.each([true, false])(
     const assistantTalking = true;
     const passed = gate.next(first, assistantTalking, 0);
     passed.push(...speak(gate, 14, { from: 20, assistantTalking }));
-    if (packetsInGap) passed.push(...speak(gate, 6, { from: 300, loud: false, assistantTalking }));
+    if (packetsInGap) {
+      passed.push(...speak(gate, 6, { from: 300, loud: false, assistantTalking }));
+    }
     passed.push(...speak(gate, 15, { from: packetsInGap ? 420 : 550, assistantTalking }));
 
     expect(passed[0]).toBe(first);

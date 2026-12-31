@@ -134,7 +134,9 @@ export class PretendAudio {
 
   removeModule(id: string): void {
     const module = this.#modules.find((entry) => entry.id === id);
-    if (!module) throw new Error('No such entity');
+    if (!module) {
+      throw new Error('No such entity');
+    }
     this.#modules = this.#modules.filter((entry) => entry !== module);
     this.removeNode(module.nodeId);
   }
@@ -166,16 +168,22 @@ export class PretendAudio {
     if (command === 'load-module') {
       const argument = args.slice(2).join(' ');
       return this.#change(`load ${argument}`, () => {
-        if (this.failingLoad === 'before') throw new Error('load failed');
+        if (this.failingLoad === 'before') {
+          throw new Error('load failed');
+        }
         const id = this.addNullSink(argument);
-        if (this.failingLoad === 'after') throw new Error('load failed');
+        if (this.failingLoad === 'after') {
+          throw new Error('load failed');
+        }
         return `${id}\n`;
       });
     }
     if (command === 'unload-module') {
       return this.#change(`unload ${value}`, () => (this.removeModule(value), ''));
     }
-    if (command !== 'list') return 'default';
+    if (command !== 'list') {
+      return 'default';
+    }
     const other = '1\tlibpipewire-module-rt\t{\n            nice.level    = -11\n        }\t\n';
     return (
       other + this.#modules.map((m) => `${m.id}\tmodule-null-sink\t${m.argument}\t\n`).join('')
@@ -192,10 +200,16 @@ export class PretendAudio {
     await this.#stopIfDead();
     this.changes.push(description);
     const crash = this.crashAt?.change === this.changes.length ? this.crashAt.when : undefined;
-    if (crash === 'before') await this.#die();
-    if (this.failing.has(description)) throw new Error(`${description} failed`);
+    if (crash === 'before') {
+      await this.#die();
+    }
+    if (this.failing.has(description)) {
+      throw new Error(`${description} failed`);
+    }
     const result = make();
-    if (crash === 'after') await this.#die();
+    if (crash === 'after') {
+      await this.#die();
+    }
     return result;
   }
 

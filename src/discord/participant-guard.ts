@@ -35,13 +35,19 @@ export class ParticipantGuard {
 
   judge({ userId, from, to }: ChannelMove): MoveVerdict {
     const isHere = to === this.#channelId;
-    if (userId === this.#ownId) return isHere ? 'irrelevant' : 'bot-moved';
-    if (isHere) return this.#isStranger(userId) ? 'stranger-joined' : 'irrelevant';
+    if (userId === this.#ownId) {
+      return isHere ? 'irrelevant' : 'bot-moved';
+    }
+    if (isHere) {
+      return this.#isStranger(userId) ? 'stranger-joined' : 'irrelevant';
+    }
     return from === this.#channelId ? 'participant-left' : 'irrelevant';
   }
 
   #isStranger(userId: string): boolean {
-    if (this.#ignoresStrangers) return false;
+    if (this.#ignoresStrangers) {
+      return false;
+    }
     return userId !== this.#ownId && !this.#allowedIds.has(userId);
   }
 }

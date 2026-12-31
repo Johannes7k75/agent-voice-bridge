@@ -38,7 +38,9 @@ function setup(
   ignoresStrangers = false,
 ) {
   const client = new FakeClient();
-  for (const userId of present) client.channel.members.set(userId, {});
+  for (const userId of present) {
+    client.channel.members.set(userId, {});
+  }
   const link = new FakeVoiceLink();
   const devices = new FakeDevices();
   const log = new EventLog();
@@ -87,8 +89,12 @@ test('a stopped bridge cannot log in afterwards', async () => {
 
 function expectStopped({ client, link, devices, log }: ReturnType<typeof setup>): void {
   expect(client.isDestroyed).toBe(true);
-  if (link.joins) expect(link.connection.state.status).toBe('destroyed');
-  if (devices.isOpen) expect(devices.isClosed).toBe(true);
+  if (link.joins) {
+    expect(link.connection.state.status).toBe('destroyed');
+  }
+  if (devices.isOpen) {
+    expect(devices.isClosed).toBe(true);
+  }
   expect(log.phases().at(-1)).toBe('stopped');
 }
 
@@ -182,7 +188,9 @@ test('no audio is forwarded in any direction before the routes are verified', as
   parts.link.ready.resolve();
   await sleep(5);
   expect(parts.devices.isOpen).toBe(true);
-  for (let index = 0; index < 20; index++) parts.devices.capture.write(tone(5000));
+  for (let index = 0; index < 20; index++) {
+    parts.devices.capture.write(tone(5000));
+  }
   await sleep(60);
   expect(parts.log.phases()).toEqual(['connecting']);
   expect(parts.link.connection.player).toBeNull();

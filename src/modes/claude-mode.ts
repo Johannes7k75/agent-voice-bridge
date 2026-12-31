@@ -1,6 +1,12 @@
-import { t } from '../i18n.ts';
 import type { BridgeConfig } from '../config/bridge-config.ts';
+import { t } from '../i18n.ts';
 import type { AudioGraph } from '../pipewire/audio-graph.ts';
+import {
+  type AppSinkPair,
+  areNamedAfterApp,
+  sinkDefinitions,
+  sinksFor,
+} from '../pipewire/bridge-sinks.ts';
 import {
   claudeStreams,
   findClaudeCall,
@@ -8,12 +14,6 @@ import {
   planClaudeRoute,
 } from '../pipewire/claude-route.ts';
 import type { AppCall, RoutePlan } from '../pipewire/route-plan.ts';
-import {
-  type AppSinkPair,
-  areNamedAfterApp,
-  sinkDefinitions,
-  sinksFor,
-} from '../pipewire/bridge-sinks.ts';
 import { VirtualSinks } from '../pipewire/virtual-sinks.ts';
 import { type CallMode, isSameCall } from './call-mode.ts';
 

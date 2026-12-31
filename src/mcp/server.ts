@@ -1,6 +1,6 @@
-import { t } from '../i18n.ts';
 import { McpServer } from '@modelcontextprotocol/server';
 import type { SkillsExtension } from '@modelcontextprotocol/server/ext/skills';
+import { t } from '../i18n.ts';
 import { registerCallTools } from './call-tools.ts';
 import type { LongRunning } from './long-running.ts';
 import { type MessageToolsOptions, registerMessageTools } from './message-tools.ts';

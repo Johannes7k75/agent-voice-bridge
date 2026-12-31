@@ -1,6 +1,6 @@
-import { t } from '../i18n.ts';
 import { type ChildProcess, type ChildProcessByStdio, spawn } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
+import { t } from '../i18n.ts';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
 import type { FailureHandler } from './audio-devices.ts';
 
@@ -32,7 +32,9 @@ export class AudioProcesses {
   }
 
   fail(reason: string): void {
-    if (!this.#closed) this.#onFailure(reason);
+    if (!this.#closed) {
+      this.#onFailure(reason);
+    }
   }
 
   close(): void {

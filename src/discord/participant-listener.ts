@@ -73,19 +73,27 @@ export class ParticipantListener {
   close(): void {
     clearInterval(this.#refreshTimer);
     this.#source.speaking.off('start', this.#subscribeIfPresent);
-    for (const unsubscribe of [...this.#subscriptions.values()]) unsubscribe();
+    for (const unsubscribe of this.#subscriptions.values()) {
+      unsubscribe();
+    }
   }
 
   #refresh(): void {
-    for (const userId of this.#presentIds()) this.#subscribe(userId);
+    for (const userId of this.#presentIds()) {
+      this.#subscribe(userId);
+    }
   }
 
   readonly #subscribeIfPresent = (userId: string): void => {
-    if ([...this.#presentIds()].includes(userId)) this.#subscribe(userId);
+    if ([...this.#presentIds()].includes(userId)) {
+      this.#subscribe(userId);
+    }
   };
 
   #subscribe(userId: string): void {
-    if (!this.#mixer.accepts(userId) || this.#subscriptions.has(userId)) return;
+    if (!this.#mixer.accepts(userId) || this.#subscriptions.has(userId)) {
+      return;
+    }
     const counters = this.#countersOf(userId);
     try {
       this.#receive(userId, counters);
@@ -106,14 +114,18 @@ export class ParticipantListener {
     const gate = new ParticipantGate(this.#bargeIn);
 
     const unsubscribe = () => {
-      if (this.#subscriptions.get(userId) !== unsubscribe) return;
+      if (this.#subscriptions.get(userId) !== unsubscribe) {
+        return;
+      }
       this.#subscriptions.delete(userId);
       packets.unpipe(decoder);
       packets.destroy();
       decoder.destroy();
     };
     const unsubscribeAfterError = () => {
-      if (this.#subscriptions.get(userId) === unsubscribe) counters.errors++;
+      if (this.#subscriptions.get(userId) === unsubscribe) {
+        counters.errors++;
+      }
       unsubscribe();
     };
     this.#subscriptions.set(userId, unsubscribe);
@@ -123,8 +135,12 @@ export class ParticipantListener {
     decoder.on('error', unsubscribeAfterError);
     decoder.on('end', unsubscribe);
     decoder.on('data', (pcm: Buffer) => {
-      if (this.#subscriptions.get(userId) !== unsubscribe) return;
-      for (const frame of wholeFrames(pcm)) this.#handleFrame(userId, frame, gate, counters);
+      if (this.#subscriptions.get(userId) !== unsubscribe) {
+        return;
+      }
+      for (const frame of wholeFrames(pcm)) {
+        this.#handleFrame(userId, frame, gate, counters);
+      }
     });
     packets.pipe(decoder);
   }
@@ -136,12 +152,18 @@ export class ParticipantListener {
     counters: ReceiveCounters,
   ): void {
     counters.decoded++;
-    if (this.#isMuted(userId)) return this.#onFrame(userId, frame, false);
+    if (this.#isMuted(userId)) {
+      return this.#onFrame(userId, frame, false);
+    }
     const confirmed = gate.next(frame, this.#floor.isAssistantTalking());
     this.#onFrame(userId, frame, confirmed.length > 0);
-    if (confirmed.length) this.#floor.participantSpoke();
+    if (confirmed.length) {
+      this.#floor.participantSpoke();
+    }
     for (const speech of confirmed) {
-      if (this.#mixer.push(userId, speech)) counters.forwarded++;
+      if (this.#mixer.push(userId, speech)) {
+        counters.forwarded++;
+      }
     }
   }
 

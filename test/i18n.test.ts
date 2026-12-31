@@ -7,10 +7,12 @@ import { resolveLanguage, translate } from '../src/i18n.ts';
 import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
 
 test('English is the default; German accepts regional locale names', () => {
-  for (const value of [undefined, '', 'en', 'fr', 'debug'])
+  for (const value of [undefined, '', 'en', 'fr', 'debug']) {
     expect(resolveLanguage(value)).toBe('en');
-  for (const value of ['de', 'DE', 'de-DE', 'de_DE.UTF-8', ' de '])
+  }
+  for (const value of ['de', 'DE', 'de-DE', 'de_DE.UTF-8', ' de ']) {
     expect(resolveLanguage(value)).toBe('de');
+  }
   expect(translate('Unknown key', [], 'de')).toBe('Unknown key');
   expect(translate('Ready', [], 'en')).toBe('Ready');
   expect(translate('Ready', [], 'de')).toBe('Bereit');

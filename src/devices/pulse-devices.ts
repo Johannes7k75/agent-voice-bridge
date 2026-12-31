@@ -1,12 +1,16 @@
-import { t } from '../i18n.ts';
 import type { AudioConfig } from '../config/bridge-config.ts';
+import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
 import type { AudioDevices, FailureHandler } from './audio-devices.ts';
 import { AudioProcesses } from './audio-processes.ts';
 import { guardRoute } from './route-guard.ts';
 
 const FORMAT = [
-  ...['--raw', '--rate=48000', '--channels=2', '--format=s16le', '--latency-msec=40'],
+  '--raw',
+  '--rate=48000',
+  '--channels=2',
+  '--format=s16le',
+  '--latency-msec=40',
   '--client-name=DotVoiceBridge',
 ];
 
@@ -75,7 +79,9 @@ export function openPulseDevices(config: AudioConfig, onFailure: FailureHandler)
         return correct.every(Boolean);
       },
       repair: async () => {
-        for (const placement of placements) await placement.repair();
+        for (const placement of placements) {
+          await placement.repair();
+        }
       },
       messages: MESSAGES,
     }),
@@ -104,19 +110,27 @@ class StreamPlacement {
       listPulse(this.#kind.devices),
     ]);
     const device = devices.find(({ name }) => name === this.#deviceName);
-    if (!device) throw new Error(t`Target device missing: ${this.#deviceName}`);
+    if (!device) {
+      throw new Error(t`Target device missing: ${this.#deviceName}`);
+    }
     const stream = streams.find(
       ({ properties }) =>
         String(properties?.['application.process.id']) === String(this.#processId),
     );
-    if (!stream) return false;
-    if (this.#kind.deviceOf(stream) === device.index) return true;
+    if (!stream) {
+      return false;
+    }
+    if (this.#kind.deviceOf(stream) === device.index) {
+      return true;
+    }
     this.#misplacedStream = stream.index;
     return false;
   }
 
   async repair(): Promise<void> {
-    if (this.#misplacedStream === null) return;
+    if (this.#misplacedStream === null) {
+      return;
+    }
     const streamId = String(this.#misplacedStream);
     await runProgram(
       'pactl',

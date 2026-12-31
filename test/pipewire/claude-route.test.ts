@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
+import { appSinks } from '../../src/pipewire/bridge-sinks.ts';
 import {
   claudeStreams,
   findClaudeCall,
   isClaudeRouteIntact,
   planClaudeRoute,
 } from '../../src/pipewire/claude-route.ts';
-import { appSinks } from '../../src/pipewire/bridge-sinks.ts';
 import type { AppCall } from '../../src/pipewire/route-plan.ts';
 import {
   client,

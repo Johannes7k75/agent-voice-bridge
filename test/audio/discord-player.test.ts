@@ -44,7 +44,9 @@ test('the installed libraries include DAVE and Opus, and Opus works', async () =
 test('the player goes idle once the speech has ended', async () => {
   const player = createPlayer();
   const source = new Readable({ read() {} });
-  for (let index = 0; index < 6; index++) source.push(tone());
+  for (let index = 0; index < 6; index++) {
+    source.push(tone());
+  }
   player.play(createAudioResource(source, { inputType: StreamType.Raw }));
   await entersState(player, AudioPlayerStatus.Playing, 3000);
   source.push(null);
@@ -61,19 +63,29 @@ test('a pause between sentences and interjections stay within one stream', async
   let idles = 0;
   let lostStreams = 0;
   player.on('stateChange', (_, state) => {
-    if (state.status !== AudioPlayerStatus.Idle) return;
+    if (state.status !== AudioPlayerStatus.Idle) {
+      return;
+    }
     idles++;
-    if (source) lostStreams++;
+    if (source) {
+      lostStreams++;
+    }
   });
 
   const tick = (index: number, now: number) => {
-    if (index % 10 === 0) floor.participantSpoke(now);
-    if (index < 30 || (index >= 45 && index < 75)) floor.assistantSpoke([tone()], now);
+    if (index % 10 === 0) {
+      floor.participantSpoke(now);
+    }
+    if (index < 30 || (index >= 45 && index < 75)) {
+      floor.assistantSpoke([tone()], now);
+    }
     const decision = floor.next(now);
     if (decision.action === 'start') {
       starts++;
       source = new Readable({ read() {} });
-      for (const frame of decision.frames) source.push(frame);
+      for (const frame of decision.frames) {
+        source.push(frame);
+      }
       player.play(createAudioResource(source, { inputType: StreamType.Raw }));
     } else if (decision.action === 'send') {
       source?.push(decision.frame);
@@ -86,7 +98,9 @@ test('a pause between sentences and interjections stay within one stream', async
   // depend on wall-clock timing, which drifts under load (e.g. on CI) and used to flake this test.
   let index = 1;
   for (let now = 0; index <= 140; now += 10) {
-    for (let due = clock.framesDue(now); due > 0; due--) tick(index++, now);
+    for (let due = clock.framesDue(now); due > 0; due--) {
+      tick(index++, now);
+    }
   }
   // The player still consumes the buffered audio in real time; wait for it to finish. The generous
   // timeout keeps this stable on slow or busy machines (CI), where playback stretches.

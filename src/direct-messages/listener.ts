@@ -26,10 +26,14 @@ export function listenForMessages(
 ): () => Promise<void> {
   let closed = false;
   const lose = () => {
-    if (!closed) onLost();
+    if (!closed) {
+      onLost();
+    }
   };
   client.on(Events.MessageCreate, (message: Message) => {
-    if (!message.inGuild() && !message.author.bot) onSignal();
+    if (!message.inGuild() && !message.author.bot) {
+      onSignal();
+    }
   });
   // Something may have been missed while the connection was down.
   client.on(Events.ShardReady, () => onSignal());
@@ -82,15 +86,21 @@ export async function waitForMessages({
     while (!signal?.aborted) {
       alarm.reset();
       const outage = await attempt(check);
-      if (outage === 'delivered') return true;
+      if (outage === 'delivered') {
+        return true;
+      }
 
       const remainingMs = deadline - Date.now();
       if (remainingMs <= 0) {
-        if (outage) throw outage;
+        if (outage) {
+          throw outage;
+        }
         return false;
       }
       // A signal during the check wakes up at once, but an outage always waits a little.
-      if (outage) alarm.reset();
+      if (outage) {
+        alarm.reset();
+      }
       const interval = isListening && !outage ? safetyIntervalMs : retryIntervalMs;
       await alarm.wait(Math.min(remainingMs, interval));
     }
@@ -106,7 +116,9 @@ async function attempt(check: () => Promise<boolean>): Promise<'delivered' | Err
   try {
     return (await check()) ? 'delivered' : null;
   } catch (error) {
-    if (error instanceof Error && 'temporary' in error && error.temporary) return error;
+    if (error instanceof Error && 'temporary' in error && error.temporary) {
+      return error;
+    }
     throw error;
   }
 }
@@ -126,7 +138,9 @@ class Alarm {
   }
 
   async wait(maxMs: number): Promise<void> {
-    if (this.#rang) return;
+    if (this.#rang) {
+      return;
+    }
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, maxMs);
       this.#wakeUp = () => {

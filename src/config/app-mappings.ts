@@ -1,5 +1,5 @@
-import type { Assistant } from './settings-file.ts';
 import { booleanOf, isRecord, textOf, withoutUndefined } from '../shared/values.ts';
+import type { Assistant } from './settings-file.ts';
 
 /** How an app appears on Discord, as far as the user has chosen it. */
 export interface ProfileOverride {
@@ -29,7 +29,9 @@ export function parseMappings(raw: unknown): ProfileConfig {
   });
   const olderChatGpt = older[ASSISTANT_APPS.chatgpt.id];
   // There, ChatGPT without a name and picture meant the look of the bot account.
-  if (olderChatGpt && !olderChatGpt.name && !olderChatGpt.icon) olderChatGpt.useDefault = true;
+  if (olderChatGpt && !olderChatGpt.name && !olderChatGpt.icon) {
+    olderChatGpt.useDefault = true;
+  }
   return {
     apps: {
       [ASSISTANT_APPS.claude.id]: {},
@@ -41,10 +43,14 @@ export function parseMappings(raw: unknown): ProfileConfig {
 }
 
 function parseOverrides(raw: unknown): Record<string, ProfileOverride> {
-  if (!isRecord(raw)) return {};
+  if (!isRecord(raw)) {
+    return {};
+  }
   const overrides: Record<string, ProfileOverride> = {};
   for (const [id, entry] of Object.entries(raw)) {
-    if (id.trim() && isRecord(entry)) overrides[id.trim()] = parseOverride(entry);
+    if (id.trim() && isRecord(entry)) {
+      overrides[id.trim()] = parseOverride(entry);
+    }
   }
   return overrides;
 }

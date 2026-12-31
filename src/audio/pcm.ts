@@ -12,7 +12,9 @@ const MIN_SAMPLE = -32_768;
 
 /** Loudness of one frame as root mean square, 0 for silence. */
 export function frameLevel(frame: Buffer): number {
-  if (frame.length !== FRAME_BYTES) throw new Error('Invalid PCM frame');
+  if (frame.length !== FRAME_BYTES) {
+    throw new Error('Invalid PCM frame');
+  }
   let energy = 0;
   for (let offset = 0; offset < FRAME_BYTES; offset += BYTES_PER_SAMPLE) {
     const sample = frame.readInt16LE(offset);
@@ -24,13 +26,19 @@ export function frameLevel(frame: Buffer): number {
 /** Mixes simultaneous frames into one. Loud passages are clipped and never wrap around. */
 export function mixFrames(frames: readonly Buffer[]): Buffer {
   const [first] = frames;
-  if (!first) return SILENCE;
-  if (frames.length === 1) return first;
+  if (!first) {
+    return SILENCE;
+  }
+  if (frames.length === 1) {
+    return first;
+  }
   const mixed = Buffer.allocUnsafe(FRAME_BYTES);
   const gain = 1 / Math.sqrt(frames.length);
   for (let offset = 0; offset < FRAME_BYTES; offset += BYTES_PER_SAMPLE) {
     let sum = 0;
-    for (const frame of frames) sum += frame.readInt16LE(offset);
+    for (const frame of frames) {
+      sum += frame.readInt16LE(offset);
+    }
     const sample = Math.round(sum * gain);
     mixed.writeInt16LE(Math.max(MIN_SAMPLE, Math.min(MAX_SAMPLE, sample)), offset);
   }

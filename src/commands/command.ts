@@ -61,8 +61,12 @@ export async function runCommand(
 
 function createReport(title: string, events: boolean): Report {
   // Started by one of the modes, which shows the events itself.
-  if (process.send) return (event: BridgeEvent) => void process.send?.(event);
-  if (events) return createJsonReporter();
+  if (process.send) {
+    return (event: BridgeEvent) => void process.send?.(event);
+  }
+  if (events) {
+    return createJsonReporter();
+  }
   const terminal = new TerminalReporter(title);
   terminal.printTitle();
   return terminal.report;
@@ -72,7 +76,9 @@ function createReport(title: string, events: boolean): Report {
 function stopWhenInputEnds(stop: AbortController): void {
   // Unlike a pipe, a file as input has no `unref`.
   const input: Readable & { unref?: () => void } = process.stdin;
-  for (const event of ['end', 'close', 'error']) input.on(event, () => stop.abort());
+  for (const event of ['end', 'close', 'error']) {
+    input.on(event, () => stop.abort());
+  }
   input.resume();
   // The window keeps the input open, but that alone must not keep a finished command running.
   input.unref?.();

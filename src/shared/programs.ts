@@ -1,4 +1,5 @@
 import { t } from '../i18n.ts';
+
 const MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 /**
@@ -24,7 +25,9 @@ export async function runProgram(
     child.stderr.text(),
     child.exited,
   ]);
-  if (exitCode === 0) return output;
+  if (exitCode === 0) {
+    return output;
+  }
   const reason = child.signalCode ? t`terminated` : problem.trim() || t`exit code ${exitCode}`;
   throw new Error(`${program}: ${reason}`);
 }

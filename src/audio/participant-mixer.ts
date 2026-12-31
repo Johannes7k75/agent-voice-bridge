@@ -33,7 +33,9 @@ export class ParticipantQueues {
   }
 
   push(userId: string, pcm: Buffer): boolean {
-    if (!this.accepts(userId)) return false;
+    if (!this.accepts(userId)) {
+      return false;
+    }
     let queue = this.#queues.get(userId);
     if (!queue) {
       queue = new FrameQueue(this.#limit);
@@ -54,7 +56,9 @@ export class ParticipantQueues {
   /** The first participant with queued speech, apart from the given one. */
   firstWaiting(exceptId: string | null): string | undefined {
     for (const [userId, queue] of this.#queues) {
-      if (queue.length > 0 && userId !== exceptId) return userId;
+      if (queue.length > 0 && userId !== exceptId) {
+        return userId;
+      }
     }
     return undefined;
   }

@@ -13,8 +13,12 @@ try {
   const request = parseDirectoryRequest(await Bun.stdin.text());
   const call = createDiscordCall(request.token);
   const answer = () => {
-    if (request.request === 'servers') return listServers(call);
-    if (request.request === 'users') return findUsers(call, request.ids);
+    if (request.request === 'servers') {
+      return listServers(call);
+    }
+    if (request.request === 'users') {
+      return findUsers(call, request.ids);
+    }
     return findMembers(call, request.serverId, request.query);
   };
   console.log(JSON.stringify(await answer()));

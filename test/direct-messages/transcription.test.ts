@@ -11,7 +11,9 @@ test('speech becomes text, and the audio is deleted afterwards', async () => {
   let directory = '';
   const run = async (program: string, args: readonly string[]) => {
     programs.push(program);
-    if (program === 'handy') directory = dirname(args[1] ?? '');
+    if (program === 'handy') {
+      directory = dirname(args[1] ?? '');
+    }
     return JSON.stringify({ text: ' Hallo Claude ' });
   };
   expect(await transcribe(file, { download, run })).toBe('Hallo Claude');

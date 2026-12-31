@@ -22,9 +22,13 @@ test('speech starts after two frames with its beginning, and short gaps do not e
   expect(opened.started).toBe(true);
   expect(opened.frames).toHaveLength(4);
 
-  for (let gap = 0; gap < 5; gap++) expect(gate.next(SILENCE).stopped).toBe(false);
+  for (let gap = 0; gap < 5; gap++) {
+    expect(gate.next(SILENCE).stopped).toBe(false);
+  }
   expect(gate.next(tone()).stopped).toBe(false);
-  for (let gap = 0; gap < 9; gap++) expect(gate.next(SILENCE).stopped).toBe(false);
+  for (let gap = 0; gap < 9; gap++) {
+    expect(gate.next(SILENCE).stopped).toBe(false);
+  }
   expect(gate.next(SILENCE).stopped).toBe(true);
 
   expect(gate.next(SILENCE).frames).toHaveLength(0);

@@ -40,7 +40,9 @@ test('muted in the middle of a sentence, the assistant falls silent and can spea
   voice = assistant;
   const channel = listenTo(assistant.player);
   const speak = () => {
-    for (let index = 0; index < 10; index++) assistant.tick(tone());
+    for (let index = 0; index < 10; index++) {
+      assistant.tick(tone());
+    }
   };
 
   speak();

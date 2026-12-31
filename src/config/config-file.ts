@@ -46,12 +46,16 @@ export interface TomlConfig {
 export function readTomlConfig(
   filePath: string | null = defaultConfigFilePath(),
 ): TomlConfig | null {
-  if (!filePath) return null;
+  if (!filePath) {
+    return null;
+  }
   let content: string;
   try {
     content = readFileSync(filePath, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
     throw error;
   }
 
@@ -61,13 +65,17 @@ export function readTomlConfig(
   } catch {
     throw new Error(t`config.toml could not be parsed.`);
   }
-  if (!isRecord(parsed)) return { profiles: {}, mappings: parseMappings({}) };
+  if (!isRecord(parsed)) {
+    return { profiles: {}, mappings: parseMappings({}) };
+  }
 
   const defaultProfile = textOf(parsed.default_profile);
   const profiles: Record<string, BotProfileEntry> = {};
   if (isRecord(parsed.profiles)) {
     for (const [id, raw] of Object.entries(parsed.profiles)) {
-      if (!id.trim() || !isRecord(raw)) continue;
+      if (!id.trim() || !isRecord(raw)) {
+        continue;
+      }
       profiles[id.trim()] = parseBotProfile(raw);
     }
   }
@@ -126,13 +134,27 @@ export function profileToSettings(
     PYTHON: entry.python,
     SPEAKER_TAGS: entry.speakerTags ? 'yes' : 'no',
   };
-  if (entry.floorEnabled !== undefined) settings.FLOOR_ENABLED = entry.floorEnabled ? 'yes' : 'no';
-  if (entry.floorHoldMs !== undefined) settings.FLOOR_HOLD_MS = String(entry.floorHoldMs);
-  if (entry.floorMaxWaitMs !== undefined) settings.FLOOR_MAX_WAIT_MS = String(entry.floorMaxWaitMs);
-  if (entry.floorTurnMs !== undefined) settings.FLOOR_TURN_MS = String(entry.floorTurnMs);
-  if (entry.bargeInMs !== undefined) settings.BARGE_IN_MS = String(entry.bargeInMs);
-  if (entry.bargeInRms !== undefined) settings.BARGE_IN_RMS = String(entry.bargeInRms);
-  if (entry.agentVadRms !== undefined) settings.AGENT_VAD_RMS = String(entry.agentVadRms);
+  if (entry.floorEnabled !== undefined) {
+    settings.FLOOR_ENABLED = entry.floorEnabled ? 'yes' : 'no';
+  }
+  if (entry.floorHoldMs !== undefined) {
+    settings.FLOOR_HOLD_MS = String(entry.floorHoldMs);
+  }
+  if (entry.floorMaxWaitMs !== undefined) {
+    settings.FLOOR_MAX_WAIT_MS = String(entry.floorMaxWaitMs);
+  }
+  if (entry.floorTurnMs !== undefined) {
+    settings.FLOOR_TURN_MS = String(entry.floorTurnMs);
+  }
+  if (entry.bargeInMs !== undefined) {
+    settings.BARGE_IN_MS = String(entry.bargeInMs);
+  }
+  if (entry.bargeInRms !== undefined) {
+    settings.BARGE_IN_RMS = String(entry.bargeInRms);
+  }
+  if (entry.agentVadRms !== undefined) {
+    settings.AGENT_VAD_RMS = String(entry.agentVadRms);
+  }
   return settings;
 }
 
@@ -163,9 +185,13 @@ function parseBotProfile(raw: Record<string, unknown>): BotProfileEntry {
 
 /** Returns nothing for an entry without an ID. */
 function parseUser(raw: unknown): UserConfigEntry[] {
-  if (!isRecord(raw)) return [];
+  if (!isRecord(raw)) {
+    return [];
+  }
   const id = textOf(raw.id);
-  if (!id) return [];
+  if (!id) {
+    return [];
+  }
   // Anything unclear keeps the person out.
   const isDisabled = (raw.disabled ?? false) !== false;
   return [

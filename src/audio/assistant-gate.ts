@@ -48,10 +48,13 @@ export class AssistantGate {
 
   #whileClosed(frame: Buffer, loud: boolean): GateResult {
     this.#preRoll.push(frame);
-    if (this.#preRoll.length > this.#preRollFrames) this.#preRoll.shift();
+    if (this.#preRoll.length > this.#preRollFrames) {
+      this.#preRoll.shift();
+    }
     this.#loudInARow = loud ? this.#loudInARow + 1 : 0;
-    if (this.#loudInARow < this.#attackFrames)
+    if (this.#loudInARow < this.#attackFrames) {
       return { started: false, stopped: false, frames: [] };
+    }
 
     const frames = this.#preRoll;
     this.#open = true;

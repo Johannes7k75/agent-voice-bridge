@@ -1,7 +1,7 @@
-import { t } from '../i18n.ts';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { t } from '../i18n.ts';
 import { isMissingProgram, runProgram } from '../shared/programs.ts';
 import type { DiscordAttachment } from './discord-api.ts';
 
@@ -59,16 +59,22 @@ async function downloadAudio(url: URL, download: Download): Promise<Uint8Array> 
     redirect: 'error',
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   }).catch(() => null);
-  if (!response?.ok || !response.body) throw new Error(t`The audio file could not be downloaded.`);
+  if (!response?.ok || !response.body) {
+    throw new Error(t`The audio file could not be downloaded.`);
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let bytes = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) return Buffer.concat(chunks, bytes);
+      if (done) {
+        return Buffer.concat(chunks, bytes);
+      }
       bytes += value.byteLength;
-      if (bytes > MAX_BYTES) throw new Error(t`The audio file exceeds 25 MB.`);
+      if (bytes > MAX_BYTES) {
+        throw new Error(t`The audio file exceeds 25 MB.`);
+      }
       chunks.push(value);
     }
   } finally {
@@ -80,8 +86,20 @@ async function downloadAudio(url: URL, download: Download): Promise<Uint8Array> 
 /** ffmpeg may read only this one file and never open a network address named inside it. */
 function convertArgs(input: string, output: string): string[] {
   return [
-    ...['-hide_banner', '-loglevel', 'error', '-nostdin', '-protocol_whitelist', 'file'],
-    ...['-i', input, '-vn', '-ar', '16000', '-ac', '1', output],
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-nostdin',
+    '-protocol_whitelist',
+    'file',
+    '-i',
+    input,
+    '-vn',
+    '-ar',
+    '16000',
+    '-ac',
+    '1',
+    output,
   ];
 }
 
@@ -92,7 +110,9 @@ function parseTranscript(output: string): string {
   } catch {
     // Reported below.
   }
-  if (typeof text !== 'string') throw new Error(t`handy did not return text.`);
+  if (typeof text !== 'string') {
+    throw new Error(t`handy did not return text.`);
+  }
   return text.trim();
 }
 
@@ -105,7 +125,9 @@ async function runQuietly(
   try {
     return await runProgram('quiet-run', [program, ...args], timeoutMs);
   } catch (error) {
-    if (!isMissingProgram(error)) throw error;
+    if (!isMissingProgram(error)) {
+      throw error;
+    }
     return runProgram(program, args, timeoutMs);
   }
 }

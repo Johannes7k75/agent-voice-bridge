@@ -46,16 +46,22 @@ export class VirtualSinks {
     this.#journal = journal;
     const graph = await this.#system.readGraph();
     const missing = this.#missingSinks(graph);
-    if (!missing.length) return;
+    if (!missing.length) {
+      return;
+    }
     const defaultsBefore = await this.#defaultDevices();
-    for (const sink of missing) await this.#load(sink, graph, journal);
+    for (const sink of missing) {
+      await this.#load(sink, graph, journal);
+    }
     if ((await this.#defaultDevices()) !== defaultsBefore) {
       throw new Error(
         t`The default audio device changed; aborting and removing newly created devices.`,
       );
     }
     await sleep(SETTLE_MS);
-    if (journal) await this.#noteSerials(journal);
+    if (journal) {
+      await this.#noteSerials(journal);
+    }
   }
 
   /** Removes exactly the devices created here, the newest first. */
@@ -89,7 +95,9 @@ export class VirtualSinks {
       }
       this.#noteModule(name, moduleId);
     } catch (error) {
-      if (journal) await this.#checkFailedLoad(name, argument, otherModules);
+      if (journal) {
+        await this.#checkFailedLoad(name, argument, otherModules);
+      }
       throw error;
     }
   }
@@ -106,13 +114,18 @@ export class VirtualSinks {
     otherModules: readonly string[],
   ): Promise<void> {
     const modules = await listNullSinks(this.#system).catch(() => null);
-    if (!modules) return;
+    if (!modules) {
+      return;
+    }
     const added = modules.filter(
       (module) => module.argument === argument && !otherModules.includes(module.id),
     );
     const [module] = added;
-    if (!module) this.#journal?.sinkFailed(name);
-    else if (added.length === 1) this.#noteModule(name, module.id);
+    if (!module) {
+      this.#journal?.sinkFailed(name);
+    } else if (added.length === 1) {
+      this.#noteModule(name, module.id);
+    }
   }
 
   async #noteSerials(journal: SinkJournal): Promise<void> {
@@ -165,7 +178,9 @@ export function findOwnModule(
   graph: AudioGraph,
   modules: readonly NullSinkModule[],
 ): string | undefined {
-  if (sink.server === undefined || sink.server !== graph.server) return undefined;
+  if (sink.server === undefined || sink.server !== graph.server) {
+    return undefined;
+  }
   const alike = modules.filter(
     ({ argument }) =>
       argument === sink.argument && argument.split(/\s+/).includes(`sink_name=${sink.name}`),

@@ -1,12 +1,9 @@
 {
   "name": "agent-voice-bridge",
   "version": "0.3.0",
-  "license": "MIT",
   "private": true,
+  "license": "MIT",
   "type": "module",
-  "engines": {
-    "bun": ">=1.5.0"
-  },
   "scripts": {
     "start": "bun src/commands/bridge.ts",
     "discord-mode": "bun src/commands/discord-mode.ts",
@@ -32,5 +29,8 @@
   },
   "devDependencies": {
     "@types/bun": "1.5.0"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
   }
 }

@@ -105,10 +105,14 @@ export class DirectMessages {
       const record = Object.hasOwn(state.messages, messageId)
         ? state.messages[messageId]
         : undefined;
-      if (!record) throw new Error(t`This message was not read with check or wait.`);
+      if (!record) {
+        throw new Error(t`This message was not read with check or wait.`);
+      }
       const name = this.#config.people.get(record.user) ?? t`This person`;
       this.#assertMayReceive(record.user, name);
-      if (status !== 'update') assertNotReported(record.status, status);
+      if (status !== 'update') {
+        assertNotReported(record.status, status);
+      }
 
       await this.#call('POST', `/channels/${record.channel}/messages`, {
         content,
@@ -142,7 +146,9 @@ export class DirectMessages {
   }
 
   #assertMayReceive(userId: string, name: string): void {
-    if (this.#config.mayAssignWork.has(userId)) return;
+    if (this.#config.mayAssignWork.has(userId)) {
+      return;
+    }
     throw new Error(t`${name} may not assign work. Nothing was sent.`);
   }
 
@@ -157,14 +163,18 @@ export class DirectMessages {
 
   async #unread(channel: string, cursor: string | undefined): Promise<DiscordMessage[]> {
     const path = `/channels/${channel}/messages?limit=${PAGE_SIZE}`;
-    if (!cursor) return sinceLastAnswer(await this.#page(path));
+    if (!cursor) {
+      return sinceLastAnswer(await this.#page(path));
+    }
 
     const messages: DiscordMessage[] = [];
     for (let after = cursor; ;) {
       const page = await this.#page(`${path}&after=${after}`);
       messages.push(...page);
       const last = page.at(-1);
-      if (!last || page.length < PAGE_SIZE) return messages;
+      if (!last || page.length < PAGE_SIZE) {
+        return messages;
+      }
       after = last.id;
     }
   }
@@ -183,7 +193,9 @@ export class DirectMessages {
     const files = [message, ...forwarded].flatMap(({ attachments }) => attachments ?? []);
 
     const attachments: IncomingAttachment[] = [];
-    for (const file of files) attachments.push(await this.#describeAttachment(file));
+    for (const file of files) {
+      attachments.push(await this.#describeAttachment(file));
+    }
     return {
       id: message.id,
       from,
@@ -209,7 +221,9 @@ export class DirectMessages {
       bytes: file.size,
       url: file.url,
     };
-    if (!file.content_type?.startsWith('audio/')) return attachment;
+    if (!file.content_type?.startsWith('audio/')) {
+      return attachment;
+    }
     try {
       return { ...attachment, transcript: await this.#transcribe(file) };
     } catch (error) {
@@ -236,7 +250,9 @@ function statusText(status: Status, note: string): string {
 }
 
 function checkedText(content: string): string {
-  if (!content) throw new Error(t`The message needs text.`);
+  if (!content) {
+    throw new Error(t`The message needs text.`);
+  }
   if (content.length > MAX_TEXT_LENGTH) {
     throw new Error(
       t`The text is too long (${content.length} of at most ${MAX_TEXT_LENGTH} characters).`,

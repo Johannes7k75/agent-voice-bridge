@@ -131,7 +131,9 @@ export class AudioJournal {
     try {
       this.#write();
     } catch (error) {
-      if (this.#hasWarned) return;
+      if (this.#hasWarned) {
+        return;
+      }
       this.#hasWarned = true;
       this.#report({
         type: 'message',
@@ -144,9 +146,13 @@ export class AudioJournal {
   #write(): void {
     const { folder, procFolder, pid } = this.#place;
     const startTime = processStartTime(pid, procFolder);
-    if (!startTime) throw new Error('/proc');
+    if (!startTime) {
+      throw new Error('/proc');
+    }
     const path = join(folder, `${pid}-${startTime}.json`);
-    if (!this.#sinks.length && !this.#routes.length) return rmSync(path, { force: true });
+    if (!this.#sinks.length && !this.#routes.length) {
+      return rmSync(path, { force: true });
+    }
     const content: JournalContent = {
       version: 1,
       bootId: readBootId(procFolder),
@@ -174,9 +180,13 @@ export function readAbandonedJournals({ folder, procFolder }: JournalPlace): Aba
   const journals: (AbandonedJournal & { startTime: number })[] = [];
   for (const file of listFiles(folder)) {
     const writer = /^(\d+)-(\d+)\.json(?:\.tmp)?$/.exec(file);
-    if (!writer) continue;
+    if (!writer) {
+      continue;
+    }
     const startTime = writer[2] ?? '';
-    if (isProcessAlive(Number(writer[1]), startTime, procFolder)) continue;
+    if (isProcessAlive(Number(writer[1]), startTime, procFolder)) {
+      continue;
+    }
     const path = join(folder, file);
     const content = file.endsWith('.tmp') ? undefined : readContent(path, procFolder);
     journals.push({ path, startTime: Number(startTime), ...(content ? { content } : {}) });
@@ -188,7 +198,9 @@ function readContent(path: string, procFolder: string): AbandonedJournal['conten
   const bootId = readBootId(procFolder);
   try {
     const content = contentSchema.parse(JSON.parse(readFileSync(path, 'utf8')));
-    if (content.bootId !== bootId) return undefined;
+    if (content.bootId !== bootId) {
+      return undefined;
+    }
     return { sinks: content.sinks, routes: content.routes.map(toRoutePlan) };
   } catch {
     return undefined;
@@ -199,7 +211,9 @@ function listFiles(folder: string): string[] {
   try {
     return readdirSync(folder);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return [];
+    }
     throw error;
   }
 }
@@ -245,13 +259,17 @@ function processStartTime(pid: number, procFolder: string): string | undefined {
     status = readFileSync(join(procFolder, String(pid), 'stat'), 'utf8');
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
-    if (code === 'ENOENT' || code === 'ESRCH') return undefined;
+    if (code === 'ENOENT' || code === 'ESRCH') {
+      return undefined;
+    }
     throw error;
   }
   // The program name before the last bracket may contain spaces and brackets itself.
   const fields = status.slice(status.lastIndexOf(')') + 2).split(' ');
   const [state] = fields;
   const startTime = fields[19];
-  if (!state || !startTime) throw new Error(`/proc/${pid}/stat`);
+  if (!state || !startTime) {
+    throw new Error(`/proc/${pid}/stat`);
+  }
   return state === 'Z' || state === 'X' ? undefined : startTime;
 }

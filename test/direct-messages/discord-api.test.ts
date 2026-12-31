@@ -11,7 +11,9 @@ function setup(...answers: (Response | Error)[]) {
     pause: async (ms) => void waits.push(ms),
     fetch: async () => {
       const next = answers[Math.min(requests++, answers.length - 1)];
-      if (next instanceof Response) return next;
+      if (next instanceof Response) {
+        return next;
+      }
       throw next ?? new Error('no answer prepared');
     },
   });

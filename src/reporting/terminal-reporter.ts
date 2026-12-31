@@ -1,5 +1,5 @@
-import { t } from '../i18n.ts';
 import { styleText } from 'node:util';
+import { t } from '../i18n.ts';
 import type { BridgeEvent, MessageLevel, Phase, Report, Statistics, Voice } from './events.ts';
 
 type Style = Parameters<typeof styleText>[0];
@@ -73,7 +73,9 @@ export class TerminalReporter {
       case 'voices':
         return this.#updateLiveLine([event.assistant, ...event.participants]);
       case 'statistics':
-        if (!this.#live) this.#printStatistics(event);
+        if (!this.#live) {
+          this.#printStatistics(event);
+        }
     }
   }
 
@@ -93,14 +95,18 @@ export class TerminalReporter {
   }
 
   #updateLiveLine(voices: Voice[]): void {
-    if (!this.#live || this.#connectedAt === null) return;
+    if (!this.#live || this.#connectedAt === null) {
+      return;
+    }
     const clock = `  ● ${formatDuration(Date.now() - this.#connectedAt)}`;
     let width = clock.length;
     let line = this.#paint('green', clock);
     for (const voice of voices) {
       width += 3 + voice.name.length + 1 + METER_WIDTH;
       // A wrapped line could not be cleared again, so voices that do not fit are left out.
-      if (width >= (this.#output.columns ?? 80)) break;
+      if (width >= (this.#output.columns ?? 80)) {
+        break;
+      }
       line += `   ${this.#paint(voice.speaking ? 'bold' : 'dim', voice.name)} ${this.#meter(voice)}`;
     }
     this.#output.write(CLEAR_LINE + line);

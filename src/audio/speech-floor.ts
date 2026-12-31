@@ -44,11 +44,15 @@ export class SpeechFloor {
   }
 
   participantSpoke(now = Date.now()): void {
-    if (this.#config.enabled) this.#lastParticipantSpeechAt = now;
+    if (this.#config.enabled) {
+      this.#lastParticipantSpeechAt = now;
+    }
   }
 
   assistantSpoke(frames: readonly Buffer[], now = Date.now()): void {
-    if (!frames.length) return;
+    if (!frames.length) {
+      return;
+    }
     this.#lastAssistantSpeechAt = now;
     this.#queue.push(...frames);
     const excess = this.#queue.length - MAX_QUEUED_FRAMES;
@@ -75,13 +79,17 @@ export class SpeechFloor {
       return { action: 'send', frame };
     }
     // Silence bridges the pauses between sentences, so the turn stays one Discord stream.
-    if (now - this.#lastSentAt < this.#config.turnMs) return { action: 'send', frame: SILENCE };
+    if (now - this.#lastSentAt < this.#config.turnMs) {
+      return { action: 'send', frame: SILENCE };
+    }
     this.#transmitting = false;
     return { action: 'stop' };
   }
 
   #maybeStartTurn(now: number): FloorDecision {
-    if (!this.#queue.length) return { action: 'wait' };
+    if (!this.#queue.length) {
+      return { action: 'wait' };
+    }
     this.#waitingSince ??= now;
     const someoneSpeaks =
       this.#config.enabled && now - this.#lastParticipantSpeechAt < this.#config.holdMs;

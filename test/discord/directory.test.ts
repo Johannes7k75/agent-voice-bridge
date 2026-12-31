@@ -16,7 +16,9 @@ function discord(answers: Record<string, unknown>) {
   const call: DiscordCall = async <T>(_: string, path: string) => {
     paths.push(path);
     const answer = path in answers ? answers[path] : 404;
-    if (typeof answer === 'number') throw new DiscordError(`HTTP ${answer}`, answer >= 500, answer);
+    if (typeof answer === 'number') {
+      throw new DiscordError(`HTTP ${answer}`, answer >= 500, answer);
+    }
     return answer as T;
   };
   return { call, paths };

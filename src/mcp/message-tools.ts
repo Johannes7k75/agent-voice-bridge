@@ -1,4 +1,3 @@
-import { t } from '../i18n.ts';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
@@ -7,6 +6,7 @@ import {
   STATUSES,
 } from '../direct-messages/direct-messages.ts';
 import { type StartListener, waitForMessages } from '../direct-messages/listener.ts';
+import { t } from '../i18n.ts';
 import { answer } from './answer.ts';
 import type { LongRunning } from './long-running.ts';
 
@@ -128,7 +128,9 @@ async function collectMessages(
       messages.push(message);
     });
   } catch (error) {
-    if (!messages.length) throw error;
+    if (!messages.length) {
+      throw error;
+    }
   }
   return messages;
 }

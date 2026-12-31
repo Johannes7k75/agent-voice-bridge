@@ -11,9 +11,13 @@ test('a stalled playback discards new frames and resumes when writes finish', as
     },
   });
   const writer = new PlaybackWriter(output);
-  for (let frame = 0; frame < 300; frame++) writer.write(tone());
+  for (let frame = 0; frame < 300; frame++) {
+    writer.write(tone());
+  }
   expect(writer.skipped).toBe(297);
-  while (pending.length) pending.shift()!();
+  while (pending.length) {
+    pending.shift()!();
+  }
   await Bun.sleep(0);
   writer.write(tone());
   expect(writer.skipped).toBe(297);

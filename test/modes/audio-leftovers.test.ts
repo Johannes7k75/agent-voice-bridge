@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type AppModeSystem, runAppMode } from '../../src/modes/app-mode.ts';
-import { sinkDefinitions } from '../../src/pipewire/bridge-sinks.ts';
 import {
   describeLeftovers,
   findLeftovers,
@@ -12,6 +11,7 @@ import {
 } from '../../src/modes/audio-leftovers.ts';
 import type { PortPair } from '../../src/pipewire/audio-graph.ts';
 import { AudioJournal } from '../../src/pipewire/audio-journal.ts';
+import { sinkDefinitions } from '../../src/pipewire/bridge-sinks.ts';
 import { applyRoute, restoreRoute } from '../../src/pipewire/route-plan.ts';
 import { VirtualSinks } from '../../src/pipewire/virtual-sinks.ts';
 import { projectFile } from '../../src/shared/project-files.ts';
@@ -59,7 +59,9 @@ function usualAudio(): PretendAudio {
 const APP_OUTPUT = { mediaClass: 'Stream/Output/Audio', binary: 'app', appName: 'App' };
 
 function openSecondStream(audio: PretendAudio, sleeps: number): void {
-  if (sleeps !== 5) return;
+  if (sleeps !== 5) {
+    return;
+  }
   audio.add(3, 'app out 2', APP_OUTPUT, [14, 15], 'out');
   audio.link(...NEW_VOICE);
 }
@@ -89,7 +91,9 @@ async function runSession(
     sleep: async () => {
       sleeps++;
       onSleep(audio, sleeps);
-      if (sleeps === 40) user.abort();
+      if (sleeps === 40) {
+        user.abort();
+      }
     },
     now: () => 0,
   };
@@ -278,7 +282,9 @@ test('a module id that belongs to another device now is not removed', async () =
 test('without a module id only a single new device counts', async () => {
   const { audio, system } = await crashedSession();
   editJournal((content) => {
-    for (const entry of content.sinks) delete entry.moduleId;
+    for (const entry of content.sinks) {
+      delete entry.moduleId;
+    }
   });
   audio.addNullSink(OUTPUT_ARGUMENT);
   expect(await findLeftovers(system)).toMatchObject({ devices: 1 });
@@ -352,7 +358,9 @@ test.each(['connect 11:502', 'connect 14:501'])(
     expect(audio.changes).toContain(failure);
     expect(audio.state().modules).toEqual([]);
     expect(audio.state().links).toContain('10:204');
-    if (failure.includes('14:')) expect(audio.state().links).toContain('14:204');
+    if (failure.includes('14:')) {
+      expect(audio.state().links).toContain('14:204');
+    }
     expect(journals()).toEqual([]);
   },
 );
@@ -361,7 +369,9 @@ test('a stream that is opened again with the same ids is put back too', async ()
   const audio = usualAudio();
   let longestJournal = 0;
   const log = await runSession(audio, undefined, (_audio, sleeps) => {
-    if (sleeps < 5 || sleeps % 3) return;
+    if (sleeps < 5 || sleeps % 3) {
+      return;
+    }
     longestJournal = Math.max(longestJournal, readJournal().routes.length);
     audio.removeNode(1);
     audio.add(1, 'app out', APP_OUTPUT, [10, 11], 'out', sleeps * 1000);

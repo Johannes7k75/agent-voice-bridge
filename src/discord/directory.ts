@@ -1,5 +1,5 @@
-import { DiscordError, type DiscordCall } from '../direct-messages/discord-api.ts';
 import { isSpeakerName } from '../config/speaker-names.ts';
+import { DiscordError, type DiscordCall } from '../direct-messages/discord-api.ts';
 import { t } from '../i18n.ts';
 
 const CATEGORY = 4;
@@ -134,11 +134,13 @@ export async function findMembers(
     const person = await findPerson(call, serverId, text);
     return { members: await withPictures(person ? [person] : [], loadIcon), mayList: true };
   }
-  if (!isDiscordId(serverId)) throw new Error(t`Select a server first.`);
+  if (!isDiscordId(serverId)) {
+    throw new Error(t`Select a server first.`);
+  }
   const members = `/guilds/${serverId}/members`;
   if (text) {
     const search = new URLSearchParams({ query: text, limit: String(MAX_FOUND) });
-    const found = await call<ApiMember[]>('GET', `${members}/search?${search}`);
+    const found = await call<ApiMember[]>('GET', `${members}/search?${search.toString()}`);
     return {
       members: await withPictures(found.map(fromMember(serverId)), loadIcon),
       mayList: true,
@@ -152,7 +154,9 @@ export async function findMembers(
     return { members: await withPictures(sorted, loadIcon), mayList: true };
   } catch (error) {
     // Needs the "Server Members Intent", which only the owner of the bot can switch on.
-    if (hasStatus(error, 403)) return { members: [], mayList: false };
+    if (hasStatus(error, 403)) {
+      return { members: [], mayList: false };
+    }
     throw error;
   }
 }
@@ -166,7 +170,9 @@ export async function findUsers(
   const people: Person[] = [];
   for (const id of ids) {
     const person = await findUser(call, id);
-    if (person) people.push(person);
+    if (person) {
+      people.push(person);
+    }
   }
   return withPictures(people, loadIcon);
 }
@@ -177,7 +183,9 @@ async function findPerson(call: DiscordCall, serverId: string, id: string): Prom
       const member = await call<ApiMember>('GET', `/guilds/${serverId}/members/${id}`);
       return fromMember(serverId)(member);
     } catch (error) {
-      if (!(error instanceof DiscordError) || error.temporary) throw error;
+      if (!(error instanceof DiscordError) || error.temporary) {
+        throw error;
+      }
     }
   }
   return findUser(call, id);
@@ -188,7 +196,9 @@ async function findUser(call: DiscordCall, id: string): Promise<Person | null> {
     const user = await call<ApiUser>('GET', `/users/${id}`);
     return { member: describe(user, null, false), picture: userPicture(user) };
   } catch (error) {
-    if (hasStatus(error, 404)) return null;
+    if (hasStatus(error, 404)) {
+      return null;
+    }
     throw error;
   }
 }
@@ -210,12 +220,20 @@ export function parseDirectoryRequest(input: string): DirectoryRequest {
   }
   const { token, serverId, query } = request ?? {};
   if (typeof token === 'string' && token) {
-    if (request?.request === 'servers') return { request: 'servers', token };
+    if (request?.request === 'servers') {
+      return { request: 'servers', token };
+    }
     const ids = request?.ids;
-    if (request?.request === 'users' && Array.isArray(ids) && ids.every(isDiscordId))
+    if (request?.request === 'users' && Array.isArray(ids) && ids.every(isDiscordId)) {
       return { request: 'users', token, ids };
-    if (request?.request === 'members' && typeof serverId === 'string' && typeof query === 'string')
+    }
+    if (
+      request?.request === 'members' &&
+      typeof serverId === 'string' &&
+      typeof query === 'string'
+    ) {
       return { request: 'members', token, serverId, query };
+    }
   }
   throw new Error(t`Invalid directory request.`);
 }
@@ -234,7 +252,9 @@ function voiceChannels(
     .flatMap((channel) => {
       const kind = VOICE_KINDS[channel.type];
       const rights = rightsIn(channel);
-      if (!kind || !includes(rights, VIEW_CHANNEL)) return [];
+      if (!kind || !includes(rights, VIEW_CHANNEL)) {
+        return [];
+      }
       return {
         id: channel.id,
         name: channel.name,
@@ -251,12 +271,18 @@ function channelRights(
   { permission_overwrites: overwrites = [] }: ApiChannel,
   bot: { everyone: string; roles: string[]; member: string },
 ): bigint {
-  if (includes(onServer, ADMINISTRATOR)) return -1n;
+  if (includes(onServer, ADMINISTRATOR)) {
+    return -1n;
+  }
   let rights = onServer;
   for (const ids of [[bot.everyone], bot.roles, [bot.member]]) {
     const matching = overwrites.filter(({ id }) => ids.includes(id));
-    for (const { deny } of matching) rights &= ~BigInt(deny);
-    for (const { allow } of matching) rights |= BigInt(allow);
+    for (const { deny } of matching) {
+      rights &= ~BigInt(deny);
+    }
+    for (const { allow } of matching) {
+      rights |= BigInt(allow);
+    }
   }
   return rights;
 }

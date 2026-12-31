@@ -8,7 +8,9 @@ const isLoud: SpeechDetector = (_, frame) => (firstSample(frame) ?? 0) >= 300;
 
 /** The shortest sound that counts as speech. */
 function say(mixer: AnnouncingMixer, userId: string, level: number, frames = 3): void {
-  for (let frame = 0; frame < frames; frame++) mixer.push(userId, constantFrame(level));
+  for (let frame = 0; frame < frames; frame++) {
+    mixer.push(userId, constantFrame(level));
+  }
 }
 
 function hear(mixer: AnnouncingMixer, frames: number): (number | undefined)[] {
@@ -58,7 +60,9 @@ test('lasting noise gives way and does not come back with an announcement', () =
   const heard: (number | undefined)[] = [];
   for (let frame = 0; frame < 600; frame++) {
     mixer.push('anna', constantFrame(100));
-    if (frame === 10) say(mixer, 'ben', 2002);
+    if (frame === 10) {
+      say(mixer, 'ben', 2002);
+    }
     heard.push(firstSample(mixer.next()));
   }
   expect(heard.filter((sample) => sample === 1)).toHaveLength(1);
@@ -103,7 +107,9 @@ test('somebody who keeps talking gives way after five seconds', () => {
   const heard: (number | undefined)[] = [];
   for (let frame = 0; frame < 600; frame++) {
     mixer.push('anna', constantFrame(1001));
-    if (frame === 10) say(mixer, 'ben', 2002);
+    if (frame === 10) {
+      say(mixer, 'ben', 2002);
+    }
     heard.push(firstSample(mixer.next()));
   }
   expect(heard.filter((sample) => sample === 2002)).toHaveLength(6);

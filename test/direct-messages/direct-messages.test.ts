@@ -35,7 +35,9 @@ test('the first look starts after the last answer of the bot', async () => {
 test('several pages arrive completely, in order and without messages of the bot', async () => {
   using setup = new DirectMessageSetup();
   await setup.read();
-  for (let id = 1; id <= 250; id++) setup.anna.push(message(id, id % 50 ? ANNA : BOT, String(id)));
+  for (let id = 1; id <= 250; id++) {
+    setup.anna.push(message(id, id % 50 ? ANNA : BOT, String(id)));
+  }
   const numbers = (await setup.read()).map(({ text }) => Number(text));
   expect(numbers).toHaveLength(245);
   expect(numbers).toEqual(numbers.toSorted((a, b) => a - b));
@@ -46,7 +48,9 @@ test('a message whose delivery failed comes again', async () => {
   using setup = new DirectMessageSetup();
   setup.anna.push(message(1, ANNA, 'eins'), message(2, ANNA, 'zwei'));
   const failingCheck = setup.open().check(({ text }) => {
-    if (text === 'zwei') throw new Error('kaputt');
+    if (text === 'zwei') {
+      throw new Error('kaputt');
+    }
   });
   await expect(failingCheck).rejects.toThrow('kaputt');
   expect(await setup.read()).toMatchObject([{ text: 'zwei' }]);
@@ -128,7 +132,9 @@ test.each([
 test('attachments, speech and forwarded text are kept apart from the own text', async () => {
   using setup = new DirectMessageSetup({
     transcribe: async ({ filename }) => {
-      if (filename === 'bad.ogg') throw new Error('geht nicht');
+      if (filename === 'bad.ogg') {
+        throw new Error('geht nicht');
+      }
       return 'Gesprochen';
     },
   });
@@ -164,7 +170,9 @@ test('the state file is private and holds no text', async () => {
   setup.anna.push(message(1, ANNA, 'geheim'));
   await setup.read();
   expect(readFileSync(setup.statePath, 'utf8')).not.toContain('geheim');
-  if (process.platform !== 'win32') expect(statSync(setup.statePath).mode & 0o777).toBe(0o600);
+  if (process.platform !== 'win32') {
+    expect(statSync(setup.statePath).mode & 0o777).toBe(0o600);
+  }
 });
 
 test('the state file of the former version is continued', async () => {

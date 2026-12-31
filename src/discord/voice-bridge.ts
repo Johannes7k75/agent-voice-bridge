@@ -1,4 +1,3 @@
-import { t } from '../i18n.ts';
 import { type VoiceConnection, VoiceConnectionStatus } from '@discordjs/voice';
 import { ChannelType, Client, Events, GatewayIntentBits, type VoiceChannel } from 'discord.js';
 import { AnnouncingMixer } from '../audio/announcing-mixer.ts';
@@ -17,6 +16,7 @@ import {
   type OpenAudioDevices,
   openAudioDevices,
 } from '../devices/audio-devices.ts';
+import { t } from '../i18n.ts';
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
 import type { MuteRequest } from '../shared/mute-request.ts';
@@ -97,7 +97,9 @@ export class VoiceBridge {
   }
 
   async start(): Promise<void> {
-    if (this.#isStopped) return;
+    if (this.#isStopped) {
+      return;
+    }
     this.#report({ type: 'phase', phase: 'connecting', text: t`Connecting to Discord …` });
     this.#client.on(Events.Error, () => this.stop(t`Discord connection failed.`, 1));
     this.#client.on(Events.VoiceStateUpdate, (before, after) =>
@@ -121,25 +123,40 @@ export class VoiceBridge {
    * away. Somebody who leaves and comes back stays muted. The assistant itself can be muted too.
    */
   mute({ muted, name, target }: MuteRequest): void {
-    if (!this.#listener || this.#isStopped) return;
-    if (target === 'assistant') return this.#assistantVoice?.mute(muted);
+    if (!this.#listener || this.#isStopped) {
+      return;
+    }
+    if (target === 'assistant') {
+      return this.#assistantVoice?.mute(muted);
+    }
     if (name === undefined) {
       this.#everybodyMuted = muted;
-      if (muted) this.#mixer?.clear();
+      if (muted) {
+        this.#mixer?.clear();
+      }
       return this.#report({ type: 'muted', muted });
     }
-    if (muted) this.#mutedNames.add(name);
-    else this.#mutedNames.delete(name);
+    if (muted) {
+      this.#mutedNames.add(name);
+    } else {
+      this.#mutedNames.delete(name);
+    }
     for (const userId of muted ? this.#config.allowedUserIds : []) {
-      if (this.#nameOf(userId) === name) this.#mixer?.remove(userId);
+      if (this.#nameOf(userId) === name) {
+        this.#mixer?.remove(userId);
+      }
     }
   }
 
   stop(reason: string, exitCode = 0): void {
-    if (this.#isStopped) return;
+    if (this.#isStopped) {
+      return;
+    }
     this.#isStopped = true;
     this.#joining.abort();
-    for (const timer of this.#timers) clearInterval(timer);
+    for (const timer of this.#timers) {
+      clearInterval(timer);
+    }
     this.#listener?.close();
     this.#assistantVoice?.close();
     this.#devices?.close();
@@ -150,7 +167,9 @@ export class VoiceBridge {
       this.#connection?.destroy();
     }
     void this.#client.destroy();
-    if (exitCode) this.#report({ type: 'message', level: 'error', text: reason });
+    if (exitCode) {
+      this.#report({ type: 'message', level: 'error', text: reason });
+    }
     this.#report({
       type: 'phase',
       phase: 'stopped',
@@ -169,13 +188,17 @@ export class VoiceBridge {
     }
     const mixer = await this.#createMixer(ownId);
     this.#mixer = mixer;
-    if (this.#isStopped) return;
+    if (this.#isStopped) {
+      return;
+    }
 
     const connection = this.#voiceLink.join(channel);
     this.#connection = connection;
     connection.on('error', () => this.stop(t`Discord voice connection failed.`, 1));
     await this.#voiceLink.waitUntilReady(connection, this.#joining.signal);
-    if (this.#isStopped) return;
+    if (this.#isStopped) {
+      return;
+    }
     if (guard.hasStranger(channel.members.keys())) {
       throw new Error(t`An unapproved participant joined.`);
     }
@@ -184,7 +207,9 @@ export class VoiceBridge {
     );
 
     const devices = await this.#openVerifiedDevices();
-    if (this.#isStopped) return;
+    if (this.#isStopped) {
+      return;
+    }
     this.#forwardAudio(channel, connection, devices, mixer);
     this.#report({
       type: 'phase',
@@ -203,7 +228,9 @@ export class VoiceBridge {
         this.#profile ? { profile: this.#profile } : undefined,
       );
     } catch {
-      if (this.#isStopped) return;
+      if (this.#isStopped) {
+        return;
+      }
       this.#report({
         type: 'message',
         level: 'warning',
@@ -222,7 +249,9 @@ export class VoiceBridge {
 
   async #createMixer(ownId: string): Promise<ParticipantMixer> {
     const { allowedUserIds, announceSpeakers, speakerNames } = this.#config;
-    if (!announceSpeakers) return new PlainMixer(allowedUserIds, ownId);
+    if (!announceSpeakers) {
+      return new PlainMixer(allowedUserIds, ownId);
+    }
     const announcements = await createAnnouncements(allowedUserIds, speakerNames);
     return new AnnouncingMixer(allowedUserIds, ownId, announcements, (userId) =>
       this.#report({ type: 'speaker', name: this.#nameOf(userId) }),
@@ -235,7 +264,9 @@ export class VoiceBridge {
     this.#devices = devices;
     let verified = false;
     devices.capture.on('data', (chunk: Buffer) => {
-      if (verified && !this.#isStopped) this.#recorded.push(chunk);
+      if (verified && !this.#isStopped) {
+        this.#recorded.push(chunk);
+      }
     });
     devices.capture.on('error', () => this.stop(t`Audio capture interrupted.`, 1));
     await devices.ready;
@@ -290,7 +321,9 @@ export class VoiceBridge {
   }
 
   #handleMove(userId: string, from: string | null, to: string | null): void {
-    if (!this.#connection || this.#isStopped) return;
+    if (!this.#connection || this.#isStopped) {
+      return;
+    }
     switch (this.#guard?.judge({ userId, from, to })) {
       case 'bot-moved':
         return this.stop(t`The bot left the agreed voice channel.`, 1);

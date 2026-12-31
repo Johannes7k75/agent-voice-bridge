@@ -17,7 +17,9 @@ export class LevelMeter {
 
   record(voice: string, frame: Buffer, passedOn: boolean): void {
     this.#peaks.set(voice, Math.max(this.#peaks.get(voice) ?? 0, frameLevel(frame)));
-    if (passedOn) this.#speaking.add(voice);
+    if (passedOn) {
+      this.#speaking.add(voice);
+    }
   }
 
   read(voice: string): VoiceReading {
@@ -35,7 +37,9 @@ export class LevelMeter {
 
 /** Loudness is perceived logarithmically, so the bar follows decibels. */
 export function displayLevel(level: number): number {
-  if (level <= 0) return 0;
+  if (level <= 0) {
+    return 0;
+  }
   const decibels = 20 * Math.log10(level / FULL_SCALE);
   return Math.round(Math.max(0, Math.min(1, 1 - decibels / QUIETEST_DB)) * 100) / 100;
 }

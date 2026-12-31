@@ -14,7 +14,9 @@ function setup(results: (boolean | Error)[]) {
   const ready = guardRoute(processes, {
     isCorrect: async () => {
       const result = results[Math.min(checks++, results.length - 1)];
-      if (result instanceof Error) throw result;
+      if (result instanceof Error) {
+        throw result;
+      }
       return result ?? false;
     },
     repair: async () => void repairs++,

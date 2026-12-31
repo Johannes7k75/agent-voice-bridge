@@ -75,11 +75,15 @@ export class ParticipantGate {
 
   /** Takes one frame and returns the frames to pass on, in order. */
   next(frame: Buffer, assistantTalking = false, now = Date.now()): Buffer[] {
-    if (now - this.#lastFrameAt > PACKET_GAP_MS) this.#open = false;
+    if (now - this.#lastFrameAt > PACKET_GAP_MS) {
+      this.#open = false;
+    }
     this.#lastFrameAt = now;
     const level = frameLevel(frame);
     const loud = level >= this.#threshold;
-    if (this.#open) return this.#whileOpen(frame, loud, assistantTalking, now);
+    if (this.#open) {
+      return this.#whileOpen(frame, loud, assistantTalking, now);
+    }
 
     this.#hold({ frame, level, at: now });
     return loud && this.#isConfirmed(assistantTalking, now)
@@ -95,7 +99,9 @@ export class ParticipantGate {
     }
     if (loud) {
       this.#lastSpeechAt = now;
-      if (assistantTalking) this.#interruptsAssistant = true;
+      if (assistantTalking) {
+        this.#interruptsAssistant = true;
+      }
     }
     return [frame];
   }
@@ -109,7 +115,9 @@ export class ParticipantGate {
     // Once the assistant answers, only those who really interrupt it may simply go on.
     const goesOn =
       now - this.#lastSpeechAt < SAME_TALK_MS && (!assistantTalking || this.#interruptsAssistant);
-    if (goesOn) return true;
+    if (goesOn) {
+      return true;
+    }
     const rule = assistantTalking ? this.#bargeInRule : this.#confirmRule;
     const loudFrames = this.#held.filter(
       ({ level, at }) => level >= rule.threshold && now - at < rule.windowMs,
@@ -141,7 +149,9 @@ export class ParticipantGate {
     let firstAt = this.#held[first]?.at ?? 0;
     for (let index = first - 1; index >= 0; index--) {
       const entry = this.#held[index];
-      if (!entry || firstAt - entry.at > SAME_UTTERANCE_MS) break;
+      if (!entry || firstAt - entry.at > SAME_UTTERANCE_MS) {
+        break;
+      }
       if (entry.level >= this.#threshold) {
         first = index;
         firstAt = entry.at;

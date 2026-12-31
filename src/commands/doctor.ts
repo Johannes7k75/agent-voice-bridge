@@ -41,7 +41,9 @@ function diagnose(assistant: Assistant, profileId?: string): void {
       backend === 'pipewire'
         ? ['pw-cat', 'pw-dump', 'pw-link', 'pactl']
         : ['parec', 'pacat', 'pactl'];
-    for (const program of required) printResult(Bun.which(program) !== null, program);
+    for (const program of required) {
+      printResult(Bun.which(program) !== null, program);
+    }
   }
   for (const program of ['espeak-ng', 'ffmpeg', 'handy']) {
     const required = config?.announceSpeakers === true && program !== 'handy';
@@ -62,19 +64,25 @@ function diagnose(assistant: Assistant, profileId?: string): void {
     } catch {
       python ??= pythonProgram({});
     }
-    if (!runVisibly(python, [WINDOWS_HELPER, 'list'])) process.exitCode = 1;
+    if (!runVisibly(python, [WINDOWS_HELPER, 'list'])) {
+      process.exitCode = 1;
+    }
     console.log(t`Windows audio routes must be checked manually.`);
   } else {
     for (const kind of ['sources', 'sinks']) {
       console.log(`\n${kind === 'sources' ? t`Capture (sources)` : t`Playback (sinks)`}:`);
-      if (!runVisibly('pactl', ['list', 'short', kind])) process.exitCode = 1;
+      if (!runVisibly('pactl', ['list', 'short', kind])) {
+        process.exitCode = 1;
+      }
     }
   }
 }
 
 function runVisibly(program: string, args: string[]): boolean {
   const { error, status } = spawnSync(program, args, { stdio: 'inherit', timeout: 5000 });
-  if (error) console.error(`${program}: ${error.message}`);
+  if (error) {
+    console.error(`${program}: ${error.message}`);
+  }
   return !error && status === 0;
 }
 
@@ -83,6 +91,9 @@ function printHeading(text: string): void {
 }
 
 function printResult(ok: boolean, text: string, required = true): void {
-  console.log(`  ${ok ? '✓' : required ? '✗' : '·'} ${text}`);
-  if (!ok && required) process.exitCode = 1;
+  const failure = required ? '✗' : '·';
+  console.log(`  ${ok ? '✓' : failure} ${text}`);
+  if (!ok && required) {
+    process.exitCode = 1;
+  }
 }

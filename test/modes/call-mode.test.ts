@@ -4,8 +4,8 @@ import { type CallMode, type CallModeSystem, runCallMode } from '../../src/modes
 import { createChatGptMode } from '../../src/modes/chatgpt-mode.ts';
 import { createClaudeMode } from '../../src/modes/claude-mode.ts';
 import { AudioGraph } from '../../src/pipewire/audio-graph.ts';
-import type { MuteRequest } from '../../src/shared/mute-request.ts';
 import type { AppCall, RoutePlan } from '../../src/pipewire/route-plan.ts';
+import type { MuteRequest } from '../../src/shared/mute-request.ts';
 import { pretendJournal } from '../support/audio-system.ts';
 import { EventLog } from '../support/events.ts';
 
@@ -48,7 +48,9 @@ async function simulate(scenario: Scenario) {
   let journalClosed = false;
   const step = (name: string, failure?: Scenario['failAt']) => {
     steps.push(name);
-    if (failure && failure === scenario.failAt) throw new Error(`${failure} kaputt`);
+    if (failure && failure === scenario.failAt) {
+      throw new Error(`${failure} kaputt`);
+    }
   };
 
   const mode: CallMode = {
@@ -63,7 +65,9 @@ async function simulate(scenario: Scenario) {
     isRouteIntact: () => {
       checks++;
       const result = next(routeChecks) ?? false;
-      if (result instanceof Error) throw result;
+      if (result instanceof Error) {
+        throw result;
+      }
       return result;
     },
     sinks: SINKS,
@@ -93,7 +97,9 @@ async function simulate(scenario: Scenario) {
   const system: CallModeSystem = {
     assertNoOtherBridge: async () => {
       const moment = bridgeChecks++ ? 'call' : 'start';
-      if (moment === scenario.otherBridgeAt) throw new Error('läuft bereits');
+      if (moment === scenario.otherBridgeAt) {
+        throw new Error('läuft bereits');
+      }
     },
     repairLeftovers: async () => {},
     openJournal: () => journal,
@@ -108,7 +114,9 @@ async function simulate(scenario: Scenario) {
     },
     sleep: async (ms) => {
       now += ms;
-      if (now >= (scenario.abortAtMs ?? Infinity)) user.abort();
+      if (now >= (scenario.abortAtMs ?? Infinity)) {
+        user.abort();
+      }
     },
     now: () => now,
   };

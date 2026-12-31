@@ -1,5 +1,5 @@
-import { t } from '../i18n.ts';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { t } from '../i18n.ts';
 import { sleep } from '../shared/sleep.ts';
 
 const KEPT_MESSAGES = 500;
@@ -47,7 +47,9 @@ export class ReadStateFile {
 
   write(state: ReadState): void {
     const ids = Object.keys(state.messages).sort(compareIds);
-    for (const id of ids.slice(0, -KEPT_MESSAGES)) delete state.messages[id];
+    for (const id of ids.slice(0, -KEPT_MESSAGES)) {
+      delete state.messages[id];
+    }
     // Replaced in one step, so that a crash never leaves half a file.
     const temporaryPath = `${this.#path}.tmp`;
     writeFileSync(temporaryPath, JSON.stringify(state), { mode: PRIVATE_FILE });
@@ -83,14 +85,18 @@ export class ReadStateFile {
       writeFileSync(this.#lockPath, String(process.pid), { flag: 'wx', mode: PRIVATE_FILE });
       return true;
     } catch (error) {
-      if (errorCode(error) !== 'EEXIST') throw error;
+      if (errorCode(error) !== 'EEXIST') {
+        throw error;
+      }
       return false;
     }
   }
 
   #isLockAbandoned(): boolean {
     const processId = Number(readIfExists(this.#lockPath));
-    if (!processId) return false; // Just being written or already gone.
+    if (!processId) {
+      return false;
+    } // Just being written or already gone.
     try {
       process.kill(processId, 0);
       return false;
@@ -102,14 +108,20 @@ export class ReadStateFile {
 
 /** Discord ids are numbers in the order of time, but too large for `number`. */
 export function compareIds(a: string, b: string): number {
-  return BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0;
+  const difference = BigInt(a) - BigInt(b);
+  if (difference === 0n) {
+    return 0;
+  }
+  return difference < 0n ? -1 : 1;
 }
 
 function readIfExists(path: string): string | null {
   try {
     return readFileSync(path, 'utf8');
   } catch (error) {
-    if (errorCode(error) !== 'ENOENT') throw error;
+    if (errorCode(error) !== 'ENOENT') {
+      throw error;
+    }
     return null;
   }
 }
