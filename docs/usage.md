@@ -4,36 +4,33 @@ Everything beyond the [quick start](../README.md#quick-start). See also [configu
 
 ## Commands
 
-| Command                                | Purpose                                                            |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| `bun run app`                          | Build and open the desktop window                                  |
-| `bun run install-app`                  | Add the window to the app menu or start menu; `--remove` undoes it |
-| `bun run bridge --app claude`          | Follow one Claude Desktop call on Linux                            |
-| `bun run bridge --app chatgpt`         | Follow one ChatGPT desktop call on Linux                           |
-| `bun run bridge --app APP`             | Route any other active Linux audio app through the bridge          |
-| `bun run bridge --list`                | List active Linux audio apps with their IDs                        |
-| `bun run bridge`                       | Manually bridge the configured devices                             |
-| `bun run doctor -- --assistant claude` | Check Claude configuration, programs, devices and its call         |
-| `bun run doctor`                       | Check ChatGPT configuration, required programs and devices         |
-| `bun run wait-for-message`             | Wait for a [direct message](mcp.md#direct-messages)                |
-| `bun run mcp-server`                   | Start the stdio MCP server; normally launched by the client        |
-| `bun run verify`                       | Check TypeScript, lint, formatting and tests                       |
+| Command                                             | Purpose                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------ |
+| `bun run app`                                       | Build and open the desktop window                                  |
+| `bun run install-app`                               | Add the window to the app menu or start menu; `--remove` undoes it |
+| `bun run bridge --app claude-desktop`               | Route Claude Desktop through the bridge (Linux)                    |
+| `bun run bridge --app chatgpt`                      | Route the ChatGPT desktop app through the bridge (Linux)           |
+| `bun run bridge --app APP`                          | Route any other running audio app the same way (Linux)             |
+| `bun run bridge --list`                             | List active Linux audio apps with their IDs                        |
+| `bun run bridge`                                    | Manually bridge the configured devices                             |
+| `bun run doctor -- [--profile PROFILE] [--app APP]` | Check configuration, programs, devices and optional app streams    |
+| `bun run wait-for-message`                          | Wait for a [direct message](mcp.md#direct-messages)                |
+| `bun run mcp-server`                                | Start the stdio MCP server; normally launched by the client        |
+| `bun run verify`                                    | Check TypeScript, lint, formatting and tests                       |
 
-Ctrl+C stops terminal commands. Automatic modes wait at most five minutes for an unambiguous call and run for at most two hours. They end on hangup or unexpected audio routing and restore original connections. Manual mode runs until stopped. Use only one bridge per machine; Linux automatic modes check for other running bridges, but this is not a cross-platform process lock.
+Ctrl+C stops terminal commands. With `--app`, the bridge treats every app alike: it waits at most five minutes for the app to play or record something and runs for at most two hours. It ends when the app has not used its microphone for a minute, for example after hanging up, or on unexpected audio routing, and restores the original connections. An app that never uses a microphone stays connected. Without an app, the bridge runs until stopped. Use only one bridge per machine; Linux automatic modes check for other running bridges, but this is not a cross-platform process lock.
 
 ## The window
 
 The bridge creates its own audio devices for the call and removes them afterwards. Closing the window ends the bridge, unless **Settings → General** keeps it in the tray. The tray icon is red while the call is muted; by default a click mutes and a double click opens or closes the window. The same page starts the app at login.
 
-**Modes.** **Claude** and **ChatGPT** follow a voice call of their desktop app and find it by themselves. **Manual** bridges any running Linux audio app that you choose from the **App** list, for example a browser. With **None (manual audio routing)** you connect the devices [yourself](#manual-browser-routing-on-linux).
-
-**Bar.** The pencil beside the modes chooses which entries stand there and in which order. Apps of your own then start directly, without the list.
+**Bar.** Every app listed under **Settings → App Mappings** can appear in the bar next to **Manual**. **Manual** bridges any running Linux audio app that you choose from the **App** list, for example a browser. With **None (manual audio routing)** you connect the devices [yourself](#manual-browser-routing-on-linux). The pencil beside the bar chooses which entries stand there and in which order.
 
 **Switching.** Choosing another entry during a call changes nothing yet. **Restart with …** stops the call cleanly and starts the new one. The card below shows the app and how the bot will look on Discord.
 
-**Settings.** **Bot Profiles** holds the bot token, the voice channel, the allowed users, the consent and the audio devices. **App Mappings** holds the name and picture for each app. Nothing counts before **Save**. With several bot profiles, manual mode lets you choose one.
+**Settings.** **Bot Profiles** holds the bot token, the voice channel, the allowed users, the consent and the audio devices. **App Mappings** holds the name and picture for each app. Nothing counts before **Save**. With several bot profiles, you can choose one right above the summary card.
 
-In the terminal, `bun run bridge --list` shows the app IDs and `bun run bridge --app <id> [--profile <id>]` bridges one. For Claude and ChatGPT, the command applies the stricter rules of their modes by itself. Without an app, `--assistant claude` uses the Claude profile.
+In the terminal, `bun run bridge --list` shows the app IDs and `bun run bridge --app <id> [--profile <id>]` bridges one. Without `--app`, the configured audio devices are used directly.
 
 ## Muting and interrupting
 
@@ -55,8 +52,8 @@ Separate browser windows can share an audio process. Verify actual streams; do n
 
 ## Troubleshooting
 
-- Start with `bun run doctor -- --assistant claude` or `bun run doctor`. It checks local prerequisites without logging into Discord or showing setting values. Optional tools are labeled separately.
-- No call detected: run `bun run doctor -- --assistant claude`, which shows the audio streams of Claude, confirm the desktop app and microphone are active, then let the assistant speak briefly.
+- Start with `bun run doctor` (optionally `-- --profile <id> --app <id>`). It checks local prerequisites without logging into Discord or showing setting values. Optional tools are labeled separately.
+- No audio streams found: `bun run doctor -- --app <id>` shows the PipeWire streams of that app. Confirm the desktop app and microphone are active, then let the assistant speak briefly.
 - Route changed: something moved the assistant's audio or played into the bridge's devices. In OpenXLR set only the assistant to **Not Managed** if necessary. Do not disable route guards.
 - **Also listening: …**: another program, such as Nativecast or a screen recorder, hears the call. The call goes on. Tell everybody in it, or exclude Discord, the assistant, the bridge and its virtual devices in that program.
 - No audio on Windows: check that Voicemeeter is running, then recheck the numeric indices and B1/B2 isolation. Never route a real microphone onto the bridge buses.

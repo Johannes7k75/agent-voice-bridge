@@ -2,16 +2,16 @@ import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { generateDependencyReport } from '@discordjs/voice';
 import { loadBridgeConfig, pythonProgram, type BridgeConfig } from '../config/bridge-config.ts';
-import { readSettings, type Assistant } from '../config/settings-file.ts';
+import { readSettings } from '../config/settings-file.ts';
 import { deviceWarnings, WINDOWS_HELPER } from '../devices/windows-devices.ts';
 import { t } from '../i18n.ts';
-import { describeClaudeAudio } from '../modes/claude-mode.ts';
+import { describeAppAudio } from '../modes/app-mode.ts';
 import { readAudioGraph } from '../pipewire/audio-graph.ts';
 import { errorMessage } from '../shared/errors.ts';
 
 const { values } = parseArgs({
   options: {
-    assistant: { type: 'string', default: 'chatgpt' },
+    app: { type: 'string' },
     profile: { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
@@ -19,18 +19,15 @@ const { values } = parseArgs({
 
 if (values.help) {
   console.log(t('doctor.usage'));
-} else if (values.assistant !== 'chatgpt' && values.assistant !== 'claude') {
-  console.error(t('command.unknownAssistant'));
-  process.exitCode = 1;
 } else {
-  await diagnose(values.assistant, values.profile?.trim() || undefined);
+  await diagnose(values.profile?.trim() || undefined, values.app?.trim() || undefined);
 }
 
-async function diagnose(assistant: Assistant, profileId?: string): Promise<void> {
+async function diagnose(profileId?: string, appId?: string): Promise<void> {
   printHeading(t('common.settings'));
   let config: BridgeConfig | undefined;
   try {
-    config = loadBridgeConfig(assistant, undefined, profileId);
+    config = loadBridgeConfig(undefined, profileId);
     printResult(true, t('doctor.settingsComplete'));
   } catch (error) {
     printResult(false, errorMessage(error));
@@ -62,7 +59,7 @@ async function diagnose(assistant: Assistant, profileId?: string): Promise<void>
   if (backend === 'windows') {
     let python = config?.audio.python;
     try {
-      python ??= pythonProgram(readSettings(assistant, undefined, profileId));
+      python ??= pythonProgram(readSettings(undefined, profileId));
     } catch {
       python ??= pythonProgram({});
     }
@@ -82,19 +79,16 @@ async function diagnose(assistant: Assistant, profileId?: string): Promise<void>
       }
     }
   }
-  if (assistant === 'claude' && process.platform === 'linux') {
-    await describeClaudeCall();
+  if (process.platform === 'linux' && appId) {
+    await describeApp(appId);
   }
 }
 
-/**
- * Shows what Claude Desktop is playing and recording, without touching or reading any audio.
- * Linux only.
- */
-async function describeClaudeCall(): Promise<void> {
-  printHeading(t('doctor.claudeCall'));
+/** Shows what the selected app is playing and recording. Linux only. */
+async function describeApp(appId: string): Promise<void> {
+  printHeading(appId);
   try {
-    console.log(describeClaudeAudio(await readAudioGraph()).join('\n'));
+    console.log(describeAppAudio(await readAudioGraph(), appId).join('\n'));
   } catch (error) {
     printResult(false, errorMessage(error));
   }

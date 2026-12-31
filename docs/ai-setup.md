@@ -66,7 +66,7 @@ Two separate routes are needed in Voicemeeter Banana. Never enable both buses on
 
 ## 5. Test
 
-1. Run `bun run doctor` (`bun run doctor -- --assistant claude` for Claude) and fix what it reports.
+1. Run `bun run doctor` (optionally `bun run doctor -- --app <id>` to inspect an app's streams) and fix what it reports.
 2. Ask the user to start a voice call with the assistant and to press **Start**.
 3. Let them check: everybody hears the assistant, the assistant hears everybody but not itself, no other sound of the computer gets through, and muting works.
 4. Press **Stop** and check that the usual audio devices are back.

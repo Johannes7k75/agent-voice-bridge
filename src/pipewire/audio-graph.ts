@@ -141,7 +141,7 @@ function isPlasmaMeter(node: AudioNode | undefined): boolean {
 }
 
 /** Returns the only entry and refuses to guess if there are none or several. */
-export function theOnly<T>(entries: readonly T[], description: string): T {
+function theOnly<T>(entries: readonly T[], description: string): T {
   const [entry] = entries;
   if (entry === undefined || entries.length !== 1) {
     throw new Error(t('route.ambiguous', { description }));

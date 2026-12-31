@@ -3,16 +3,10 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Guild } from 'discord.js';
 import { z } from 'zod';
-import { ASSISTANT_APPS } from '../config/app-mappings.ts';
-import type { Assistant } from '../config/settings-file.ts';
 import { fittingEntries } from '../shared/schemas.ts';
 import { withoutUndefined } from '../shared/values.ts';
-import {
-  type AppIdentitySearchPaths,
-  isValidAvatarFile,
-  resolveAppIdentity,
-} from './app-identity.ts';
-import { type BotProfile, clampNickname, readProfileConfig } from './profile-config.ts';
+import { isValidAvatarFile } from './app-identity.ts';
+import { type BotProfile, clampNickname } from './profile-config.ts';
 
 const managedProfileSchema = z.object({
   nick: z.string(),
@@ -25,12 +19,8 @@ type ManagedProfile = z.infer<typeof managedProfileSchema>;
 
 export interface ShowAssistantOptions {
   profile?: BotProfile;
-  /** Where installed apps and their pictures are looked for. */
-  searchPaths?: AppIdentitySearchPaths;
   /** Path to persist bridge-managed profile per guild; `null` disables disk state. */
   stateFile?: string | null;
-  /** Path to user-configured profile overrides; `null` skips reading disk config. */
-  configFile?: string | null;
 }
 
 /**
@@ -40,19 +30,17 @@ export interface ShowAssistantOptions {
  */
 export async function showAssistant(
   guild: Guild,
-  assistant: Assistant,
   options: ShowAssistantOptions = {},
 ): Promise<void> {
   const stateFile = options.stateFile === undefined ? defaultStateFile(guild) : options.stateFile;
-  const target = resolveTarget(assistant, options);
+  const target = resolveTarget(options);
 
   const { nickname, avatar } = guild.members.me ?? (await guild.members.fetchMe());
   const managed = guild.id && stateFile ? readManagedProfile(stateFile, guild.id) : null;
 
   if (target === null) {
     const shouldReset =
-      nickname === ASSISTANT_APPS.claude.name ||
-      (managed !== null && (nickname === managed.nick || (nickname === null && avatar !== null)));
+      managed !== null && (nickname === managed.nick || (nickname === null && avatar !== null));
     if (shouldReset) {
       await guild.members.editMe({ nick: null, avatar: null });
       if (guild.id && stateFile) {
@@ -83,17 +71,11 @@ export async function showAssistant(
 }
 
 /** Returns nothing if the bot is to look like its own account. */
-function resolveTarget(
-  assistant: Assistant,
-  { profile, searchPaths, configFile }: ShowAssistantOptions,
-): { name: string; icon?: string } | null {
-  const app = ASSISTANT_APPS[assistant];
-  const { name, icon, useDefault } =
-    profile ?? resolveAppIdentity(app.id, app.name, searchPaths, readProfileConfig(configFile));
-  if (useDefault || !name?.trim()) {
+function resolveTarget({ profile }: ShowAssistantOptions): { name: string; icon?: string } | null {
+  if (!profile || profile.useDefault || !profile.name?.trim()) {
     return null;
   }
-  return withoutUndefined({ name: clampNickname(name), icon });
+  return withoutUndefined({ name: clampNickname(profile.name), icon: profile.icon });
 }
 
 function defaultStateFile(guild: Guild): string | null {

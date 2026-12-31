@@ -3,7 +3,6 @@
 use super::*;
 use crate::active_apps::{OTHER_APP, OfferedApp};
 use crate::discord_directory::is_speaker_name;
-use crate::profile_settings::usual_look;
 use gpui_kit::canvas;
 use gpui_kit::component::input::Escape;
 use std::collections::BTreeMap;
@@ -130,9 +129,6 @@ impl BridgeWindow {
     }
 
     pub(super) fn app_name(&self, id: &str) -> Option<&str> {
-        if let Some(assistant) = Assistant::from_app_id(id) {
-            return Some(assistant.name());
-        }
         let app = self.active_apps.iter().find(|app| app.id == id)?;
         Some(&app.name)
     }
@@ -327,7 +323,6 @@ impl BridgeWindow {
         let id = match self.chosen() {
             BarItem::App(id) => id,
             BarItem::Manual => self.manual_app.app_id()?,
-            BarItem::Claude | BarItem::ChatGpt => return None,
         };
         Some((id.to_string(), self.app_name(id).map(String::from)))
     }
@@ -435,13 +430,13 @@ impl BridgeWindow {
     }
 
     pub(super) fn render_mappings_tab(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let assistants = [Assistant::Claude, Assistant::ChatGpt].map(Assistant::app_id);
-        let ids = self.draft_config.mappings.apps.keys().map(String::as_str);
-        let others = ids.filter(|id| !assistants.contains(id));
-        let cards: Vec<_> = assistants
-            .into_iter()
-            .chain(others)
-            .map(|id| MappingKey::App(id.into()))
+        let cards: Vec<_> = self
+            .draft_config
+            .mappings
+            .apps
+            .keys()
+            .cloned()
+            .map(MappingKey::App)
             .enumerate()
             .map(|(index, key)| self.render_mapping_card(index, key, cx).into_any_element())
             .collect();
@@ -560,12 +555,7 @@ impl BridgeWindow {
             },
         };
         let (avatar_key, default_key, last_key) = (key.clone(), key.clone(), key.clone());
-        let assistant_id = match &key {
-            MappingKey::App(id) => Assistant::from_app_id(id).map(Assistant::app_id),
-            MappingKey::NewApp => None,
-        };
-        let is_removable = assistant_id.is_none() && key != MappingKey::NewApp;
-        let is_changed = assistant_id.is_some_and(|id| entry != usual_look(id));
+        let is_removable = key != MappingKey::NewApp;
         let accent = cx.theme().primary;
         let bar_name = self.render_name(
             ("mapping-bar-name", index),
@@ -632,23 +622,16 @@ impl BridgeWindow {
                         })),
                 )
             })
-            .when(is_removable || is_changed, |card| {
-                let (icon, tooltip) = if is_removable {
-                    (TRASH, t("mappings.remove"))
-                } else {
-                    (UNDO, t("mappings.reset"))
-                };
+            .when(is_removable, |card| {
                 card.child(
                     Button::new(("reset-mapping", index))
                         .ghost()
                         .small()
-                        .icon(Icon::empty().path(icon))
-                        .tooltip(tooltip)
+                        .icon(Icon::empty().path(TRASH))
+                        .tooltip(t("mappings.remove"))
                         .on_click(cx.listener(move |view, _, window, cx| {
                             view.edited_name = None;
-                            if let Some(id) = assistant_id {
-                                view.set_mapping(&last_key, usual_look(id));
-                            } else if let MappingKey::App(id) = &last_key {
+                            if let MappingKey::App(id) = &last_key {
                                 view.draft_config.mappings.apps.remove(id);
                                 let item = BarItem::App(id.clone());
                                 mode_bar::set_shown(&mut view.draft_config, &item, false);

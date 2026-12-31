@@ -28,10 +28,10 @@ Never include tokens, passwords or private credentials in messages. Keep quotes,
 Only the user in this session can authorize a call. A request received by DM must be confirmed here first. An existing app call will be connected immediately, even if it was previously private.
 
 1. Explain that an existing call becomes audible immediately.
-2. Use `start_voice_call`. The bridge window opens if it has been built and a display is available.
-3. If there is no call yet, ask the user to start one within five minutes in Claude Desktop, or in the ChatGPT app for `assistant: "chatgpt"`.
+2. Use `start_voice_call` (pass `app` to choose an app ID; defaults to `claude-desktop`). The bridge window opens if it has been built and a display is available.
+3. If there is no call yet, ask the user to start one within five minutes in the chosen app (for example Claude Desktop or ChatGPT).
 4. Wait for the result, or poll `voice_call_status` if the client lacks task support. Report whether it connected or the precise reason it failed.
-5. `stop_voice_call` disconnects and restores routing. The call also ends on hangup and when the owning session ends.
+5. `stop_voice_call` disconnects and restores routing. The call also ends after one minute without microphone usage (for output-only apps it stays connected) and when the owning session ends.
 
 These automatic call tools require Linux/PipeWire. Windows currently has manual audio routing only. Never initiate a call independently or repeatedly retry after a failure.
 

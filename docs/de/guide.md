@@ -4,31 +4,30 @@ Alles, was über den [Schnellstart](../../README.de.md#schnellstart) hinausgeht.
 
 ## Befehle
 
-| Befehl                         | Was er tut                                                                       |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| `bun run app`                  | Öffnet das Fenster zum Starten, Stoppen und Zusehen                              |
-| `bun run install-app`          | Nimmt das Fenster ins App-Menü oder Startmenü auf, `--remove` entfernt es wieder |
-| `bun run bridge --app claude`  | Begleitet einen Sprachanruf in Claude Desktop (Linux)                            |
-| `bun run bridge --app chatgpt` | Begleitet einen Sprachanruf in der ChatGPT-App (Linux)                           |
-| `bun run bridge --app APP`     | Leitet jede andere aktive Linux-Audio-App durch die Bridge                       |
-| `bun run bridge --list`        | Zeigt die aktiven Linux-Audio-Apps mit ihren IDs                                 |
-| `bun run bridge`               | Verbindet die eingestellten Audiogeräte, bis man stoppt                          |
-| `bun run wait-for-message`     | Wartet auf eine [Direktnachricht an Claude](#direktnachrichten-an-claude)        |
-| `bun run mcp-server`           | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet      |
-| `bun run doctor`               | Prüft Einstellungen, Programme und Audiogeräte                                   |
+| Befehl                                | Was er tut                                                                       |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `bun run app`                         | Öffnet das Fenster zum Starten, Stoppen und Zusehen                              |
+| `bun run install-app`                 | Nimmt das Fenster ins App-Menü oder Startmenü auf, `--remove` entfernt es wieder |
+| `bun run bridge --app claude-desktop` | Leitet Claude Desktop durch die Bridge (Linux)                                   |
+| `bun run bridge --app chatgpt`        | Leitet die ChatGPT-App durch die Bridge (Linux)                                  |
+| `bun run bridge --app APP`            | Leitet genauso jede andere laufende Audio-App durch die Bridge (Linux)           |
+| `bun run bridge --list`               | Zeigt die aktiven Linux-Audio-Apps mit ihren IDs                                 |
+| `bun run bridge`                      | Verbindet die eingestellten Audiogeräte, bis man stoppt                          |
+| `bun run wait-for-message`            | Wartet auf eine [Direktnachricht an Claude](#direktnachrichten-an-claude)        |
+| `bun run mcp-server`                  | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet      |
+| `bun run doctor`                      | Prüft Einstellungen, Programme, Audiogeräte und optional (`-- --app ID`) Streams |
 
 Strg+C beendet jeden Befehl sauber. Es darf immer nur eine Bridge laufen. Die automatische Erkennung anderer Bridges gilt für die Linux-Anrufmodi; manuelle Bridges müssen selbst koordiniert werden.
 
-**Die beiden Modi** warten höchstens fünf Minuten auf einen eindeutigen Anruf, verbinden nur dessen Ton mit der Bridge und stellen am Ende alles wieder her. Sie enden beim Auflegen, bei jeder Änderung der Audiowege und spätestens nach zwei Stunden.
+**Mit `--app`** behandelt die Bridge alle Apps gleich: Sie wartet höchstens fünf Minuten, bis die App etwas abspielt oder aufnimmt, verbindet nur deren Ton und stellt am Ende alles wieder her. Sie endet, wenn die App seit einer Minute kein Mikrofon mehr nutzt, zum Beispiel nach dem Auflegen, außerdem bei jeder Änderung der Audiowege und spätestens nach zwei Stunden. Eine App, die nie ein Mikrofon nutzt, bleibt verbunden.
 
 **Das Fenster** startet dieselben Befehle:
 
-- **Modi:** „Claude“ und „ChatGPT“ folgen dem Sprachanruf ihrer Desktop-App und finden ihn selbst. „Manuell“ verbindet jede laufende Linux-Audio-App, die du in der Liste **App** auswählst.
-- **Leiste:** Der Stift daneben legt fest, was dort in welcher Reihenfolge steht. Eigene Apps starten von dort direkt.
+- **Leiste:** Jede App aus **Einstellungen → Apps** kann neben **Manuell** in der Leiste stehen. „Manuell“ verbindet jede laufende Linux-Audio-App, die du in der Liste **App** auswählst. Der Stift neben der Leiste legt fest, was dort in welcher Reihenfolge steht.
 - **Wechseln:** Wählst du während eines Anrufs etwas anderes aus, läuft er weiter. Erst **Neu starten mit …** beendet ihn sauber und startet die neue Auswahl. Die Karte darunter zeigt die App und wie der Bot in Discord aussehen wird.
-- **Einstellungen:** Unter **Profile** stehen Token, Sprachkanal, erlaubte Nutzer, Zustimmung und Audiogeräte, unter **Apps** Name und Bild je App. Erst **Speichern** übernimmt etwas. Bei mehreren Bot-Profilen lässt sich im manuellen Modus eines auswählen.
+- **Einstellungen:** Unter **Profile** stehen Token, Sprachkanal, erlaubte Nutzer, Zustimmung und Audiogeräte, unter **Apps** Name und Bild je App. Erst **Speichern** übernimmt etwas. Bei mehreren Bot-Profilen lässt sich das Profil direkt über der Vorschaukarte auswählen.
 
-Im Terminal zeigt `bun run bridge --list` die App-IDs, und `bun run bridge --app <id> [--profile <id>]` verbindet eine davon. Bei Claude und ChatGPT gelten dabei von selbst die strengeren Regeln für deren Anrufe. Ob ein Claude-Anruf erkannt wird, zeigt `bun run doctor -- --assistant claude`.
+Im Terminal zeigt `bun run bridge --list` die App-IDs, und `bun run bridge --app <id> [--profile <id>]` verbindet eine davon. Welche Audiostreams eine App gerade hat, zeigt `bun run doctor -- --app <id>`.
 
 Wird das Fenster geschlossen oder stürzt es ab, beendet sich die Bridge und räumt auf. Unter Linux kann es stattdessen in den Tray schließen (**Einstellungen → Allgemein**), dann läuft ein Anruf weiter. Das Symbol im Tray ist rot, solange der Anruf stumm ist. Voreingestellt schaltet ein Klick stumm und ein Doppelklick öffnet oder schließt das Fenster. Dort lässt sich auch der Autostart einstellen. Wurde eine Sitzung hart abgebrochen, bietet das Fenster an, die Audioverbindungen wiederherzustellen; der nächste Anruf macht das von selbst.
 
@@ -41,7 +40,7 @@ Die Bridge beendet sich lieber einmal zu viel, als Ton falsch weiterzugeben:
 - **Audiowege (Linux):** Ton fließt erst, wenn die echten Verbindungen mehrmals hintereinander geprüft sind. Danach wird viermal je Sekunde nachgesehen. Leitet ein anderes Programm den Ton um oder spielt etwas hinein, ist Schluss. Hört eines nur mit, läuft der Anruf weiter: Fenster und Terminal nennen dann seinen Namen, damit du den anderen Bescheid geben kannst.
 - **Kein Wiederverbinden:** Reißt die Verbindung ab, bleibt der Bot weg, bis jemand die Bridge neu startet.
 - **Keine Inhalte:** Sprachanruf-Audio wird nicht gespeichert und liegt kurz im Arbeitsspeicher. DM-Befehle geben Nachrichtentexte aus; für die optionale lokale Transkription werden Audiodateien vorübergehend gespeichert und anschließend gelöscht. Bot-Tokens gehören nie in Protokolle.
-- **Getrennte Einstellungen:** Die Einstellungen liegen außerhalb des Projekts und sind nur für dich lesbar. Umgebungsvariablen zählen nicht. Einzige Ausnahme: `CLAUDE_CALL_CONSENT=yes` bestätigt die Zustimmung für genau einen Claude-Anruf.
+- **Getrennte Einstellungen:** Die Einstellungen liegen außerhalb des Projekts und sind nur für dich lesbar. Umgebungsvariablen zählen nicht.
 
 ## Einrichtung
 
@@ -56,21 +55,21 @@ Die Bridge beendet sich lieber einmal zu viel, als Ton falsch weiterzugeben:
 
 Alles steht im Fenster unter **Einstellungen** und liegt in `~/.config/dot-voice-bridge/config.toml`. Die Felder sind dort erklärt; alle Werte der Datei beschreibt [configuration.md](../configuration.md) (Englisch).
 
-Im Claude-Modus nennt sich der Bot auf dem Server „Claude“ und zeigt das Symbol von Claude Desktop, sofern es installiert ist. Mit ChatGPT sieht er wieder aus wie sein Account. Für den Namen braucht seine Rolle das Recht „Nickname ändern“. Ohne das Recht läuft der Anruf trotzdem, es erscheint nur ein Hinweis.
+Wie der Bot auf dem Server heißt und welches Bild er zeigt, steht für jede App unter `[mappings.apps.<id>]` in `config.toml` (oder in den Einstellungen unter **Apps**). Für den Namen braucht seine Rolle das Recht „Nickname ändern“. Ohne das Recht läuft der Anruf trotzdem, es erscheint nur ein Hinweis.
 
 ### Claude Desktop unter Linux
 
-Nur für die App `claude-desktop`, nicht für den Browser. Die Audiogeräte `Claude_Output` und `Claude_Microphone` entstehen beim Start und verschwinden am Ende.
+Nur für die App `claude-desktop`, nicht für den Browser. Die Audiogeräte `Claude_Desktop_Output` und `Claude_Desktop_Microphone` entstehen beim Start und verschwinden am Ende.
 
-1. `bun run bridge --app claude` oder im Fenster „Claude“ starten.
+1. `bun run bridge --app claude-desktop` oder im Fenster die App `claude-desktop` starten.
 2. In Claude Desktop einen Sprachanruf beginnen und Claude gegebenenfalls kurz antworten lassen, damit seine Stimme erkannt wird.
 
 ### ChatGPT-App unter Linux
 
 1. In den Einstellungen als Tonsystem **PipeWire** wählen.
-2. `bun run bridge --app chatgpt` oder im Fenster „ChatGPT“ starten und den Sprachanruf beginnen.
+2. `bun run bridge --app chatgpt` oder im Fenster die App `chatgpt` starten und den Sprachanruf beginnen.
 
-Die Geräte `ChatGPT_Output` und `ChatGPT_Microphone` legt die Bridge für den Anruf selbst an. Bei anderen Apps heißen sie genauso nach der App, zum Beispiel `Firefox_Output`. Unter „Eigene“ kann man auch andere Namen wählen, `{name}` steht dabei für die App. Findet sie keinen Anruf, obwohl ChatGPT Ton abspielt, steht im Verlauf, was fehlt.
+Die Geräte `Chatgpt_Output` und `Chatgpt_Microphone` legt die Bridge genauso nach der App-ID an wie bei jeder anderen App (z. B. `Firefox_Output`). Unter „Eigene“ kann man auch andere Namen wählen, `{name}` steht dabei für die App.
 
 ### ChatGPT im Browser unter Linux
 
@@ -87,7 +86,7 @@ Jeder Rechner führt eine Bridge mit eigenem Bot aus. Beide Seiten tragen die ID
 ### Neben OpenXLR und Nativecast
 
 - In **OpenXLR** nur ChatGPT oder Claude auf „Not Managed“ stellen, wenn die App ihre Verbindung nicht behält.
-- In **Nativecast** unter „Ganzes System ohne“ diese Quellen ausschließen: Discord, ChatGPT, Claude Desktop, `Discord Dot Voice Bridge`, `Claude_Output`, `Claude_Microphone`, `ChatGPT_Output`, `ChatGPT_Microphone` und die beiden Geräte jeder weiteren App, die du nutzt. Beim Weg über `scripts/linux-audio.sh` sind es `Dot_Output` und `Dot_Microphone`. Danach die Freigabe neu starten.
+- In **Nativecast** unter „Ganzes System ohne“ diese Quellen ausschließen: Discord, ChatGPT, Claude Desktop, `Discord Dot Voice Bridge`, `Claude_Desktop_Output`, `Claude_Desktop_Microphone`, `Chatgpt_Output`, `Chatgpt_Microphone` und die beiden Geräte jeder weiteren App, die du nutzt. Beim Weg über `scripts/linux-audio.sh` sind es `Dot_Output` und `Dot_Microphone`. Danach die Freigabe neu starten.
 
 Steht im Fenster „Es hört mit: …“, hört das genannte Programm den Anruf, bei Nativecast also auch, wer die Übertragung sieht. Der Anruf läuft weiter. Alle im Anruf sollten das wissen, sonst die Quellen oben ausschließen.
 
@@ -125,7 +124,7 @@ Alle Werte sind optional, in Klammern steht der Standard. Die klein geschriebene
 - Geräusche unter etwa 100 Millisekunden werden nicht weitergegeben.
 - Mit „Dem Agenten sagen, wer spricht“ wird ein neuer Name erst angesagt, wenn eine Stimme mit Tonhöhe zu hören ist. Atmen und Rauschen fallen samt Ansage weg, auch wenn sie laut sind. Lachen hat eine Tonhöhe und wird deshalb weiter angesagt.
 - Um den Assistenten zu unterbrechen, braucht es `barge_in_ms` (400) Millisekunden Sprache innerhalb von etwa 1,2 Sekunden. Ein kurzes „ja“ stört ihn also nicht, „Stopp, warte mal“ kommt vollständig an.
-- **Unterbrechen ab** (35) ist die Lautstärke, die es dafür braucht. Höher heißt: Leise Bemerkungen unterbrechen ihn nicht mehr. Im Claude-Modus passt etwa 1000. Ist eine Unterbrechung erkannt, kommen auch ihre leiseren Wörter an.
+- **Unterbrechen ab** (35) ist die Lautstärke, die es dafür braucht. Höher heißt: Leise Bemerkungen unterbrechen ihn nicht mehr. Bei Claude Desktop passt etwa 1000. Ist eine Unterbrechung erkannt, kommen auch ihre leiseren Wörter an.
 - **Agent hörbar ab** (80) ist die Lautstärke, ab der die Ausgabe des Assistenten als Sprache zählt. Nur dann zeigt Discord den Bot als sprechend an.
 
 Ob der Assistent beim Dazwischensprechen von selbst anhält, entscheidet weiterhin seine App.
@@ -196,7 +195,7 @@ scripts/            Audiogeräte unter Linux, Audiohelfer für Windows
 test/               Tests, gleich aufgeteilt wie src/
 ```
 
-Guter Einstieg: [`voice-bridge.ts`](../../src/discord/voice-bridge.ts) verbindet Ton und Discord, [`call-mode.ts`](../../src/modes/call-mode.ts) beschreibt den Ablauf eines Anrufs.
+Guter Einstieg: [`voice-bridge.ts`](../../src/discord/voice-bridge.ts) verbindet Ton und Discord, [`app-mode.ts`](../../src/modes/app-mode.ts) beschreibt den Ablauf eines Anrufs.
 
 Alle Teile melden sich über dieselben Ereignisse ([`events.ts`](../../src/reporting/events.ts)). Das Terminal zeigt sie als Text, das Fenster liest sie mit `--events` als JSON-Zeilen. Es enthält selbst keinen Audio- oder Discord-Code.
 
@@ -218,7 +217,7 @@ Version 0.3.0 ist eine vollständige Neufassung der Node-Version 0.2.0 in TypeSc
 
 **Geprüft:** alle Regeln mit automatischen Tests, die Tonmischung und die Erkennung der Audiowege zusätzlich mit Millionen zufälliger Fälle gegen die alte Version, die ganze Bridge gegen einen nachgebildeten Discord-Server auf dem eigenen Rechner, das Lesen und Senden von Direktnachrichten mit dem echten Bot, das Wecken einer wartenden Claude-Sitzung durch eine echte Nachricht (nach zehn Minuten Warten) und die Verbindung von Claude Code zum MCP-Server.
 
-**Mit einem echten Anruf geprüft** (Claude-Modus unter Linux, zwei Teilnehmer, gut elf Minuten): verschlüsselter Ton in beide Richtungen, getrennte Sprecher und Zurückstellen der Audiowege danach.
+**Mit einem echten Anruf geprüft** (Claude Desktop unter Linux, zwei Teilnehmer, gut elf Minuten, noch mit der früheren Routing-Variante): verschlüsselter Ton in beide Richtungen, getrennte Sprecher und Zurückstellen der Audiowege danach.
 
 **Noch nicht geprüft:** ein echter Anruf mit ChatGPT, Warten auf Direktnachrichten über viele Stunden, Tasks und Skill in einer offenen Claude-Code-Sitzung (vor allem, ob `wait_for_message` eine untätige Sitzung weckt), die Wirkung von „Unterbrechen ab“ im Gespräch und alles unter Windows. Das Empfangen von Sprache ist bei Discord außerdem nicht offiziell dokumentiert und kann sich ändern.
 

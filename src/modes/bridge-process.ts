@@ -1,6 +1,5 @@
 // Linux only: started by the modes that follow an app.
 import { type ChildProcess, spawn } from 'node:child_process';
-import type { Assistant } from '../config/settings-file.ts';
 import type { BotProfile } from '../discord/profile-config.ts';
 import type { AppSinkPair } from '../pipewire/bridge-sinks.ts';
 import type { BridgeEvent, Report } from '../reporting/events.ts';
@@ -21,17 +20,19 @@ export interface RunningBridge {
 }
 
 export interface BridgeOptions {
-  assistant: Assistant;
   /** The devices that the mode has connected with the app. */
   sinks: AppSinkPair;
   profile?: BotProfile;
   profileId?: string;
 }
 
-export function bridgeArguments({ assistant, sinks, profile, profileId }: BridgeOptions): string[] {
-  const args = ['--assistant', assistant];
-  args.push('--capture-device', `${sinks.output}.monitor`);
-  args.push('--playback-device', sinks.microphone);
+export function bridgeArguments({ sinks, profile, profileId }: BridgeOptions): string[] {
+  const args = [
+    '--capture-device',
+    `${sinks.output}.monitor`,
+    '--playback-device',
+    sinks.microphone,
+  ];
   if (profileId) {
     args.push('--profile', profileId);
   }

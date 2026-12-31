@@ -26,17 +26,11 @@ function pretendSystem() {
 
 test('only missing devices are created, and only those are removed', async () => {
   const { changes, system } = pretendSystem();
-  const devices = new VirtualSinks(SINKS, { reuseExisting: true, system });
+  const devices = new VirtualSinks(SINKS, { system });
   await devices.create();
   await devices.remove();
   expect(changes).toEqual([
     'load-module module-null-sink sink_name=test_in sink_properties=device.description=Test_Microphone',
     'unload-module 7',
   ]);
-});
-
-test('devices that must be its own are never shared', async () => {
-  const { changes, system } = pretendSystem();
-  await expect(new VirtualSinks(SINKS, { system }).create()).rejects.toThrow('already exist');
-  expect(changes).toEqual([]);
 });

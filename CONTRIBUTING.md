@@ -47,7 +47,7 @@ Python helper syntax can be checked with `python -m py_compile scripts/audio_win
 
 Code for a single system says `Linux only` or `Windows only`: in the first lines of the file, or at the function if the rest of the file runs everywhere. In Rust, `#[cfg(...)]` is enough. `rg "(Linux|Windows) only"` lists all of it.
 
-Start with `src/discord/voice-bridge.ts` and `src/modes/call-mode.ts`. The GUI consumes `src/reporting/events.ts` and keeps no audio or Discord implementation of its own.
+Start with `src/discord/voice-bridge.ts` and `src/modes/app-mode.ts`. The GUI consumes `src/reporting/events.ts` and keeps no audio or Discord implementation of its own.
 
 ## Dependency maintenance
 

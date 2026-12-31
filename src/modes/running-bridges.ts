@@ -2,12 +2,10 @@
 import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
 
-/** Commands of this version and the one before it, started with Bun. */
-const COMMAND =
-  /^\S*?bun(?: run)?(?: -\S+)* \S*src\/commands\/(?:bridge|discord-mode|claude-mode|app-mode)\.ts(?: |$)/;
-/** Commands of the former Node version, which may still be installed next to this one. */
-const FORMER_COMMAND =
-  /^\S*?node(?: -\S+)* \S*src\/(?:bridge|discord-mode|claude-mode)\.mjs(?: |$)/;
+/** The bridge command started with Bun. */
+const COMMAND = /^\S*?bun(?: run)?(?: -\S+)* \S*src\/commands\/bridge\.ts(?: |$)/;
+/** The bridge command of the former Node version, which may still be installed next to this one. */
+const FORMER_COMMAND = /^\S*?node(?: -\S+)* \S*src\/bridge\.mjs(?: |$)/;
 
 /** These calls of the command connect nothing. The window lists the apps every few seconds. */
 const ONLY_INFORMS = / --(?:list|help)(?: |$)/;

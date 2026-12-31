@@ -103,21 +103,18 @@ test('without the consent of everybody nothing is started', async () => {
   expect(started).toBe(false);
 });
 
-test('a consent given for another call does not reach the bridge', async () => {
-  process.env.CLAUDE_CALL_CONSENT = 'yes';
-  try {
-    await using mcp = await McpSetup.start(
-      script(
-        'if (process.env.CLAUDE_CALL_CONSENT) process.exit(1);',
-        phase('connected', 'Connected'),
-      ),
-    );
-    const { taskId } = await mcp.callTool('start_voice_call');
-    await mcp.finishTask(taskId);
-    expect(mcp.call.status.text).toBe('Connected');
-  } finally {
-    delete process.env.CLAUDE_CALL_CONSENT;
-  }
+test('start_voice_call passes the chosen app ID', async () => {
+  let chosen = '';
+  await using mcp = await McpSetup.start({
+    chooseCommand: (app) => {
+      chosen = app;
+      return [process.execPath, '-e', phase('connected', 'Connected')];
+    },
+  });
+  const { taskId } = await mcp.callTool('start_voice_call', { app: 'firefox' });
+  await mcp.finishTask(taskId);
+  expect(chosen).toBe('firefox');
+  expect(mcp.call.status.text).toBe('Connected');
 });
 
 test('cancelling before the call is connected stops the bridge', async () => {
@@ -138,7 +135,7 @@ test('error output counts only if the program crashes', async () => {
   );
   await using missing = await McpSetup.start({ chooseCommand: () => ['/gibt/es/nicht'] });
   for (const { call } of [harmless, crash, missing]) {
-    call.start('claude', true);
+    call.start('claude-desktop', true);
     expect(await call.waitUntilConnected()).toBe(false);
   }
   expect(harmless.call.status.problems).toEqual([]);

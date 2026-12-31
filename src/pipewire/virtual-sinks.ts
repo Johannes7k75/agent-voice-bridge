@@ -29,18 +29,13 @@ export const realSinkSystem: SinkSystem = {
 /** Temporary audio devices of one call. Default devices and existing ones are never changed. */
 export class VirtualSinks {
   readonly #sinks: readonly VirtualSink[];
-  readonly #reuseExisting: boolean;
   readonly #system: SinkSystem;
   readonly #moduleIds: string[] = [];
   #journal: SinkJournal | undefined;
 
-  /** With `reuseExisting`, devices that are already there are used and stay afterwards. */
-  constructor(
-    sinks: readonly VirtualSink[],
-    { reuseExisting = false, system = realSinkSystem } = {},
-  ) {
+  /** Devices that are already there are used and stay afterwards. */
+  constructor(sinks: readonly VirtualSink[], { system = realSinkSystem } = {}) {
     this.#sinks = sinks;
-    this.#reuseExisting = reuseExisting;
     this.#system = system;
   }
 
@@ -141,11 +136,7 @@ export class VirtualSinks {
 
   #missingSinks(graph: AudioGraph): VirtualSink[] {
     const taken = new Set(graph.nodes.map((node) => node.name));
-    const missing = this.#sinks.filter(({ name }) => !taken.has(name));
-    if (!this.#reuseExisting && missing.length < this.#sinks.length) {
-      throw new Error(t('devices.claudeDevicesExist'));
-    }
-    return missing;
+    return this.#sinks.filter(({ name }) => !taken.has(name));
   }
 
   async #defaultDevices(): Promise<string> {

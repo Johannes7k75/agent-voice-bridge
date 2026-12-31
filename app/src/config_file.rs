@@ -2,13 +2,11 @@
 //! permissions. Contains Discord bot profiles and app nickname/avatar mappings.
 
 use crate::i18n::t;
-use crate::mode::Assistant;
 use crate::profile_settings::{self, ProfileSettings};
 use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -235,46 +233,6 @@ pub fn save_to(path: &Path, config: &AppConfig) -> Result<()> {
     Ok(())
 }
 
-/// The bridge only goes by the file, so it must say how the assistants look. Missing entries are
-/// put at its end, which leaves everything else as it is, also comments.
-pub fn add_missing_assistants(path: &Path) -> Result<()> {
-    let Some((text, config)) = read(path)? else {
-        return Ok(());
-    };
-    let stored: toml::Table = toml::from_str(&text)?;
-    let mappings = stored.get("mappings").and_then(toml::Value::as_table);
-    let apps = mappings
-        .and_then(|mappings| mappings.get("apps"))
-        .and_then(toml::Value::as_table);
-    let mut missing = String::new();
-    // Older files keep the assistants beside the apps, under these names.
-    for (assistant, older) in [
-        (Assistant::Claude, "claude"),
-        (Assistant::ChatGpt, "chatgpt"),
-    ] {
-        let id = assistant.app_id();
-        let is_there = mappings.is_some_and(|mappings| mappings.contains_key(older))
-            || apps.is_some_and(|apps| apps.keys().any(|key| key.eq_ignore_ascii_case(id)));
-        if !is_there {
-            let use_default = profile_settings::usual_look(id).use_default;
-            missing += &format!("\n[mappings.apps.{id}]\nuse_default = {use_default}\n");
-        }
-    }
-    if missing.is_empty() {
-        return Ok(());
-    }
-    if !text.ends_with('\n') {
-        missing.insert(0, '\n');
-    }
-    // Tables in a single line cannot be continued. Such a file stays as it is.
-    let mut completed: AppConfig = toml::from_str(&format!("{text}{missing}"))?;
-    completed.normalize();
-    anyhow::ensure!(completed == config, "The settings would change.");
-    let mut file = fs::OpenOptions::new().append(true).open(path)?;
-    file.write_all(missing.as_bytes())?;
-    Ok(())
-}
-
 pub fn validate_profile(profile: &BotProfileConfig) -> Result<()> {
     if !(35..=10_000).contains(&profile.barge_in_rms) {
         anyhow::bail!("{}", t("audio.interruptOutOfRange"));
@@ -306,7 +264,7 @@ fn default_audio_backend() -> String {
     }
 }
 
-/// What the agent says. In Claude mode, the bridge uses separate devices instead of these two.
+/// What the agent says when no app is chosen. With an app, the bridge names the devices after it.
 /// Windows has numbers instead of names, which only the user can choose.
 pub const DEFAULT_CAPTURE_DEVICE: &str = if cfg!(windows) {
     ""
@@ -385,37 +343,6 @@ mod tests {
         assert!(from_toml);
         assert_eq!(loaded, config);
         let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn missing_entries_of_the_assistants_are_added_and_the_rest_stays() {
-        let dir = temp_dir("missing-assistants");
-        let path = dir.join("config.toml");
-        let complete = |text: &str| {
-            fs::write(&path, text).unwrap();
-            let result = add_missing_assistants(&path);
-            (result.is_ok(), fs::read_to_string(&path).unwrap())
-        };
-        const CLAUDE: &str = "\n[mappings.apps.claude-desktop]\nuse_default = false\n";
-        const CHATGPT: &str = "\n[mappings.apps.chatgpt]\nuse_default = true\n";
-
-        let by_hand = "# By hand\n[profiles.default] # mine\nlabel = \"A\"";
-        let completed = format!("{by_hand}\n{CLAUDE}{CHATGPT}");
-        assert_eq!(complete(by_hand), (true, completed.clone()));
-        assert_eq!(complete(&completed), (true, completed.clone()));
-
-        let named = "[mappings.apps.ChatGPT]\nname = \"GPT\"\n";
-        assert_eq!(complete(named), (true, format!("{named}{CLAUDE}")));
-        let older = "[mappings.claude]\nname = \"C\"\n[mappings.chatgpt]\nuse_default = false\n";
-        assert_eq!(complete(older), (true, older.to_string()));
-        for unchangeable in ["mappings = { apps = {} }\n", "not toml"] {
-            assert_eq!(complete(unchangeable), (false, unchangeable.to_string()));
-        }
-
-        fs::remove_file(&path).unwrap();
-        add_missing_assistants(&path).unwrap();
-        assert!(!path.exists(), "without a file nothing is written");
-        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

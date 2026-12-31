@@ -2,7 +2,6 @@
 
 use crate::bridge_event::{BridgeEvent, parse_line, warning};
 use crate::i18n::t;
-use crate::mode::{Assistant, Mode};
 use anyhow::{Context as _, Result};
 use async_channel::{Receiver, Sender, unbounded};
 use serde_json::json;
@@ -42,14 +41,10 @@ impl BridgeProcess {
     pub fn start(
         bun: &Path,
         project: &Path,
-        mode: Mode,
-        assistant: Assistant,
         target_app: Option<&str>,
         profile_id: Option<&str>,
     ) -> Result<(Self, Receiver<Update>)> {
-        Self::spawn(command_for(
-            bun, project, mode, assistant, target_app, profile_id,
-        ))
+        Self::spawn(command_for(bun, project, target_app, profile_id))
     }
 
     pub(crate) fn spawn(mut command: Command) -> Result<(Self, Receiver<Update>)> {
@@ -84,13 +79,10 @@ impl BridgeProcess {
     }
 }
 
-/// Builds the command for a mode. Only the manual mode chooses an assistant and an active app; the
-/// others follow the app of their assistant.
+/// Builds the command for the selected app (or manual devices) and profile.
 fn command_for(
     bun: &Path,
     project: &Path,
-    mode: Mode,
-    assistant: Assistant,
     target_app: Option<&str>,
     profile_id: Option<&str>,
 ) -> Command {
@@ -98,14 +90,7 @@ fn command_for(
     command
         .arg(project.join("src/commands/bridge.ts"))
         .arg("--events");
-    let app_id = match mode.assistant() {
-        Some(own) => Some(own.app_id()),
-        None => {
-            command.arg("--assistant").arg(assistant.argument());
-            target_app
-        }
-    };
-    if let Some(app_id) = app_id {
+    if let Some(app_id) = target_app {
         command.arg("--app").arg(app_id);
     }
     if let Some(profile_id) = profile_id {
@@ -244,47 +229,33 @@ mod tests {
     }
 
     #[test]
-    fn only_the_manual_bridge_passes_the_chosen_assistant_and_app() {
+    fn command_passes_optional_app_and_profile() {
         let bun = Path::new("bun");
         let project = Path::new("/project");
-        let args = |mode, assistant, target_app, profile_id| {
-            command_for(bun, project, mode, assistant, target_app, profile_id)
+        let args = |target_app, profile_id| {
+            command_for(bun, project, target_app, profile_id)
                 .get_args()
                 .map(|arg| arg.to_string_lossy().replace('\\', "/"))
                 .collect::<Vec<_>>()
         };
         assert_eq!(
-            args(Mode::Manual, Assistant::Claude, None, None),
-            [
-                "/project/src/commands/bridge.ts",
-                "--events",
-                "--assistant",
-                "claude"
-            ]
+            args(None, None),
+            ["/project/src/commands/bridge.ts", "--events"]
         );
         assert_eq!(
-            args(Mode::Manual, Assistant::ChatGpt, None, Some("default")),
+            args(None, Some("default")),
             [
                 "/project/src/commands/bridge.ts",
                 "--events",
-                "--assistant",
-                "chatgpt",
                 "--profile",
                 "default"
             ]
         );
         assert_eq!(
-            args(
-                Mode::Manual,
-                Assistant::ChatGpt,
-                Some("antigravity"),
-                Some("main")
-            ),
+            args(Some("antigravity"), Some("main")),
             [
                 "/project/src/commands/bridge.ts",
                 "--events",
-                "--assistant",
-                "chatgpt",
                 "--app",
                 "antigravity",
                 "--profile",
@@ -292,28 +263,12 @@ mod tests {
             ]
         );
         assert_eq!(
-            args(
-                Mode::Claude,
-                Assistant::Claude,
-                Some("antigravity"),
-                Some("main")
-            ),
+            args(Some("claude-desktop"), None),
             [
                 "/project/src/commands/bridge.ts",
                 "--events",
                 "--app",
-                "claude-desktop",
-                "--profile",
-                "main"
-            ]
-        );
-        assert_eq!(
-            args(Mode::ChatGpt, Assistant::Claude, Some("antigravity"), None),
-            [
-                "/project/src/commands/bridge.ts",
-                "--events",
-                "--app",
-                "chatgpt"
+                "claude-desktop"
             ]
         );
     }

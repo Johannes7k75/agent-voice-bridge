@@ -18,16 +18,14 @@ const SINK_NAME = /^(.+)_bridge_(out|in)$/;
 const MAX_APP_LENGTH = 40;
 /** What the settings contain as long as nobody has chosen devices. */
 const WITHOUT_APP = 'dot';
-const AUTOMATIC_APPS = [WITHOUT_APP, 'claude'];
 /** Stands for the app in the names that the user has chosen. */
 const PLACEHOLDER = '{name}';
 /** Anything else could be taken for a further argument of `pactl`. */
 const DEVICE_NAME = /^[\w.-]+$/;
-const SPELLINGS = new Map([['chatgpt', 'ChatGPT']]);
 
 type DeviceSettings = Pick<AudioConfig, 'captureDevice' | 'playbackDevice'>;
 
-/** Names the devices after the app, for example `claude_bridge_out` and `claude_bridge_in`. */
+/** Names the devices after the app, for example `firefox_bridge_out` and `firefox_bridge_in`. */
 export function appSinks(appId: string): AppSinkPair {
   const app = plainName(appId);
   return { output: `${app}_bridge_out`, microphone: `${app}_bridge_in` };
@@ -45,13 +43,6 @@ export function sinksFor(settings: DeviceSettings, appId: string): AppSinkPair {
     throw new Error(t('devices.mustDiffer'));
   }
   return { output, microphone };
-}
-
-/** Whether each app gets two devices of its own. */
-export function areNamedAfterApp(settings: DeviceSettings): boolean {
-  const sinks = configuredSinks(settings);
-  const names = [sinks.output, sinks.microphone];
-  return areAutomatic(sinks) || names.every((name) => name.includes(PLACEHOLDER));
 }
 
 /** Without an app, the name is that of the devices made by `scripts/linux-audio.sh`. */
@@ -98,10 +89,8 @@ function plainName(appId: string): string {
 
 /** Whether the settings leave the choice of the devices to the bridge. */
 function areAutomatic({ output, microphone }: AppSinkPair): boolean {
-  return AUTOMATIC_APPS.some((app) => {
-    const sinks = appSinks(app);
-    return output === sinks.output && microphone === sinks.microphone;
-  });
+  const usual = appSinks(WITHOUT_APP);
+  return output === usual.output && microphone === usual.microphone;
 }
 
 export function sinkDefinitions({ output, microphone }: AppSinkPair): VirtualSink[] {
@@ -114,7 +103,9 @@ function sinkLabel(name: string): string {
   if (!app) {
     return name;
   }
-  const words = app.split('_').map((word) => word.charAt(0).toUpperCase() + word.slice(1));
-  const title = SPELLINGS.get(app) ?? words.join('_');
+  const title = app
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join('_');
   return `${title}_${direction === 'out' ? 'Output' : 'Microphone'}`;
 }

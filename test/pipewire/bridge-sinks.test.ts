@@ -1,10 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bridgeArguments } from '../../src/modes/bridge-process.ts';
-import { createChatGptMode } from '../../src/modes/chatgpt-mode.ts';
-import { createClaudeMode } from '../../src/modes/claude-mode.ts';
 import {
   appSinks,
-  areNamedAfterApp,
   BRIDGE_SINK_NAME,
   devicesWithoutApp,
   sinkDefinitions,
@@ -36,7 +33,7 @@ test('audio settings show readable names, and own devices keep theirs', () => {
     sinkDefinitions({ output, microphone }).map(({ label }) => label);
   expect(labels('dot_bridge_out', 'dot_bridge_in')).toEqual(['Dot_Output', 'Dot_Microphone']);
   const { output, microphone } = appSinks('ChatGPT');
-  expect(labels(output, microphone)).toEqual(['ChatGPT_Output', 'ChatGPT_Microphone']);
+  expect(labels(output, microphone)).toEqual(['Chatgpt_Output', 'Chatgpt_Microphone']);
   expect(labels('claude_desktop_bridge_out', 'cable')).toEqual(['Claude_Desktop_Output', 'cable']);
 });
 
@@ -56,11 +53,6 @@ test('names from the settings may contain the app', () => {
   );
   const fixed = settings('headset.monitor', 'my cable');
   expect(sinksFor(fixed, 'firefox')).toEqual({ output: 'headset', microphone: 'my cable' });
-
-  expect(areNamedAfterApp(AUTOMATIC)).toBe(true);
-  expect(areNamedAfterApp(template)).toBe(true);
-  expect(areNamedAfterApp(fixed)).toBe(false);
-  expect(areNamedAfterApp({ ...template, playbackDevice: 'cable' })).toBe(false);
 });
 
 test('a template never adds arguments or uses one device for both directions', () => {
@@ -77,20 +69,14 @@ test('without an app, a template leads to the devices of the setup script', () =
 });
 
 test('the bridge process is told which devices the mode has made', () => {
-  for (const { assistant, sinks } of [
-    createChatGptMode(appSinks('chatgpt')),
-    createClaudeMode(appSinks('claude')),
-  ]) {
-    expect(bridgeArguments({ assistant, sinks })).toEqual([
-      '--assistant',
-      assistant,
-      '--capture-device',
-      `${assistant}_bridge_out.monitor`,
-      '--playback-device',
-      `${assistant}_bridge_in`,
-    ]);
-  }
-  const sinks = appSinks('firefox');
-  const args = bridgeArguments({ assistant: 'chatgpt', sinks, profile: { name: 'Browser' } });
+  const sinks = appSinks('claude-desktop');
+  expect(bridgeArguments({ sinks })).toEqual([
+    '--capture-device',
+    'claude_desktop_bridge_out.monitor',
+    '--playback-device',
+    'claude_desktop_bridge_in',
+  ]);
+  const firefox = appSinks('firefox');
+  const args = bridgeArguments({ sinks: firefox, profile: { name: 'Browser' } });
   expect(args.slice(-2)).toEqual(['--profile-name', 'Browser']);
 });

@@ -2,9 +2,8 @@ import { afterEach, expect, test } from 'bun:test';
 import { AudioPlayerStatus } from '@discordjs/voice';
 import { ChannelType } from 'discord.js';
 import { parseBridgeConfig } from '../../src/config/bridge-config.ts';
-import type { Assistant } from '../../src/config/settings-file.ts';
+import type { BotProfile } from '../../src/discord/profile-config.ts';
 import { VoiceBridge } from '../../src/discord/voice-bridge.ts';
-import { projectFile } from '../../src/shared/project-files.ts';
 import { sleep } from '../../src/shared/sleep.ts';
 import { FakeClient, FakeDevices, FakeVoiceLink, toOpus } from '../support/discord.ts';
 import { EventLog } from '../support/events.ts';
@@ -34,7 +33,7 @@ afterEach(() => bridge?.stop('Testende'));
 
 function setup(
   present: string[] = ['anna'],
-  assistant: Assistant = 'chatgpt',
+  profile?: BotProfile,
   windows = false,
   ignoresStrangers = false,
 ) {
@@ -48,10 +47,10 @@ function setup(
   bridge = new VoiceBridge({
     config: {
       ...config,
-      assistant,
       ignoresStrangers,
       audio: { ...config.audio, backend: windows ? 'windows' : 'pulse' },
     },
+    ...(profile ? { profile } : {}),
     report: log.report,
     client: client.asClient(),
     voiceLink: link,
@@ -73,7 +72,7 @@ const voicesOf = ({ events }: EventLog) =>
   events.flatMap((event) => (event.type === 'voices' ? [event] : []));
 
 test('Windows never claims that its audio routes were verified', async () => {
-  const parts = setup(['anna'], 'chatgpt', true);
+  const parts = setup(['anna'], undefined, true);
   await connect(parts);
   expect(parts.log.events.some((event) => event.type === 'check' && event.check === 'routes')).toBe(
     false,
@@ -140,7 +139,7 @@ test('a stranger during the call stops everything at once', async () => {
 });
 
 test('ignored strangers do not end the call, and nothing they say is received', async () => {
-  const parts = setup(['anna', 'eve'], 'chatgpt', false, true);
+  const parts = setup(['anna', 'eve'], undefined, false, true);
   await connect(parts);
   parts.client.move('mallory', 'channel');
   await sleep(5);
@@ -303,29 +302,18 @@ test('errors never contain the token', async () => {
 });
 
 test.each([
-  ['claude', null, 'Claude'],
-  ['chatgpt', 'Claude', null],
-  ['chatgpt', 'Eigener Name', 'Eigener Name'],
-] as const)('with %s the nickname %p becomes %p', async (assistant, before, after) => {
-  const parts = setup(['anna'], assistant);
+  [{ name: 'Claude' }, null, 'Claude'],
+  [{ useDefault: true }, 'Eigener Name', 'Eigener Name'],
+] as const)('with profile %j the nickname %p becomes %p', async (profile, before, after) => {
+  const parts = setup(['anna'], profile);
   parts.client.member.nickname = before;
-  const usualConfig = process.env.AGENT_VOICE_BRIDGE_CONFIG;
-  process.env.AGENT_VOICE_BRIDGE_CONFIG = projectFile('config.example.toml');
-  try {
-    await connect(parts);
-  } finally {
-    if (usualConfig === undefined) {
-      delete process.env.AGENT_VOICE_BRIDGE_CONFIG;
-    } else {
-      process.env.AGENT_VOICE_BRIDGE_CONFIG = usualConfig;
-    }
-  }
+  await connect(parts);
   expect(parts.client.member.nickname).toBe(after);
   expect(parts.log.texts('message')).toEqual([]);
 });
 
 test('a bot that must not rename itself still makes the call', async () => {
-  const parts = setup(['anna'], 'claude');
+  const parts = setup(['anna'], { name: 'Claude' });
   parts.client.mayEditItself = false;
   await connect(parts);
   expect(parts.log.texts('message').join()).toContain('Change Nickname');

@@ -1,6 +1,6 @@
 import { t } from '../i18n.ts';
 import { projectFile } from '../shared/project-files.ts';
-import { type Assistant, listSetting, readSettings, type Settings } from './settings-file.ts';
+import { listSetting, readSettings, type Settings } from './settings-file.ts';
 import { parseSpeakerNames, type SpeakerNames } from './speaker-names.ts';
 
 export type AudioBackend = 'pulse' | 'pipewire' | 'windows';
@@ -26,7 +26,6 @@ export interface FloorConfig {
 }
 
 export interface BridgeConfig {
-  assistant: Assistant;
   token: string;
   guildId: string;
   channelId: string;
@@ -49,37 +48,18 @@ const DISCORD_ID = /^\d{17,20}$/;
 const MAX_PARTICIPANTS = 16;
 const PLACEHOLDER_TOKEN = 'REPLACE_ME';
 
-const CONSENT_MISSING: Record<Assistant, string> = {
-  chatgpt: t('config.consentMissing.chatgpt'),
-  claude: t('config.consentMissing.claude'),
-};
-
-/** Reads and checks the settings of one assistant. Throws a readable message without any values. */
-export function loadBridgeConfig(
-  assistant: Assistant,
-  directory?: string,
-  profileId?: string,
-): BridgeConfig {
-  const settings = readSettings(assistant, directory, profileId);
-  // Lets one single Claude call start without storing the consent for later calls.
-  const consentForThisCall = assistant === 'claude' && process.env.CLAUDE_CALL_CONSENT === 'yes';
-  return parseBridgeConfig(
-    consentForThisCall ? { ...settings, CONSENT_CONFIRMED: 'yes' } : settings,
-    assistant,
-  );
+/** Reads and checks the settings of one profile. Throws a readable message without any values. */
+export function loadBridgeConfig(directory?: string, profileId?: string): BridgeConfig {
+  return parseBridgeConfig(readSettings(directory, profileId));
 }
 
-export function parseBridgeConfig(
-  settings: Settings,
-  assistant: Assistant = 'chatgpt',
-): BridgeConfig {
+export function parseBridgeConfig(settings: Settings): BridgeConfig {
   if (settings.CONSENT_CONFIRMED !== 'yes') {
-    throw new Error(CONSENT_MISSING[assistant]);
+    throw new Error(t('config.consentMissing'));
   }
   const token = parseBotToken(settings);
   const allowedUserIds = parseAllowedUserIds(settings);
   return {
-    assistant,
     token,
     guildId: discordId(settings.DISCORD_GUILD_ID, t('config.invalidServerId')),
     channelId: discordId(settings.DISCORD_CHANNEL_ID, t('config.invalidChannelId')),

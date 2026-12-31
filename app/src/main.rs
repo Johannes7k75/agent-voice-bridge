@@ -8,9 +8,9 @@ use dot_voice_bridge_app::{assets::AppAssets, window};
 
 fn main() -> anyhow::Result<()> {
     let requested = remote::requested_start(std::env::args().skip(1))?;
-    let repeated = match requested {
+    let repeated = match &requested {
         Start::Call(_) => None,
-        Start::Open(way) => match single_instance::claim(way != OpenAs::Tray) {
+        Start::Open(way) => match single_instance::claim(*way != OpenAs::Tray) {
             Instance::First(repeated) => Some(repeated),
             Instance::Other => return Ok(()),
         },

@@ -191,15 +191,7 @@ impl BridgeWindow {
     }
 
     fn render_own_devices(&self, cx: &App) -> Div {
-        let inputs = [&self.profile_capture_input, &self.profile_playback_input];
-        let suits_claude = inputs
-            .iter()
-            .all(|input| input.read(cx).value().contains("{name}"));
-        let text = if cfg!(windows) {
-            Some(t("audio.deviceNumbersHint"))
-        } else {
-            (!suits_claude).then(|| t("audio.nameNeededForClaude"))
-        };
+        let text = cfg!(windows).then(|| t("audio.deviceNumbersHint"));
         v_flex()
             .gap_2()
             .child(profile_field(

@@ -63,7 +63,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
-  delete process.env.CLAUDE_CALL_CONSENT;
 });
 
 interface Profile {
@@ -88,16 +87,16 @@ ${more ?? ''}`,
   writeFileSync(join(directory, 'config.toml'), sections.join('\n'));
 }
 
-test('settings, token and consent of one assistant never reach the other one', () => {
-  const chatgpt = { more: 'barge_in_ms = 700' };
-  writeProfiles({ chatgpt, claude: { token: 'claude-token', hasConsent: false } });
-  expect(() => loadBridgeConfig('claude', directory)).toThrow('sent to Claude');
+test('settings, token and consent of one profile never reach another one', () => {
+  const first = { more: 'barge_in_ms = 700' };
+  writeProfiles({ first, second: { token: 'second-token', hasConsent: false } });
+  expect(() => loadBridgeConfig(directory, 'second')).toThrow('consent');
 
-  writeProfiles({ chatgpt, claude: { token: 'claude-token' } });
-  const claude = loadBridgeConfig('claude', directory);
-  expect(claude.token).toBe('claude-token');
-  expect(claude.bargeInMs).toBe(400);
-  expect(loadBridgeConfig('chatgpt', directory).bargeInMs).toBe(700);
+  writeProfiles({ first, second: { token: 'second-token' } });
+  const second = loadBridgeConfig(directory, 'second');
+  expect(second.token).toBe('second-token');
+  expect(second.bargeInMs).toBe(400);
+  expect(loadBridgeConfig(directory, 'first').bargeInMs).toBe(700);
 });
 
 test('Windows only accepts device numbers, before the bot joins the channel', () => {
@@ -117,25 +116,18 @@ test('settings are never taken from the environment', () => {
   writeProfiles({ default: { hasConsent: false } });
   process.env.CONSENT_CONFIRMED = 'yes';
   try {
-    expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
+    expect(() => loadBridgeConfig(directory)).toThrow('consent');
   } finally {
     delete process.env.CONSENT_CONFIRMED;
   }
 });
 
-test('consent for a single call counts for Claude only', () => {
-  writeProfiles({ default: { hasConsent: false } });
-  process.env.CLAUDE_CALL_CONSENT = 'yes';
-  expect(loadBridgeConfig('claude', directory).assistant).toBe('claude');
-  expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
-});
-
 test('a missing file is explained, and errors never contain the token', () => {
-  expect(() => loadBridgeConfig('claude', directory)).toThrow('no settings yet');
+  expect(() => loadBridgeConfig(directory)).toThrow('no settings yet');
   writeProfiles({ default: { token: 'secret-token', serverId: 'x' } });
   let message = '';
   try {
-    loadBridgeConfig('chatgpt', directory);
+    loadBridgeConfig(directory);
   } catch (error) {
     message = String(error);
   }

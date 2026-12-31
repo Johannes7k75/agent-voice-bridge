@@ -19,16 +19,13 @@ export function registerCallTools(
       title: t('mcp.call.start.title'),
       description: t('mcp.call.start.description'),
       inputSchema: z.object({
-        assistant: z
-          .enum(['claude', 'chatgpt'])
-          .default('claude')
-          .describe(t('mcp.call.start.assistant')),
+        app: z.string().trim().min(1).default('claude-desktop').describe(t('mcp.call.start.app')),
         showWindow: z.boolean().default(true).describe(t('mcp.call.start.showWindow')),
       }),
       annotations: { destructiveHint: false, openWorldHint: true },
     },
-    async ({ assistant, showWindow }, context) => {
-      call.start(assistant, showWindow);
+    async ({ app, showWindow }, context) => {
+      call.start(app, showWindow);
       if (!longRunning.isSupported(context)) {
         return answer({ ...call.status, next: t('mcp.call.start.next') });
       }

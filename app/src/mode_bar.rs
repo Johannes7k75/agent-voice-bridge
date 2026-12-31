@@ -1,53 +1,44 @@
-//! What can be chosen directly at the top of the window: the modes and apps of the user's choice.
+//! What can be chosen directly at the top of the window: configured apps and manual selection.
 
 use crate::config_file::AppConfig;
-use crate::mode::{Assistant, Mode};
 
 const APP_PREFIX: &str = "app:";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BarItem {
-    Claude,
-    ChatGpt,
     /// The app is chosen in the window.
     Manual,
-    /// The manual mode with this app.
+    /// Follow this app directly.
     App(String),
 }
 
-impl From<Mode> for BarItem {
-    fn from(mode: Mode) -> Self {
-        match mode {
-            Mode::Claude => BarItem::Claude,
-            Mode::ChatGpt => BarItem::ChatGpt,
-            Mode::Manual => BarItem::Manual,
-        }
-    }
-}
-
 impl BarItem {
-    /// The assistants have modes of their own.
     pub fn for_app(id: &str) -> Self {
-        match Assistant::from_app_id(id) {
-            Some(Assistant::Claude) => BarItem::Claude,
-            Some(Assistant::ChatGpt) => BarItem::ChatGpt,
-            None => BarItem::App(id.into()),
+        BarItem::App(id.into())
+    }
+
+    pub fn app_id(&self) -> Option<&str> {
+        match self {
+            BarItem::App(id) => Some(id.as_str()),
+            BarItem::Manual => None,
         }
     }
 
-    pub fn mode(&self) -> Mode {
-        match self {
-            BarItem::Claude => Mode::Claude,
-            BarItem::ChatGpt => Mode::ChatGpt,
-            BarItem::Manual | BarItem::App(_) => Mode::Manual,
+    /// Parses the value passed to `--remote`.
+    pub fn from_remote_argument(name: &str) -> Option<Self> {
+        let trimmed = name.trim();
+        if trimmed == "manual" {
+            return Some(BarItem::Manual);
         }
+        if trimmed.is_empty() || trimmed.starts_with('-') {
+            return None;
+        }
+        cfg!(target_os = "linux").then(|| BarItem::App(trimmed.into()))
     }
 
     /// How the settings file calls it.
     fn key(&self) -> String {
         match self {
-            BarItem::Claude => "claude".into(),
-            BarItem::ChatGpt => "chatgpt".into(),
             BarItem::Manual => "manual".into(),
             BarItem::App(id) => format!("{APP_PREFIX}{id}"),
         }
@@ -55,8 +46,6 @@ impl BarItem {
 
     fn from_key(key: &str) -> Option<Self> {
         match key {
-            "claude" => Some(BarItem::Claude),
-            "chatgpt" => Some(BarItem::ChatGpt),
             "manual" => Some(BarItem::Manual),
             _ => key
                 .strip_prefix(APP_PREFIX)
@@ -68,17 +57,22 @@ impl BarItem {
     /// Following an app relies on PipeWire.
     fn is_available(&self) -> bool {
         match self {
+            BarItem::Manual => true,
             BarItem::App(_) => cfg!(target_os = "linux"),
-            item => Mode::AVAILABLE.contains(&item.mode()),
         }
     }
 }
 
-fn usual() -> Vec<BarItem> {
-    Mode::AVAILABLE.iter().copied().map(Into::into).collect()
+fn usual(config: &AppConfig) -> Vec<BarItem> {
+    let mut all = Vec::new();
+    if cfg!(target_os = "linux") {
+        all.extend(config.mappings.apps.keys().cloned().map(BarItem::App));
+    }
+    all.push(BarItem::Manual);
+    all
 }
 
-/// Never empty: without a usable choice, the modes are shown.
+/// Never empty: without a usable choice, the configured apps and manual mode are shown.
 pub fn items(config: &AppConfig) -> Vec<BarItem> {
     let mut items = Vec::new();
     for key in config.mode_bar.iter().flatten() {
@@ -89,17 +83,16 @@ pub fn items(config: &AppConfig) -> Vec<BarItem> {
             items.push(item);
         }
     }
-    if items.is_empty() { usual() } else { items }
+    if items.is_empty() {
+        usual(config)
+    } else {
+        items
+    }
 }
 
-/// Everything that can be shown: the modes, the apps with a mapping and whatever is shown already.
+/// Everything that can be shown: the configured apps, manual mode, and whatever is shown already.
 pub fn candidates(config: &AppConfig) -> Vec<BarItem> {
-    let mut all = usual();
-    for item in config.mappings.apps.keys().map(|id| BarItem::for_app(id)) {
-        if item.is_available() && !all.contains(&item) {
-            all.push(item);
-        }
-    }
+    let mut all = usual(config);
     for item in items(config) {
         if !all.contains(&item) {
             all.push(item);
@@ -158,7 +151,7 @@ pub fn move_to(config: &mut AppConfig, item: &BarItem, target: &BarItem) {
 }
 
 fn save(config: &mut AppConfig, items: &[BarItem]) {
-    config.mode_bar = (items != usual()).then(|| items.iter().map(BarItem::key).collect());
+    config.mode_bar = (items != usual(config)).then(|| items.iter().map(BarItem::key).collect());
 }
 
 #[cfg(test)]
@@ -169,28 +162,41 @@ mod tests {
         BarItem::App(id.into())
     }
 
-    #[test]
-    fn without_a_choice_the_modes_are_shown() {
+    fn config_with_apps(ids: &[&str]) -> AppConfig {
         let mut config = AppConfig::default();
-        assert_eq!(items(&config), usual());
+        for id in ids {
+            config
+                .mappings
+                .apps
+                .insert((*id).into(), Default::default());
+        }
+        config
+    }
+
+    #[test]
+    fn without_a_choice_the_configured_apps_and_manual_are_shown() {
+        let mut config = config_with_apps(&["chatgpt", "claude-desktop"]);
+        assert_eq!(items(&config), usual(&config));
         config.mode_bar = Some(vec!["unknown".into(), "app:".into()]);
-        assert_eq!(items(&config), usual());
+        assert_eq!(items(&config), usual(&config));
     }
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn apps_and_modes_can_be_shown_and_hidden() {
-        let mut config = AppConfig::default();
+    fn apps_and_manual_can_be_shown_and_hidden() {
+        let mut config = config_with_apps(&["chatgpt", "claude-desktop"]);
+        let claude = app("claude-desktop");
+        let chatgpt = app("chatgpt");
         set_shown(&mut config, &app("firefox"), true);
-        set_shown(&mut config, &BarItem::ChatGpt, false);
-        let expected = ["claude", "app:firefox", "manual"].map(String::from);
+        set_shown(&mut config, &chatgpt, false);
+        let expected = ["app:claude-desktop", "app:firefox", "manual"].map(String::from);
         assert_eq!(config.mode_bar.as_deref(), Some(expected.as_slice()));
         assert_eq!(
             items(&config),
-            [BarItem::Claude, app("firefox"), BarItem::Manual]
+            [claude.clone(), app("firefox"), BarItem::Manual]
         );
 
-        for item in [BarItem::Claude, BarItem::Manual, app("firefox")] {
+        for item in [claude, BarItem::Manual, app("firefox")] {
             set_shown(&mut config, &item, false);
         }
         assert_eq!(items(&config), [app("firefox")], "the last one stays");
@@ -199,39 +205,38 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn items_can_change_places() {
-        let mut config = AppConfig::default();
-        shift(&mut config, &BarItem::Claude, false);
+        let mut config = config_with_apps(&["chatgpt", "claude-desktop"]);
+        let claude = app("claude-desktop");
+        let chatgpt = app("chatgpt");
+        shift(&mut config, &chatgpt, false);
         shift(&mut config, &BarItem::Manual, true);
         shift(&mut config, &app("firefox"), true);
         assert_eq!(config.mode_bar, None, "nothing to swap with");
-        shift(&mut config, &BarItem::Claude, true);
-        assert_eq!(
-            items(&config),
-            [BarItem::ChatGpt, BarItem::Claude, BarItem::Manual]
-        );
-        shift(&mut config, &BarItem::Claude, false);
-        assert_eq!(items(&config), usual());
+        shift(&mut config, &chatgpt, true);
+        assert_eq!(items(&config), [claude, chatgpt.clone(), BarItem::Manual]);
+        shift(&mut config, &chatgpt, false);
+        assert_eq!(items(&config), usual(&config));
     }
 
     #[cfg(target_os = "linux")]
     #[test]
     fn an_item_can_be_put_anywhere() {
-        let mut config = AppConfig::default();
-        let [claude, chatgpt, manual] = [BarItem::Claude, BarItem::ChatGpt, BarItem::Manual];
-        move_to(&mut config, &claude, &claude);
-        move_to(&mut config, &claude, &app("firefox"));
-        move_to(&mut config, &app("firefox"), &claude);
+        let mut config = config_with_apps(&["chatgpt", "claude-desktop"]);
+        let [chatgpt, claude, manual] = [app("chatgpt"), app("claude-desktop"), BarItem::Manual];
+        move_to(&mut config, &chatgpt, &chatgpt);
+        move_to(&mut config, &chatgpt, &app("firefox"));
+        move_to(&mut config, &app("firefox"), &chatgpt);
         assert_eq!(config.mode_bar, None, "only shown items have a place");
-        move_to(&mut config, &claude, &manual);
-        assert_eq!(items(&config), [chatgpt, manual, claude.clone()]);
-        move_to(&mut config, &claude, &BarItem::ChatGpt);
-        assert_eq!(items(&config), usual());
+        move_to(&mut config, &chatgpt, &manual);
+        assert_eq!(items(&config), [claude, manual, chatgpt.clone()]);
+        move_to(&mut config, &chatgpt, &app("claude-desktop"));
+        assert_eq!(items(&config), usual(&config));
     }
 
     #[cfg(target_os = "linux")]
     #[test]
     fn the_usual_bar_is_not_saved() {
-        let mut config = AppConfig::default();
+        let mut config = config_with_apps(&["chatgpt", "claude-desktop"]);
         set_shown(&mut config, &app("firefox"), true);
         set_shown(&mut config, &app("firefox"), false);
         assert_eq!(config.mode_bar, None);
@@ -247,8 +252,8 @@ mod tests {
         let apps = &mut config.mappings.apps;
         apps.insert("firefox".into(), Default::default());
         assert_eq!(items(&config), [app("gone")]);
-        let mut expected = usual();
-        expected.extend([app("firefox"), app("gone")]);
+        let mut expected = usual(&config);
+        expected.push(app("gone"));
         assert_eq!(candidates(&config), expected);
     }
 

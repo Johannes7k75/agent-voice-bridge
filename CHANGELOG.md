@@ -6,6 +6,7 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ### Changed
 
+- Claude and ChatGPT are connected like every other app, without rules of their own. The bridge starts as soon as the app plays or records something. For every app, it ends when the app has not used its microphone for a minute.
 - A program that only listens, such as Nativecast or a screen recorder, no longer stops the bridge or prevents its start. The window and the terminal name it instead. Foreign sound toward the assistant and redirected audio still stop the call.
 - One command connects everything: `bun run bridge --app claude`, `--app chatgpt` or any other app, and `bun run bridge` for the configured devices. It replaces `claude-mode`, `discord-mode`, `app-mode` and `start`. `bridge --list` replaces `list-apps`, and `doctor -- --assistant claude` replaces `claude-probe`.
 - `bun run wait-for-message` replaces `claude-dm wait`. Reading at once and sending a status go through the MCP server.

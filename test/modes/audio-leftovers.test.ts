@@ -97,9 +97,9 @@ async function runSession(
     },
     now: () => 0,
   };
-  const devices = new VirtualSinks(sinkDefinitions(SINKS), { reuseExisting: true, system: audio });
+  const devices = new VirtualSinks(sinkDefinitions(SINKS), { system: audio });
   const session = runAppMode(
-    { assistant: 'chatgpt', appId: 'app', sinks: SINKS, devices },
+    { appId: 'app', sinks: SINKS, devices },
     { report: log.report, signal: user.signal, system },
   );
   await Promise.race([session, audio.crashed]);

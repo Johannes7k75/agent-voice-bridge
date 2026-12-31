@@ -1,7 +1,6 @@
 //! User-editable Discord nickname and avatar settings shared with the TypeScript bridge.
 //! Stored outside the repository at `$XDG_CONFIG_HOME/dot-voice-bridge/profiles.json`.
 
-use crate::mode::Assistant;
 use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -51,53 +50,11 @@ impl ProfileOverride {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "StoredSettings")]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileSettings {
-    /// By the ID of the app. Those of the assistants are always there.
-    pub apps: BTreeMap<String, ProfileOverride>,
-}
-
-impl Default for ProfileSettings {
-    fn default() -> Self {
-        let ids = Assistant::ALL.iter().map(|assistant| assistant.app_id());
-        Self {
-            apps: ids.map(|id| (id.to_string(), usual_look(id))).collect(),
-        }
-    }
-}
-
-/// Older files keep the assistants beside the apps.
-#[derive(Deserialize)]
-struct StoredSettings {
-    claude: Option<ProfileOverride>,
-    chatgpt: Option<ProfileOverride>,
+    /// By the ID of the app.
     #[serde(default)]
-    apps: BTreeMap<String, ProfileOverride>,
-}
-
-impl From<StoredSettings> for ProfileSettings {
-    fn from(stored: StoredSettings) -> Self {
-        let mut apps = Self::default().apps;
-        if let Some(entry) = stored.claude {
-            apps.insert(Assistant::Claude.app_id().into(), entry);
-        }
-        if let Some(mut entry) = stored.chatgpt {
-            // There, no name and no picture meant the look of the bot account.
-            entry.use_default |= entry.name.is_none() && entry.icon.is_none();
-            apps.insert(Assistant::ChatGpt.app_id().into(), entry);
-        }
-        apps.extend(stored.apps);
-        Self { apps }
-    }
-}
-
-/// How an app looks as long as nobody has changed it: with ChatGPT, like the bot account.
-pub fn usual_look(app_id: &str) -> ProfileOverride {
-    ProfileOverride {
-        use_default: app_id == Assistant::ChatGpt.app_id(),
-        ..ProfileOverride::default()
-    }
+    pub apps: BTreeMap<String, ProfileOverride>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,13 +140,6 @@ fn find_same_app_in<'a>(
         let (id, entry) = settings.apps.iter().find(|(id, _)| is_same(id))?;
         Some((id.as_str(), entry))
     })
-}
-
-pub fn resolve_assistant_preview(
-    assistant: Assistant,
-    settings: &ProfileSettings,
-) -> ResolvedProfilePreview {
-    resolve_app_preview(assistant.app_id(), Some(assistant.name()), settings)
 }
 
 pub fn resolve_app_preview(
@@ -577,20 +527,6 @@ mod tests {
         let loaded = load_from(&path);
         assert_eq!(loaded, settings);
         let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn older_files_with_the_assistants_beside_the_apps_keep_their_meaning() {
-        let read = |text: &str| serde_json::from_str::<ProfileSettings>(text).unwrap();
-        assert_eq!(read("{}"), ProfileSettings::default());
-        let unchanged = r#"{"claude":{"use_default":false},"chatgpt":{"use_default":false}}"#;
-        assert_eq!(read(unchanged), ProfileSettings::default());
-        assert!(read(r#"{"chatgpt":{"useDefault":true}}"#).apps["chatgpt"].use_default);
-        let named = read(r#"{"claude":{"name":"Clawd"},"chatgpt":{"name":"GPT"}}"#);
-        assert_eq!(named.apps["claude-desktop"].name.as_deref(), Some("Clawd"));
-        assert!(!named.apps["chatgpt"].use_default);
-        let shown = read(r#"{"apps":{"chatgpt":{"use_default":false}}}"#);
-        assert!(!shown.apps["chatgpt"].use_default);
     }
 
     #[test]

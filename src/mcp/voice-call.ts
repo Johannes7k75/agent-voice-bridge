@@ -2,7 +2,6 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
-import type { Assistant } from '../config/settings-file.ts';
 import { t } from '../i18n.ts';
 import { bridgeEventSchema, type Phase } from '../reporting/events.ts';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
@@ -24,9 +23,9 @@ export interface VoiceCallStatus {
 
 export interface VoiceCallOptions {
   /** Program and arguments. It reports its events as JSON lines and stops when its input ends. */
-  chooseCommand?: (assistant: Assistant, showWindow: boolean) => string[];
+  chooseCommand?: (app: string, showWindow: boolean) => string[];
   /** Throws if something is missing, above all the consent of all participants. */
-  checkSettings?: (assistant: Assistant) => void;
+  checkSettings?: () => void;
 }
 
 /** The one voice call that this server can start. It never outlives the server. */
@@ -40,26 +39,28 @@ export class VoiceCall {
 
   constructor(options: VoiceCallOptions = {}) {
     this.#chooseCommand = options.chooseCommand ?? chooseCommand;
-    this.#checkSettings = options.checkSettings ?? loadBridgeConfig;
+    this.#checkSettings =
+      options.checkSettings ??
+      (() => {
+        loadBridgeConfig();
+      });
   }
 
   get status(): VoiceCallStatus {
     return this.#status;
   }
 
-  start(assistant: Assistant, showWindow: boolean): void {
+  start(app: string, showWindow: boolean): void {
     if (this.#program) {
       throw new Error(t('call.alreadyRunning'));
     }
-    this.#checkSettings(assistant);
+    this.#checkSettings();
     this.#status = { ...idle(t('call.starting')), phase: 'starting' };
 
-    const [program = '', ...args] = this.#chooseCommand(assistant, showWindow);
-    // Consent is given in the settings file. One given for another call must not leak in here.
-    const { CLAUDE_CALL_CONSENT: _, ...environment } = process.env;
+    const [program = '', ...args] = this.#chooseCommand(app, showWindow);
     const child = spawn(program, args, {
       cwd: PROJECT_ROOT,
-      env: environment,
+      env: process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
       ...IN_OWN_GROUP,
     });
@@ -152,11 +153,11 @@ function idle(text: string): VoiceCallStatus {
 }
 
 /** The window shows the call to the user. Without a built window or a screen it runs unseen. */
-function chooseCommand(assistant: Assistant, showWindow: boolean): string[] {
+function chooseCommand(app: string, showWindow: boolean): string[] {
   if (showWindow && hasScreen() && existsSync(WINDOW_PROGRAM)) {
-    return [WINDOW_PROGRAM, '--remote', assistant];
+    return [WINDOW_PROGRAM, '--remote', app];
   }
-  return [process.execPath, projectFile(BRIDGE), '--events', '--app', assistant];
+  return [process.execPath, projectFile(BRIDGE), '--events', '--app', app];
 }
 
 function hasScreen(): boolean {

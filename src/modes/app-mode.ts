@@ -1,6 +1,5 @@
 // Linux only: needs PipeWire.
 import type { BridgeConfig } from '../config/bridge-config.ts';
-import type { Assistant } from '../config/settings-file.ts';
 import { resolveAppIdentity } from '../discord/app-identity.ts';
 import { t } from '../i18n.ts';
 import {
@@ -32,11 +31,14 @@ const CHECK_INTERVAL_MS = 250;
 const TOLERATED_MISSES = 1;
 const CONNECT_TIMEOUT_MS = 35_000;
 const MAX_CALL_MS = 120 * MINUTE_MS;
+/** Some apps close their microphone between two turns, so a short break is not the end. */
+const MICROPHONE_GONE_MS = MINUTE_MS;
 
 export interface AppModeOptions {
-  assistant: Assistant;
   profileId?: string;
   appId: string;
+  /** Name of the app, if it is known already. Otherwise it is taken from its streams. */
+  name?: string;
   sinks: AppSinkPair;
   devices?: { create(journal: SinkJournal): Promise<void>; remove(): Promise<void> };
 }
@@ -89,7 +91,8 @@ export function assertAppModePossible(config: BridgeConfig, appId: string): AppS
 
 /**
  * Routes all active and newly appearing PipeWire audio streams of the selected app through the
- * bridge virtual sinks, watches them until stopped or altered, and restores everything in reverse.
+ * bridge virtual sinks, watches them until the call ends or the route is altered, and restores
+ * everything in reverse.
  */
 export async function runAppMode(
   options: AppModeOptions,
@@ -106,8 +109,7 @@ export async function runAppMode(
   },
 ): Promise<void> {
   const context: Context = { report, signal, system };
-  const devices =
-    options.devices ?? new VirtualSinks(sinkDefinitions(options.sinks), { reuseExisting: true });
+  const devices = options.devices ?? new VirtualSinks(sinkDefinitions(options.sinks));
   const journal = system.openJournal(report);
   let plans: RoutePlan[] = [];
   // Noted before the change, so that even a route that fails halfway is put back. Each plan keeps
@@ -118,12 +120,12 @@ export async function runAppMode(
     await system.applyRoute(plan);
   };
   let bridge: RunningBridge | undefined;
-  let displayName = options.appId;
+  let displayName = options.name ?? options.appId;
 
   try {
     await system.assertNoOtherBridge();
     await system.repairLeftovers(report);
-    const initial = await waitForAppStreams(options.appId, context);
+    const initial = await waitForAppStreams(options, context);
     if (!initial) {
       report({
         type: 'message',
@@ -168,9 +170,9 @@ export async function runAppMode(
     }
 
     const profile = resolveAppIdentity(options.appId, displayName);
-    const { assistant, sinks, profileId } = options;
+    const { sinks, profileId } = options;
     const running = system.startBridge(
-      { assistant, sinks, profile, ...(profileId ? { profileId } : {}) },
+      { sinks, profile, ...(profileId ? { profileId } : {}) },
       report,
     );
     bridge = running;
@@ -187,11 +189,11 @@ export async function runAppMode(
 }
 
 async function waitForAppStreams(
-  appId: string,
+  { appId, name }: AppModeOptions,
   { report, signal, system }: Context,
 ): Promise<{ displayName: string } | null> {
   const initialGraph = await system.readGraph();
-  const initialName = resolveDisplayName(initialGraph, appId);
+  const initialName = name ?? resolveDisplayName(initialGraph, appId);
   report({
     type: 'phase',
     phase: 'waiting',
@@ -205,7 +207,7 @@ async function waitForAppStreams(
     const streams = routableAppStreams(graph, appId);
     confirmations = streams.length ? confirmations + 1 : 0;
     if (confirmations >= STREAM_CONFIRMATIONS) {
-      return { displayName: resolveDisplayName(graph, appId) };
+      return { displayName: name ?? resolveDisplayName(graph, appId) };
     }
     await system.sleep(WAIT_INTERVAL_MS);
     if (signal.aborted) {
@@ -266,6 +268,8 @@ async function accompanyApp(
   const end = system.now() + MAX_CALL_MS;
   const reportListeners = listenerReporter(report);
   let misses = 0;
+  /** When the app last used its microphone. An app that never does has no call to end. */
+  let microphoneUsedAt: number | undefined;
 
   while (!signal.aborted && !bridge.hasExited && system.now() < end) {
     if (!bridge.isConnected && system.now() > connectDeadline) {
@@ -273,6 +277,16 @@ async function accompanyApp(
     }
     const graph = await system.readGraph();
     const current = routableAppStreams(graph, appId);
+    if (current.some((node) => node.running && node.mediaClass === 'Stream/Input/Audio')) {
+      microphoneUsedAt = system.now();
+    } else if (
+      microphoneUsedAt !== undefined &&
+      system.now() - microphoneUsedAt >= MICROPHONE_GONE_MS
+    ) {
+      const text = t('mode.app.callEnded', { app: displayName });
+      report({ type: 'message', level: 'info', text });
+      return;
+    }
     const currentById = new Map<number, AudioNode>(current.map((stream) => [stream.id, stream]));
     for (const [id, serial] of tracked) {
       if (currentById.get(id)?.serial !== serial) {
@@ -321,6 +335,18 @@ async function accompanyApp(
     }
     await system.sleep(CHECK_INTERVAL_MS);
   }
+}
+
+/** Describes what an app is playing and recording, without touching or reading any audio. */
+export function describeAppAudio(graph: AudioGraph, appId: string): string[] {
+  const streams = routableAppStreams(graph, appId);
+  return [
+    t('mode.app.streams', { count: streams.length }),
+    ...streams.map(
+      ({ mediaClass, mediaName, running }) =>
+        `${mediaClass} | ${mediaName ?? '–'} | ${running ? t('mode.app.active') : t('mode.app.inactive')}`,
+    ),
+  ];
 }
 
 /** Tries every plan, the newest first, and returns true if all of them were put back. */

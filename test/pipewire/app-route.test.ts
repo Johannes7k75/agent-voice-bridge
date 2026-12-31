@@ -265,3 +265,19 @@ test('the devices of another call are neither a target nor a microphone, whateve
     expect(() => planAppRoute(graph, [graph.node(1)!], sinks, 'App')).toThrow(name);
   }
 });
+
+test('the ChatGPT app is found by its usual ID, with the copy instead of the original', () => {
+  const graph = graphOf(
+    [
+      output(1, 'ChatGPT'),
+      output(2, 'ChatGPT', { mediaName: 'pipetron Playback', group: 'ChatGPT-1' }),
+      input(3, 'ChatGPT', { appName: 'Chromium input' }),
+      output(4, 'claude-desktop'),
+    ],
+    stereoPorts([10, 11], 1, 'out'),
+    stereoPorts([12, 13], 2, 'out'),
+    stereoPorts([14, 15], 3, 'in'),
+    stereoPorts([16, 17], 4, 'out'),
+  );
+  expect(routableAppStreams(graph, 'chatgpt').map(({ id }) => id)).toEqual([2, 3]);
+});

@@ -11,8 +11,11 @@ export interface DirectMessageConfig {
   mayAssignWork: ReadonlySet<string>;
 }
 
-export function loadDirectMessageConfig(directory?: string): DirectMessageConfig {
-  return parseDirectMessageConfig(readSettings('claude', directory));
+export function loadDirectMessageConfig(
+  directory?: string,
+  profileId?: string,
+): DirectMessageConfig {
+  return parseDirectMessageConfig(readSettings(directory, profileId));
 }
 
 export function parseDirectMessageConfig(settings: Settings): DirectMessageConfig {

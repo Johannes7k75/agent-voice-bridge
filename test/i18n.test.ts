@@ -12,12 +12,7 @@ const ENGLISH = flattenMessages(english);
 const GERMAN = flattenMessages(german);
 
 /** These explain device names like “{name}_in” and show the placeholder itself. */
-const SHOWS_NAME_PATTERN = new Set([
-  'audio.nameNeededForClaude',
-  'audio.devicesHint',
-  'devices.invalidName',
-  'mode.claude.ownDevicesNeeded',
-]);
+const SHOWS_NAME_PATTERN = new Set(['audio.devicesHint', 'devices.invalidName']);
 
 test('English is the default; German accepts regional locale names', () => {
   for (const value of [undefined, '', 'en', 'fr', 'debug']) {

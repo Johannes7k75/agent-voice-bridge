@@ -11,14 +11,6 @@ import {
   readAudioGraph,
 } from './audio-graph.ts';
 
-/** The two audio streams of the assistant app during a voice call. */
-export interface AppCall {
-  outputNode: number;
-  inputNode: number;
-  outputSerial: unknown;
-  inputSerial: unknown;
-}
-
 export interface RoutePlan {
   /** All connections the call needs while the bridge is running. */
   desired: PortPair[];
@@ -65,17 +57,6 @@ export function createRoutePlan(
     portSerials: serialsByPort(graph),
     server: graph.server,
   };
-}
-
-/** True if a fresh plan has nothing left to do and wants the same connections as before. */
-export function isFulfilled(fresh: RoutePlan, plan: RoutePlan): boolean {
-  const planned = new Set(plan.desired.map(pairKey));
-  return (
-    fresh.missing.length === 0 &&
-    fresh.originals.length === 0 &&
-    fresh.desired.length === plan.desired.length &&
-    fresh.desired.every((pair) => planned.has(pairKey(pair)))
-  );
 }
 
 export async function applyRoute(

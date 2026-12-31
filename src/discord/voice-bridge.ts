@@ -221,11 +221,7 @@ export class VoiceBridge {
   /** Only cosmetic, so the call goes on if the bot must not do it. */
   async #showAssistant(channel: VoiceChannel): Promise<void> {
     try {
-      await showAssistant(
-        channel.guild,
-        this.#config.assistant,
-        this.#profile ? { profile: this.#profile } : undefined,
-      );
+      await showAssistant(channel.guild, this.#profile ? { profile: this.#profile } : undefined);
     } catch {
       if (this.#isStopped) {
         return;

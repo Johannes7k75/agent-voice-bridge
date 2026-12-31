@@ -20,7 +20,7 @@ Each bot has a profile, `[profiles.<id>]`. `default_profile` at the top of the f
 | Agent audible from              | `agent_vad_rms`, 10 to 5000         | `80`           |
 | Tell the agent who is speaking  | `speaker_tags`                      | `false`        |
 
-Automatic devices are named after the app, for example `firefox_bridge_out` and `firefox_bridge_in`. Custom names may contain `{name}` for the app, such as `{name}_voice` and `{name}_mic`. Claude needs `{name}` in both. The bridge creates missing devices for a call and removes them afterwards.
+Automatic devices are named after the app, for example `firefox_bridge_out` and `firefox_bridge_in`. Custom names may contain `{name}` for the app, such as `{name}_voice` and `{name}_mic`. The bridge creates missing devices for a call and removes them afterwards.
 
 These are only in the file:
 
@@ -35,7 +35,7 @@ These are only in the file:
 
 A bot that is allowed in the voice channel may not assign work: that is a separate switch for each person.
 
-The name and picture of each app are under its ID. The window and the example file write entries for Claude (`claude-desktop`) and ChatGPT (`chatgpt`):
+The name and picture of each app are under `[mappings.apps.<id>]`. The example file includes Claude (`claude-desktop`) and ChatGPT (`chatgpt`) as examples:
 
 ```toml
 [mappings.apps.claude-desktop]
@@ -65,9 +65,8 @@ Then check it with `bun run doctor`.
 
 They are only needed in special cases.
 
-| Variable                      | Meaning                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------ |
-| `AGENT_VOICE_BRIDGE_LANGUAGE` | `en` or `de`, if no language is chosen in the window                           |
-| `AGENT_VOICE_BRIDGE_CONFIG`   | Another path for `config.toml`                                                 |
-| `AGENT_VOICE_BRIDGE_DIR`      | The project folder, if the window is started from elsewhere                    |
-| `CLAUDE_CALL_CONSENT`         | `yes` confirms the consent for a single Claude call. The MCP server ignores it |
+| Variable                      | Meaning                                                     |
+| ----------------------------- | ----------------------------------------------------------- |
+| `AGENT_VOICE_BRIDGE_LANGUAGE` | `en` or `de`, if no language is chosen in the window        |
+| `AGENT_VOICE_BRIDGE_CONFIG`   | Another path for `config.toml`                              |
+| `AGENT_VOICE_BRIDGE_DIR`      | The project folder, if the window is started from elsewhere |

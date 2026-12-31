@@ -13,7 +13,6 @@ const sinks = { output: 'dot_bridge_out', microphone: 'dot_bridge_in' };
 
 function makeConfig(overrides: Partial<BridgeConfig['audio']> = {}): BridgeConfig {
   return {
-    assistant: 'chatgpt',
     token: 'token',
     guildId: '111111111111111111',
     channelId: '222222222222222222',
@@ -125,18 +124,10 @@ test.skipIf(!isLinux)(
   },
 );
 
-test.skipIf(!isLinux)(
-  'automatic devices are named after the app, whichever assistant is set',
-  () => {
-    const firefox = { output: 'firefox_bridge_out', microphone: 'firefox_bridge_in' };
-    expect(assertAppModePossible(makeConfig(), 'firefox')).toEqual(firefox);
-    const claude = {
-      captureDevice: 'claude_bridge_out.monitor',
-      playbackDevice: 'claude_bridge_in',
-    };
-    expect(assertAppModePossible(makeConfig(claude), 'firefox')).toEqual(firefox);
-  },
-);
+test.skipIf(!isLinux)('automatic devices are named after the app', () => {
+  const firefox = { output: 'firefox_bridge_out', microphone: 'firefox_bridge_in' };
+  expect(assertAppModePossible(makeConfig(), 'firefox')).toEqual(firefox);
+});
 
 test.skipIf(isLinux)('other systems are told that the app mode needs Linux', () => {
   expect(() => assertAppModePossible(makeConfig(), 'firefox')).toThrow('requires Linux');
@@ -198,7 +189,6 @@ test('attaches new streams mid-call, survives brief stream closure, and restores
 
   await runAppMode(
     {
-      assistant: 'chatgpt',
       appId: 'antigravity',
       sinks,
       devices: {
@@ -265,7 +255,6 @@ test('an output-only app stays connected while others listen, until its sound go
 
   await runAppMode(
     {
-      assistant: 'chatgpt',
       appId: 'antigravity',
       sinks,
       devices: { create: async () => {}, remove: async () => {} },

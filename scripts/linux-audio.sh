@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux only: creates or removes the two virtual audio devices for ChatGPT. They exist until the next
+# Linux only: creates or removes the two virtual audio devices for manual routing. They exist until the next
 # login. Default devices are never changed.
 set -euo pipefail
 
@@ -25,8 +25,8 @@ setup() {
   create_sink dot_bridge_out Dot_Output
   create_sink dot_bridge_in Dot_Microphone
   echo
-  message 'ChatGPT output: Dot_Output' 'Ausgabe von ChatGPT: Dot_Output'
-  message 'ChatGPT microphone: Monitor of Dot_Microphone' 'Mikrofon von ChatGPT: Monitor von Dot_Microphone'
+  message 'App output: Dot_Output' 'Ausgabe der App: Dot_Output'
+  message 'App microphone: Monitor of Dot_Microphone' 'Mikrofon der App: Monitor von Dot_Microphone'
 }
 
 # Matches only the two exact names created above.

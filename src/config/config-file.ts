@@ -3,7 +3,7 @@ import { t } from '../i18n.ts';
 import { booleanOf, isRecord, numberOf, textOf, withoutUndefined } from '../shared/values.ts';
 import { parseMappings, type ProfileConfig } from './app-mappings.ts';
 import { defaultConfigFilePath } from './config-path.ts';
-import type { Assistant, Settings } from './settings-file.ts';
+import type { Settings } from './settings-file.ts';
 
 export interface UserConfigEntry {
   id: string;
@@ -89,11 +89,7 @@ export function readTomlConfig(
 }
 
 /** Converts a structured TOML bot profile into the flat settings map used by validation. */
-export function profileToSettings(
-  entry: BotProfileEntry,
-  assistant: Assistant,
-  isUnifiedDefault: boolean,
-): Settings {
+export function profileToSettings(entry: BotProfileEntry): Settings {
   const users = (entry.users ?? []).filter((user) => !user.disabled);
   const allowedIds = users.map((user) => user.id.trim()).filter(Boolean);
   const speakerLabels = users
@@ -108,19 +104,8 @@ export function profileToSettings(
   // Windows has numbers instead of names, which only the user can choose.
   const [usualCapture, usualPlayback] =
     audioBackend === 'windows' ? ['', ''] : ['dot_bridge_out.monitor', 'dot_bridge_in'];
-  let captureDevice = entry.captureDevice?.trim() || usualCapture;
-  let playbackDevice = entry.playbackDevice?.trim() || usualPlayback;
-
-  if (
-    assistant === 'claude' &&
-    isUnifiedDefault &&
-    audioBackend === 'pipewire' &&
-    captureDevice === 'dot_bridge_out.monitor' &&
-    playbackDevice === 'dot_bridge_in'
-  ) {
-    captureDevice = 'claude_bridge_out.monitor';
-    playbackDevice = 'claude_bridge_in';
-  }
+  const captureDevice = entry.captureDevice?.trim() || usualCapture;
+  const playbackDevice = entry.playbackDevice?.trim() || usualPlayback;
 
   const settings: Record<string, string | undefined> = {
     DISCORD_BOT_TOKEN: entry.botToken,

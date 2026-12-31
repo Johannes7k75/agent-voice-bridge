@@ -23,7 +23,7 @@ mod screenshot {
         Channel, ChannelKind, Directory, FoundMembers, Member, Server,
     };
     use dot_voice_bridge_app::i18n::t;
-    use dot_voice_bridge_app::mode::Mode;
+    use dot_voice_bridge_app::mode_bar::BarItem;
     use dot_voice_bridge_app::profile_settings::ProfileOverride;
     use dot_voice_bridge_app::session::Session;
     use dot_voice_bridge_app::window::{BridgeWindow, SettingsTab};
@@ -61,41 +61,42 @@ mod screenshot {
         std::fs::create_dir_all(&folder)?;
         let usual = size(px(500.), px(795.));
         let smallest = size(px(420.), px(625.));
+        let claude = BarItem::App("claude-desktop".into());
         for (name, theme, window_mode, size, session) in [
             (
                 "ready",
                 ThemeMode::Dark,
-                Mode::Claude,
+                claude.clone(),
                 usual,
                 Session::default(),
             ),
             (
                 "connected",
                 ThemeMode::Dark,
-                Mode::Claude,
+                claude.clone(),
                 usual,
                 connected(),
             ),
-            ("muted", ThemeMode::Dark, Mode::Claude, usual, muted()),
-            ("failed", ThemeMode::Light, Mode::Claude, usual, failed()),
+            ("muted", ThemeMode::Dark, claude.clone(), usual, muted()),
+            ("failed", ThemeMode::Light, claude.clone(), usual, failed()),
             (
                 "crowded",
                 ThemeMode::Light,
-                Mode::Claude,
+                claude.clone(),
                 smallest,
                 crowded(),
             ),
             (
                 "crowded-usual",
                 ThemeMode::Light,
-                Mode::Claude,
+                claude.clone(),
                 usual,
                 crowded(),
             ),
             (
                 "manual",
                 ThemeMode::Dark,
-                Mode::Manual,
+                BarItem::Manual,
                 usual,
                 Session::default(),
             ),
@@ -104,9 +105,9 @@ mod screenshot {
                 .save(folder.join(name).with_extension("png"))?;
         }
         for (name, mode, choice) in [
-            ("restart", Mode::Claude, 1),
-            ("restart-manual", Mode::Claude, 2),
-            ("app-list", Mode::Manual, 2),
+            ("restart", claude.clone(), 1),
+            ("restart-manual", claude.clone(), 2),
+            ("app-list", BarItem::Manual, 2),
         ] {
             draw(
                 ThemeMode::Dark,
@@ -126,18 +127,18 @@ mod screenshot {
         for (name, choice) in [("bar", 1), ("bar-end", 3), ("bar-editor", 1)] {
             draw(
                 ThemeMode::Dark,
-                Mode::Claude,
+                claude.clone(),
                 usual,
                 Session::default(),
                 None,
                 Some(choice),
                 if name == "bar-editor" {
-                    &["claude", "app:firefox", "manual"]
+                    &["app:claude-desktop", "app:firefox", "manual"]
                 } else {
                     &[
-                        "claude",
+                        "app:claude-desktop",
                         "app:firefox",
-                        "chatgpt",
+                        "app:chatgpt",
                         "app:youtube-music",
                         "app:antigravity",
                         "manual",
@@ -167,12 +168,12 @@ mod screenshot {
             );
             draw(
                 theme,
-                Mode::Claude,
+                claude.clone(),
                 size,
                 Session::default(),
                 Some((tab, name)),
                 None,
-                &["claude", "app:firefox", "manual"],
+                &["app:claude-desktop", "app:firefox", "manual"],
             )?
             .save(folder.join(name).with_extension("png"))?;
         }
@@ -251,6 +252,14 @@ mod screenshot {
 
     fn example_config() -> AppConfig {
         let mut config = AppConfig::default();
+        config.mappings.apps.insert(
+            "claude-desktop".into(),
+            ProfileOverride::normalized("Claude", "", false),
+        );
+        config.mappings.apps.insert(
+            "chatgpt".into(),
+            ProfileOverride::normalized("ChatGPT", "", true),
+        );
         config.mappings.apps.insert(
             "firefox".into(),
             ProfileOverride::default().with_bar_name(Some("Browser")),
@@ -398,7 +407,7 @@ mod screenshot {
 
     fn draw(
         theme: ThemeMode,
-        window_mode: Mode,
+        window_mode: BarItem,
         size: Size<Pixels>,
         session: Session,
         settings: Option<(SettingsTab, &str)>,
@@ -423,8 +432,6 @@ mod screenshot {
                 ..Default::default()
             };
             fn start_nothing(
-                _: Mode,
-                _: dot_voice_bridge_app::mode::Assistant,
                 _: Option<&str>,
                 _: Option<&str>,
             ) -> Result<(
@@ -462,11 +469,11 @@ mod screenshot {
             Theme::change(theme, None, cx);
             view.update(cx, |view, _| {
                 view.session = session;
-                view.selection = window_mode.into();
+                view.selection = window_mode.clone();
                 view.edits_bar = bar.len() == 3 && settings.is_none();
             });
         });
-        if window_mode == Mode::Manual {
+        if window_mode == BarItem::Manual {
             cx.update_window(window, |_, window, cx| {
                 view.update(cx, |view, cx| {
                     view.set_active_apps(example_apps(), window, cx);
@@ -479,7 +486,7 @@ mod screenshot {
                 window.within("mode").click(index, cx);
             })?;
             wait_for_answers(&mut cx);
-            if window_mode == Mode::Manual {
+            if window_mode == BarItem::Manual {
                 cx.update_window(window, |_, window, cx| {
                     window.render_frame(cx);
                     window.click("app-choice", cx);

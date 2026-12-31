@@ -17,8 +17,7 @@
     "settingsComplete": "The settings are complete",
     "capture": "Capture (sources)",
     "playback": "Playback (sinks)",
-    "usage": "Usage: bun run doctor -- --assistant chatgpt|claude [--profile PROFILE]",
-    "claudeCall": "Claude voice call"
+    "usage": "Usage: bun run doctor -- [--profile PROFILE] [--app APP]"
   },
   "transcription": {
     "invalidSize": "The audio file exceeds 25 MB or has an invalid size.",
@@ -30,7 +29,6 @@
     "noText": "handy did not return text."
   },
   "command": {
-    "unknownAssistant": "Unknown assistant. Use chatgpt or claude.",
     "dm": {
       "none": "No new direct messages.",
       "heading": "Direct messages:",
@@ -70,38 +68,11 @@
     "notStarted": "The bridge could not be started",
     "notRunning": "The bridge is not running",
     "muteFailed": "Muting failed",
-    "usage": "Usage: bun run bridge [--app APP] [--profile PROFILE]\n  --app APP          connect a running app, for example claude, chatgpt or firefox\n  (without --app)    connect the configured audio devices\n  --list [--json]    show the running apps and their IDs\n  --assistant NAME   whose settings count without Claude or ChatGPT as the app: chatgpt (default) or claude"
+    "usage": "Usage: bun run bridge [--app APP] [--profile PROFILE]\n  --app APP          connect a running app, for example claude-desktop, chatgpt or firefox\n  (without --app)    connect the configured audio devices\n  --list [--json]    show the running apps and their IDs"
   },
   "mode": {
-    "claude": {
-      "name": "Claude mode",
-      "stopped": "Claude mode stopped.",
-      "routeLostHint": "Check only Claude in OpenXLR and Nativecast; do not change global devices.",
-      "notSupported": "Claude mode requires Claude Desktop on Linux.",
-      "streams": "Claude Desktop audio streams: {count}",
-      "active": "active",
-      "inactive": "inactive",
-      "routeFound": "An unambiguous active Claude voice route was detected.",
-      "noRouteYet": "No unambiguous voice route yet. Start a Claude voice call and let Claude respond briefly if needed.",
-      "callChanged": "The Claude call has changed.",
-      "originalRouteMissing": "The original audio route is missing; safe restoration is not possible.",
-      "description": "Waits for a voice call in Claude Desktop and connects it to Discord.",
-      "ownDevicesNeeded": "Claude mode requires PipeWire and separate Claude devices: automatic ones, or names with {name}."
-    },
-    "chatgpt": {
-      "name": "ChatGPT mode",
-      "stopped": "ChatGPT mode stopped.",
-      "routeLostHint": "Open OpenXLR and set only ChatGPT to Not Managed.",
-      "notSupported": "ChatGPT mode requires the ChatGPT app on Linux and PipeWire as the sound system.",
-      "description": "Waits for a voice call in the ChatGPT app and connects it to Discord."
-    },
-    "noCall": "No {app} call connected.",
-    "routeLost": "{app} audio routing did not persist. {hint}",
     "cleaningUp": "Cleaning up …",
-    "waitingForCall": "Waiting up to 5 minutes for an unambiguous {app} voice call. Ctrl+C cancels.",
     "botNotReady": "Discord bot not ready.",
-    "callEnded": "{app} call ended or audio route changed. Disconnecting the bot.",
-    "routesNotRestored": "Audio routes were not fully restored ({problem}). Restart the {app} call.",
     "manual": "Manual",
     "manualDescription": "Connects the chosen app or your own audio devices to Discord until you stop.",
     "app": {
@@ -109,13 +80,17 @@
       "soundSystemNeeded": "App mode requires PipeWire or Pulse as the sound system.",
       "noStreams": "No audio streams from {app} connected.",
       "routeLost": "{app} audio routing did not persist. Check whether another audio router is moving its streams.",
-      "waiting": "Waiting for audio streams from {app}. Ctrl+C cancels.",
+      "waiting": "Waiting up to 5 minutes for audio streams from {app}. Ctrl+C cancels.",
       "routeChanged": "{app} audio route changed. Disconnecting the bot.",
       "routesNotRestored": "Audio routes were not fully restored ({problems}). Restart {app} if needed.",
       "name": "App mode",
       "appMissing": "Select an app with --app.",
       "stopped": "App mode stopped.",
-      "description": "Routes the selected active app through the bridge to Discord, or uses the configured devices directly."
+      "description": "Routes the selected active app through the bridge to Discord, or uses the configured devices directly.",
+      "streams": "Audio streams: {count}",
+      "active": "active",
+      "inactive": "inactive",
+      "callEnded": "{app} has not used its microphone for a minute. The call seems to be over, disconnecting the bot."
     }
   },
   "voices": {
@@ -130,10 +105,7 @@
     "nobodyElseListens": "No other program is listening any more."
   },
   "config": {
-    "consentMissing": {
-      "chatgpt": "The consent is missing. Confirm it in the settings once everybody agreed to their voice being sent to ChatGPT.",
-      "claude": "The consent is missing. Confirm it in the settings once everybody agreed to their voice being sent to Claude."
-    },
+    "consentMissing": "The consent is missing. Confirm it in the settings once everybody agreed to their voice being forwarded.",
     "tokenMissing": "The bot token is missing. Enter it in the settings, never the token of a user account.",
     "invalidAllowedUsers": "The list of allowed users must have 1 to 16 people or bots with valid Discord IDs.",
     "unknownSoundSystem": "Unknown sound system. Use pipewire, pulse or windows.",
@@ -182,22 +154,11 @@
     "playbackInterrupted": "Audio playback was interrupted.",
     "notCreated": "The audio device could not be created unambiguously.",
     "defaultChanged": "The default audio device changed; aborting and removing newly created devices.",
-    "claudeDevicesExist": "Claude audio devices already exist. No automatic changes were made.",
     "mustDiffer": "The two audio devices must be different.",
     "invalidName": "Device names with {name} may otherwise only contain letters, digits, dots, hyphens and underscores."
   },
   "route": {
     "ambiguous": "Ambiguous: {description}",
-    "chatgpt": {
-      "noMicrophone": "ChatGPT is playing audio but not using a microphone. Is the voice call running with its microphone enabled?",
-      "noOutput": "ChatGPT is using the microphone but not playing audio. Let it respond briefly.",
-      "multipleStreams": "ChatGPT is using multiple audio streams. Stop other playback or recordings in ChatGPT."
-    },
-    "claude": {
-      "stereoNeeded": "Claude bridge devices must be stereo.",
-      "extraTap": "Claude also plays into a device of a call: {target}.",
-      "unexpectedSource": "Unexpected Claude microphone source: {source}"
-    },
     "unknownChannels": "Unknown audio channels on node {node} ({channels}). No routing was changed.",
     "notRestored": "{count} audio connections could not be restored.",
     "stereoNeeded": "Bridge audio devices must be stereo.",
@@ -262,7 +223,7 @@
     "restartWith": "Restart with",
     "activeApp": "Active app",
     "discordProfile": "Discord profile",
-    "usage": "Usage: dot-voice-bridge-app [--remote claude|chatgpt|manual] [--start window|minimized|tray]"
+    "usage": "Usage: dot-voice-bridge-app [--remote APP|manual] [--start window|minimized|tray]"
   },
   "activity": {
     "voices": "Voices",
@@ -316,8 +277,8 @@
     "call": {
       "start": {
         "title": "Connect the assistant to the Discord voice channel",
-        "description": "Connects a Claude or ChatGPT app voice call to the Discord voice channel. Call only at the explicit request of the user in this session. If requested by a direct message, the user must confirm here first. An existing voice call is connected immediately; otherwise the user has five minutes to start one in the app. Returns when the bot is connected or startup has failed.",
-        "assistant": "Which assistant's voice call",
+        "description": "Connects an app's voice call to the Discord voice channel. Call only at the explicit request of the user in this session. If requested by a direct message, the user must confirm here first. Existing audio streams are connected immediately; otherwise the user has five minutes to start a call in the app. Returns when the bot is connected or startup has failed.",
+        "app": "App ID for the voice call (default: claude-desktop)",
         "showWindow": "Open the bridge window",
         "next": "Use voice_call_status to check progress.",
         "failed": "No call connected."
@@ -365,7 +326,6 @@
     "botAccountName": "Name of the bot account",
     "nameOrId": "Name or ID",
     "remove": "Remove",
-    "reset": "Reset",
     "invalidPicture": "This file cannot be used as an avatar.",
     "explanation": "Click a picture or a name to change it. Changes apply to the next call.",
     "alreadyListed": "This app is already in the list.",
@@ -385,7 +345,7 @@
     "devices": "Devices",
     "automatic": "Automatic",
     "custom": "Custom",
-    "soundSystemHint": "Claude and ChatGPT need PipeWire. Pulse works for everything else.",
+    "soundSystemHint": "Following an app directly needs PipeWire. Pulse works for manual audio routing.",
     "interruptFrom": "Interrupt from",
     "interruptFromHint": "How loud somebody must speak to interrupt the agent, from 35 to 10000. At 35, any speech is enough. If quiet remarks disturb it, take more, for example 1000.",
     "audibleFrom": "Agent audible from",
@@ -393,7 +353,6 @@
     "announceSpeakers": "Tell the agent who is speaking",
     "announceSpeakersHint": "A computer voice says the name before somebody speaks. Only the agent hears it.",
     "deviceNumbersHint": "The numbers of the devices, as shown by: bun run doctor",
-    "nameNeededForClaude": "For Claude, both names need {name}.",
     "fromAgent": "From the agent",
     "toAgent": "To the agent",
     "devicesHint": "Automatic: each call gets two devices named after the app. Custom: your own names, {name} stands for the app.",
@@ -439,7 +398,7 @@
       "leaveHint": "Only people on this list are forwarded. If somebody else joins, the bot leaves the channel."
     },
     "consent": "Everyone on this list agreed",
-    "consentHint": "Their voices are sent to Claude or ChatGPT. Without this, no call starts.",
+    "consentHint": "Their voices are forwarded to the connected app. Without this, no call starts.",
     "tokenMissing": "Enter the bot token first.",
     "channelMissing": "Choose a voice channel first. An ID works without it.",
     "unknownId": "Nobody on Discord has this ID.",

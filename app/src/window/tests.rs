@@ -5,8 +5,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 pub(super) fn start_stand_in(
-    _: Mode,
-    _: Assistant,
     _: Option<&str>,
     _: Option<&str>,
 ) -> Result<(BridgeProcess, Receiver<Update>)> {
@@ -26,12 +24,7 @@ pub(super) fn start_stand_in(
     BridgeProcess::spawn(command)
 }
 
-fn start_nothing(
-    _: Mode,
-    _: Assistant,
-    _: Option<&str>,
-    _: Option<&str>,
-) -> Result<(BridgeProcess, Receiver<Update>)> {
+fn start_nothing(_: Option<&str>, _: Option<&str>) -> Result<(BridgeProcess, Receiver<Update>)> {
     anyhow::bail!("Bun wurde nicht gefunden")
 }
 
@@ -54,13 +47,11 @@ static CAPTURED_APP: std::sync::Mutex<Option<Option<String>>> = std::sync::Mutex
 
 #[cfg(target_os = "linux")]
 fn start_capturing(
-    mode: Mode,
-    assistant: Assistant,
     target_app: Option<&str>,
     profile_id: Option<&str>,
 ) -> Result<(BridgeProcess, Receiver<Update>)> {
     *CAPTURED_APP.lock().unwrap() = Some(target_app.map(str::to_string));
-    start_stand_in(mode, assistant, target_app, profile_id)
+    start_stand_in(target_app, profile_id)
 }
 
 pub(super) async fn open_window(
@@ -189,12 +180,7 @@ async fn a_click_on_the_agent_mutes_only_the_agent(cx: &mut TestAppContext) {
 }
 
 /// Remembers who is muted: the agent, Anna and Ben.
-fn start_group(
-    _: Mode,
-    _: Assistant,
-    _: Option<&str>,
-    _: Option<&str>,
-) -> Result<(BridgeProcess, Receiver<Update>)> {
+fn start_group(_: Option<&str>, _: Option<&str>) -> Result<(BridgeProcess, Receiver<Update>)> {
     let mut command = crate::bridge_process::shell();
     command.args([
             "-c",
@@ -302,6 +288,9 @@ async fn the_manual_mode_hides_profile_switcher_for_single_profile(cx: &mut Test
             })
             .unwrap()
     };
+    view.update(cx, |view, _| {
+        view.selection = BarItem::App("firefox".into())
+    });
     assert!(!has("app-choice", window, cx));
     view.update(cx, |view, _| view.selection = BarItem::Manual);
     assert!(has("app-choice", window, cx));
@@ -394,6 +383,14 @@ fn offers_restart(window: AnyWindowHandle, cx: &mut TestAppContext) -> bool {
 #[gpui_kit::test]
 async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContext) {
     let (window, view) = open_window(start_stand_in, cx).await;
+    let chatgpt = BarItem::App("chatgpt".into());
+    let claude = BarItem::App("claude-desktop".into());
+    view.update(cx, |view, _| {
+        let apps = &mut view.config.mappings.apps;
+        apps.insert("chatgpt".into(), ProfileOverride::default());
+        apps.insert("claude-desktop".into(), ProfileOverride::default());
+        view.selection = chatgpt.clone();
+    });
     let connected = Status::Running(Phase::Connected);
     click_button(window, cx);
     wait_for(&view, connected, cx).await;
@@ -402,7 +399,7 @@ async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContex
     click_mode(window, 1, cx);
     assert!(offers_restart(window, cx));
     view.read_with(cx, |view, _| {
-        assert_eq!(view.selection, BarItem::Claude);
+        assert_eq!(view.selection, chatgpt);
         assert_eq!(view.session.status, connected);
     });
     click_mode(window, 0, cx);
@@ -430,7 +427,7 @@ async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContex
         .unwrap();
     assert!(!offers_restart(window, cx));
     view.read_with(cx, |view, _| {
-        assert_eq!(view.chosen(), &BarItem::Claude);
+        assert_eq!(view.chosen(), &chatgpt);
         assert_eq!(view.session.status, connected);
     });
 
@@ -446,7 +443,7 @@ async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContex
         Status::Stopping
     );
     wait_for(&view, connected, cx).await;
-    view.read_with(cx, |view, _| assert_eq!(view.selection, BarItem::ChatGpt));
+    view.read_with(cx, |view, _| assert_eq!(view.selection, claude));
     assert!(!offers_restart(window, cx));
 }
 
@@ -454,6 +451,13 @@ async fn another_mode_only_starts_with_the_restart_button(cx: &mut TestAppContex
 #[gpui_kit::test]
 async fn stopping_keeps_the_choice_but_starts_nothing(cx: &mut TestAppContext) {
     let (window, view) = open_window(start_stand_in, cx).await;
+    let claude = BarItem::App("claude-desktop".into());
+    view.update(cx, |view, _| {
+        let apps = &mut view.config.mappings.apps;
+        apps.insert("chatgpt".into(), ProfileOverride::default());
+        apps.insert("claude-desktop".into(), ProfileOverride::default());
+        view.selection = BarItem::App("chatgpt".into());
+    });
     click_button(window, cx);
     wait_for(&view, Status::Running(Phase::Connected), cx).await;
     click_mode(window, 1, cx);
@@ -461,7 +465,7 @@ async fn stopping_keeps_the_choice_but_starts_nothing(cx: &mut TestAppContext) {
     wait_for(&view, Status::Ended { success: true }, cx).await;
     cx.run_until_parked();
     view.read_with(cx, |view, _| {
-        assert_eq!(view.selection, BarItem::ChatGpt);
+        assert_eq!(view.selection, claude);
         assert_eq!(view.session.status, Status::Ended { success: true });
     });
     assert!(!offers_restart(window, cx));
@@ -990,7 +994,13 @@ async fn escape_drops_an_edited_name_and_a_click_elsewhere_keeps_it(cx: &mut Tes
     };
     window
         .update(cx, |_, window, cx| {
-            view.update(cx, |view, _| view.settings_tab = SettingsTab::Mappings);
+            view.update(cx, |view, _| {
+                view.draft_config
+                    .mappings
+                    .apps
+                    .insert("claude-desktop".into(), ProfileOverride::default());
+                view.settings_tab = SettingsTab::Mappings;
+            });
             for (leaves_with_escape, expected) in [(true, None), (false, Some("Clawd"))] {
                 window.render_frame(cx);
                 window.click(("mapping-name", 0usize), cx);
@@ -1060,6 +1070,16 @@ async fn changing_the_bar_saves_it_and_leaves_the_rest_of_the_file(cx: &mut Test
         language: Some("en".into()),
         ..AppConfig::default()
     };
+    config
+        .mappings
+        .apps
+        .insert("chatgpt".into(), ProfileOverride::default());
+    config
+        .mappings
+        .apps
+        .insert("claude-desktop".into(), ProfileOverride::default());
+    let chatgpt = BarItem::App("chatgpt".into());
+    let claude = BarItem::App("claude-desktop".into());
     let (_, view) = open_window(start_stand_in, cx).await;
     config_file::save_to(&path, &config).unwrap();
     view.update(cx, |view, cx| {
@@ -1067,16 +1087,16 @@ async fn changing_the_bar_saves_it_and_leaves_the_rest_of_the_file(cx: &mut Test
         // Somebody has edited the file since the window read it.
         config.close_to_tray = true;
         config_file::save_to(&path, &config).unwrap();
-        view.change_bar(|config| mode_bar::shift(config, &BarItem::Claude, true), cx);
+        view.change_bar(|config| mode_bar::shift(config, &chatgpt, true), cx);
         assert_eq!(view.settings_error, None);
     });
     let (_, saved) = config_file::read(&path).unwrap().unwrap();
-    assert_eq!(mode_bar::items(&saved)[0], BarItem::ChatGpt);
+    assert_eq!(mode_bar::items(&saved)[0], claude);
     assert!(saved.close_to_tray && saved.language.as_deref() == Some("en"));
 
     std::fs::write(&path, "not = [valid").unwrap();
     view.update(cx, |view, cx| {
-        view.change_bar(|config| mode_bar::shift(config, &BarItem::Claude, true), cx);
+        view.change_bar(|config| mode_bar::shift(config, &chatgpt, true), cx);
         assert!(view.settings_error.is_some());
     });
     assert_eq!(std::fs::read_to_string(&path).unwrap(), "not = [valid");
@@ -1087,7 +1107,16 @@ async fn changing_the_bar_saves_it_and_leaves_the_rest_of_the_file(cx: &mut Test
 #[gpui_kit::test]
 async fn bar_rows_move_by_dragging_and_with_the_arrows(cx: &mut TestAppContext) {
     let (window, view) = open_window_with_apps(start_stand_in, sample_apps, cx).await;
-    let [claude, chatgpt, manual] = [BarItem::Claude, BarItem::ChatGpt, BarItem::Manual];
+    let [chatgpt, claude, manual] = [
+        BarItem::App("chatgpt".into()),
+        BarItem::App("claude-desktop".into()),
+        BarItem::Manual,
+    ];
+    view.update(cx, |view, _| {
+        let apps = &mut view.config.mappings.apps;
+        apps.insert("chatgpt".into(), ProfileOverride::default());
+        apps.insert("claude-desktop".into(), ProfileOverride::default());
+    });
     let expect = |expected: [&BarItem; 3], cx: &mut TestAppContext| {
         cx.run_until_parked();
         view.read_with(cx, |view, _| {
@@ -1112,9 +1141,9 @@ async fn bar_rows_move_by_dragging_and_with_the_arrows(cx: &mut TestAppContext) 
     };
     act(&|window, cx| window.click("edit-bar", cx), cx);
     drag(0, 2, cx);
-    expect([&chatgpt, &manual, &claude], cx);
+    expect([&claude, &manual, &chatgpt], cx);
     drag(2, 1, cx);
-    expect([&chatgpt, &claude, &manual], cx);
+    expect([&claude, &chatgpt, &manual], cx);
     act(
         &|window, _| {
             let top = |id: gpui_kit::ElementId| window.find(id).bounds().top();
@@ -1127,9 +1156,9 @@ async fn bar_rows_move_by_dragging_and_with_the_arrows(cx: &mut TestAppContext) 
     // Below the shown ones there is no place, and hidden ones cannot be moved.
     drag(0, 3, cx);
     drag(3, 0, cx);
-    expect([&chatgpt, &claude, &manual], cx);
-    act(&|window, cx| window.click(("bar-up", 1usize), cx), cx);
     expect([&claude, &chatgpt, &manual], cx);
+    act(&|window, cx| window.click(("bar-up", 1usize), cx), cx);
+    expect([&chatgpt, &claude, &manual], cx);
 }
 
 #[gpui_kit::test]
@@ -1147,7 +1176,7 @@ async fn the_card_of_an_app_leads_to_its_look(cx: &mut TestAppContext) {
     };
     window
         .update(cx, |_, window, cx| {
-            assert!(!has_button(window, cx), "Claude is no app to choose");
+            assert!(!has_button(window, cx), "no app is chosen");
             view.update(cx, |view, _| {
                 view.selection = BarItem::Manual;
                 // Enough to fill the page.
@@ -1247,17 +1276,30 @@ async fn explanations_show_at_the_pointer_and_stay_after_a_click(cx: &mut TestAp
 #[gpui_kit::test]
 async fn cancel_brings_the_bar_back_as_it_was(cx: &mut TestAppContext) {
     let path = std::env::temp_dir().join(format!("bar-cancel-{}.toml", std::process::id()));
-    let before = vec!["manual".to_string(), "claude".into(), "chatgpt".into()];
-    let config = AppConfig {
+    let before = vec![
+        "manual".to_string(),
+        "app:claude-desktop".into(),
+        "app:chatgpt".into(),
+    ];
+    let claude = BarItem::App("claude-desktop".into());
+    let mut config = AppConfig {
         mode_bar: Some(before.clone()),
         ..AppConfig::default()
     };
+    config
+        .mappings
+        .apps
+        .insert("claude-desktop".into(), ProfileOverride::default());
+    config
+        .mappings
+        .apps
+        .insert("chatgpt".into(), ProfileOverride::default());
     config_file::save_to(&path, &config).unwrap();
     let (window, view) = open_window(start_stand_in, cx).await;
     view.update(cx, |view, _| {
         view.config_path = Some(path.clone());
         view.config = config;
-        view.selection = BarItem::Claude;
+        view.selection = claude.clone();
     });
     let click = |ids: &[gpui_kit::ElementId], cx: &mut TestAppContext| {
         window
@@ -1282,7 +1324,7 @@ async fn cancel_brings_the_bar_back_as_it_was(cx: &mut TestAppContext) {
     assert_eq!(saved, Some(before.clone()));
     view.read_with(cx, |view, _| {
         assert_eq!(view.config.mode_bar, Some(before.clone()));
-        assert_eq!(view.selection, BarItem::Claude);
+        assert_eq!(view.selection, claude);
     });
     // What was accepted once is no longer taken back.
     let down = ("bar-down", 0usize).into();
@@ -1298,27 +1340,28 @@ async fn cancel_brings_the_bar_back_as_it_was(cx: &mut TestAppContext) {
 #[cfg(target_os = "linux")]
 #[gpui_kit::test]
 async fn a_chosen_app_appears_in_the_bar_and_starts_directly(cx: &mut TestAppContext) {
-    static STARTED: std::sync::Mutex<Option<(Mode, Option<String>)>> = std::sync::Mutex::new(None);
+    static STARTED: std::sync::Mutex<Option<Option<String>>> = std::sync::Mutex::new(None);
     fn start(
-        mode: Mode,
-        assistant: Assistant,
         app: Option<&str>,
         profile: Option<&str>,
     ) -> Result<(BridgeProcess, Receiver<Update>)> {
-        *STARTED.lock().unwrap() = Some((mode, app.map(str::to_string)));
-        start_stand_in(mode, assistant, app, profile)
+        *STARTED.lock().unwrap() = Some(app.map(str::to_string));
+        start_stand_in(app, profile)
     }
+    let claude = BarItem::App("claude-desktop".into());
     let (window, view) = open_window_with_apps(start, sample_apps, cx).await;
     window
         .update(cx, |_, window, cx| {
             view.update(cx, |view, _| {
                 let apps = &mut view.config.mappings.apps;
+                apps.insert("chatgpt".into(), ProfileOverride::default());
+                apps.insert("claude-desktop".into(), ProfileOverride::default());
                 apps.insert("some-player".into(), ProfileOverride::default());
+                view.selection = claude.clone();
             });
             for id in [
                 gpui_kit::ElementId::from("edit-bar"),
-                ("bar-item", 3usize).into(), // The app after the three modes.
-                ("bar-item", 1usize).into(), // ChatGPT
+                ("bar-item", 0usize).into(), // ChatGPT
                 "close-bar-editor".into(),
             ] {
                 window.render_frame(cx);
@@ -1330,7 +1373,7 @@ async fn a_chosen_app_appears_in_the_bar_and_starts_directly(cx: &mut TestAppCon
         .unwrap();
     let app = BarItem::App("some-player".into());
     view.read_with(cx, |view, _| {
-        let expected = [BarItem::Claude, app.clone(), BarItem::Manual];
+        let expected = [claude.clone(), app.clone(), BarItem::Manual];
         assert_eq!(mode_bar::items(&view.config), expected);
     });
 
@@ -1339,7 +1382,7 @@ async fn a_chosen_app_appears_in_the_bar_and_starts_directly(cx: &mut TestAppCon
     click_button(window, cx);
     wait_for(&view, Status::Running(Phase::Connected), cx).await;
     let started = STARTED.lock().unwrap().clone();
-    assert_eq!(started, Some((Mode::Manual, Some("some-player".into()))));
+    assert_eq!(started, Some(Some("some-player".into())));
 
     // Hidden during the call, it stays visible until the call has ended.
     view.update(cx, |view, _| {
@@ -1349,22 +1392,28 @@ async fn a_chosen_app_appears_in_the_bar_and_starts_directly(cx: &mut TestAppCon
     });
     click_button(window, cx);
     wait_for(&view, Status::Ended { success: true }, cx).await;
-    view.read_with(cx, |view, _| assert_eq!(view.selection, BarItem::Claude));
+    view.read_with(cx, |view, _| assert_eq!(view.selection, claude));
 }
 
 #[gpui_kit::test]
-async fn a_click_on_the_name_of_an_assistant_edits_its_nickname(cx: &mut TestAppContext) {
+async fn a_click_on_the_name_of_an_app_edits_its_nickname(cx: &mut TestAppContext) {
     let (window, view) = open_settings_with_token("token", cx).await;
     window
         .update(cx, |_, window, cx| {
-            view.update(cx, |view, _| view.settings_tab = SettingsTab::Mappings);
+            view.update(cx, |view, _| {
+                view.draft_config.mappings.apps.insert(
+                    "claude-desktop".into(),
+                    ProfileOverride::normalized("Claude", "", false),
+                );
+                view.settings_tab = SettingsTab::Mappings;
+            });
             window.render_frame(cx);
             window.click(("mapping-name", 0usize), cx);
             view.update(cx, |view, cx| {
                 assert_eq!(view.name_input.read(cx).value(), "Claude");
                 assert!(view.finish_name(cx));
                 let claude = &view.draft_config.mappings.apps["claude-desktop"];
-                assert_eq!(*claude, ProfileOverride::default(), "unchanged");
+                assert_eq!(claude.name.as_deref(), Some("Claude"), "unchanged");
 
                 let key = mappings::MappingKey::App("claude-desktop".into());
                 view.edit_name(EditedName::Mapping(key.clone()), window, cx);
@@ -1476,7 +1525,7 @@ async fn a_window_opened_by_another_program_ends_with_its_input(cx: &mut TestApp
     window
         .update(cx, |_, _, cx| {
             view.update(cx, |view, cx| {
-                view.start_for_other_program(Mode::Manual, input_end, cx);
+                view.start_for_other_program(BarItem::Manual, input_end, cx);
             });
         })
         .unwrap();

@@ -12,13 +12,13 @@ claude mcp add --scope user dot-voice-bridge -- "$(command -v bun)" "$PWD/src/co
 
 On Windows, use `(Get-Command bun).Source` and an absolute Windows script path in your client's stdio configuration. DM tools are platform-independent; the MCP automatic voice-call tools require Linux.
 
-| Tool                                   | Purpose                                                |
-| -------------------------------------- | ------------------------------------------------------ |
-| `check_messages`, `wait_for_message`   | Read or wait for new direct messages                   |
-| `send_status`                          | Reply with `started`, `update`, `done` or `failed`     |
-| `send_message`                         | Write to a person who may assign work                  |
-| `start_voice_call`                     | Connect an explicitly requested Claude or ChatGPT call |
-| `voice_call_status`, `stop_voice_call` | Inspect or disconnect the call                         |
+| Tool                                   | Purpose                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------- |
+| `check_messages`, `wait_for_message`   | Read or wait for new direct messages                                       |
+| `send_status`                          | Reply with `started`, `update`, `done` or `failed`                         |
+| `send_message`                         | Write to a person who may assign work                                      |
+| `start_voice_call`                     | Connect an explicitly requested app call (`app`, default `claude-desktop`) |
+| `voice_call_status`, `stop_voice_call` | Inspect or disconnect the call                                             |
 
 An existing app call is connected immediately on request. Otherwise, start it within five minutes. Build the window once with `bun run app` if you want MCP calls to show it. Without a built window or display, the command runs without a window. Ending the MCP session ends its call.
 

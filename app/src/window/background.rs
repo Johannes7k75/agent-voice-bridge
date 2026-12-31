@@ -292,7 +292,7 @@ fn reopen_without_tray(cx: &mut App) {
     cx.global_mut::<Background>()._patience = waiting;
 }
 
-fn open_window(requested: Option<Mode>, minimized: bool, cx: &mut App) {
+fn open_window(requested: Option<BarItem>, minimized: bool, cx: &mut App) {
     if std::mem::replace(&mut cx.global_mut::<Background>().is_opening, true) {
         return;
     }
@@ -388,7 +388,6 @@ impl BridgeWindow {
             self.pending = old.pending.take();
             self.restart_requested = std::mem::take(&mut old.restart_requested);
             self.close_when_ended = old.close_when_ended;
-            self.manual_assistant = old.manual_assistant;
             self.manual_app = old.manual_app.clone();
             self.selected_profile_id = old.selected_profile_id.clone();
             self.activity_tab = old.activity_tab;
@@ -398,7 +397,7 @@ impl BridgeWindow {
         self.keep_selected_profile();
         self.show_selection_in_bar();
         self.follow(cx);
-        if self.selection.mode() == Mode::Manual {
+        if self.selection == BarItem::Manual {
             self.in_window(cx, |view, window, cx| view.refresh_apps(window, cx));
         }
     }

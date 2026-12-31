@@ -1,20 +1,20 @@
 //! Lets another program, such as the MCP server, open the window for one call:
-//! `dot-voice-bridge-app --remote claude`. The call starts at once, its events are repeated on the
-//! output, and it stops as soon as the input ends. The window closes together with the call.
+//! `dot-voice-bridge-app --remote claude-desktop`. The call starts at once, its events are repeated
+//! on the output, and it stops as soon as the input ends. The window closes together with the call.
 
 use crate::autostart::OpenAs;
 use crate::bridge_event::BridgeEvent;
 use crate::i18n::t;
-use crate::mode::Mode;
+use crate::mode_bar::BarItem;
 use anyhow::{Context as _, Result, bail};
 use async_channel::{Receiver, bounded};
 use std::io::{Write as _, copy, sink, stdin, stdout};
 use std::thread;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Start {
     /// Another program wants this call at once.
-    Call(Mode),
+    Call(BarItem),
     Open(OpenAs),
 }
 
@@ -23,7 +23,7 @@ pub fn requested_start(arguments: impl IntoIterator<Item = String>) -> Result<St
     let usage = || t("window.usage");
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => Ok(Start::Open(OpenAs::Window)),
-        ["--remote", name] => Mode::from_argument(name)
+        ["--remote", name] => BarItem::from_remote_argument(name)
             .map(Start::Call)
             .with_context(|| format!("{}: {name}", t("bridge.modeUnavailable"))),
         ["--start", name] => OpenAs::from_argument(name)
@@ -66,7 +66,12 @@ mod tests {
         assert_eq!(requested(&[]).unwrap(), Start::Open(OpenAs::Window));
         assert_eq!(
             requested(&["--remote", "manual"]).unwrap(),
-            Start::Call(Mode::Manual)
+            Start::Call(BarItem::Manual)
+        );
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            requested(&["--remote", "claude-desktop"]).unwrap(),
+            Start::Call(BarItem::App("claude-desktop".into()))
         );
         assert_eq!(
             requested(&["--start", "tray"]).unwrap(),
@@ -74,7 +79,8 @@ mod tests {
         );
         for wrong in [
             &["--remote"][..],
-            &["--remote", "x"],
+            &["--remote", ""],
+            &["--remote", "-bad"],
             &["--start", "x"],
             &["claude"],
         ] {

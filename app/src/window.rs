@@ -12,11 +12,9 @@ use crate::directory_cache;
 use crate::discord_directory::{self, Directory};
 use crate::i18n::{self, Language, t};
 use crate::locations;
-use crate::mode::{Assistant, Mode};
 use crate::mode_bar::{self, BarItem};
 use crate::profile_settings::{
     ProfileOverride, ProfileSettings, ResolvedProfilePreview, find_same_app, resolve_app_preview,
-    resolve_assistant_preview,
 };
 use crate::remote;
 use crate::session::{Entry, Session, Status};
@@ -82,25 +80,17 @@ pub enum SettingsTab {
 /// Where the settings are, what they say, and whether they come from `config.toml`.
 fn load_config() -> (Option<PathBuf>, AppConfig, bool) {
     let path = config_file::default_config_path();
-    if let Some(path) = &path {
-        // Nothing is lost if it fails: the entries are written again with the next change.
-        let _ = config_file::add_missing_assistants(path);
-    }
     let (config, from_toml) = config_file::load(path.as_deref());
     (path, config, from_toml)
 }
 
 fn start_bridge(
-    mode: Mode,
-    assistant: Assistant,
     target_app: Option<&str>,
     profile_id: Option<&str>,
 ) -> Result<(BridgeProcess, Receiver<Update>)> {
     BridgeProcess::start(
         &locations::bun()?,
         &locations::project_folder()?,
-        mode,
-        assistant,
         target_app,
         profile_id,
     )
@@ -110,9 +100,8 @@ fn default_list_apps() -> Result<Vec<ActiveApp>> {
     crate::active_apps::list_active_apps(&locations::bun()?, &locations::project_folder()?)
 }
 
-/// Starts the command of a mode. Tests put a harmless one here.
-pub type StartBridge =
-    fn(Mode, Assistant, Option<&str>, Option<&str>) -> Result<(BridgeProcess, Receiver<Update>)>;
+/// Starts the bridge command. Tests put a harmless one here.
+pub type StartBridge = fn(Option<&str>, Option<&str>) -> Result<(BridgeProcess, Receiver<Update>)>;
 
 /// Lists active audio apps for the manual selector. Tests put a harmless one here.
 pub type ListApps = fn() -> Result<Vec<ActiveApp>>;
@@ -136,8 +125,6 @@ pub struct BridgeWindow {
     /// The bar and the selection when its editor was opened, for “Cancel”.
     bar_before: Option<(Option<Vec<String>>, BarItem)>,
     restart_requested: bool,
-    /// Legacy assistant fallback used only when no `config.toml` profile is active.
-    manual_assistant: Assistant,
     manual_app: AppChoice,
     active_apps: Vec<ActiveApp>,
     app_select: Entity<SelectState<SearchableVec<AppOption>>>,
@@ -347,7 +334,6 @@ impl BridgeWindow {
             edits_bar: false,
             bar_before: None,
             restart_requested: false,
-            manual_assistant: Assistant::default(),
             manual_app,
             active_apps: Vec::new(),
             app_select,
@@ -455,12 +441,12 @@ impl BridgeWindow {
     /// The window then belongs to this one call: both end together.
     fn start_for_other_program(
         &mut self,
-        mode: Mode,
+        item: BarItem,
         input_end: Receiver<()>,
         cx: &mut Context<Self>,
     ) {
         self.is_remote = true;
-        self.selection = mode.into();
+        self.selection = item;
         self._input_end = cx.spawn(async move |view, cx| {
             let _ = input_end.recv().await;
             let _ = view.update(cx, |view, cx| view.stop(cx));
@@ -477,12 +463,7 @@ impl BridgeWindow {
         let profile_id = self
             .use_toml_profile
             .then_some(self.selected_profile_id.as_str());
-        match (self.start_bridge)(
-            self.selection.mode(),
-            self.manual_assistant,
-            target_app.as_deref(),
-            profile_id,
-        ) {
+        match (self.start_bridge)(target_app.as_deref(), profile_id) {
             Ok((bridge, updates)) => {
                 self.bridge = Some(bridge);
                 self.updates = Some(updates);
@@ -534,7 +515,7 @@ impl BridgeWindow {
                 self.selection = self.chosen().clone();
                 self.pending = None;
                 self.keep_selection();
-                if self.selection.mode() == Mode::Manual {
+                if self.selection == BarItem::Manual {
                     self.in_window(cx, |view, window, cx| view.refresh_apps(window, cx));
                 }
                 if std::mem::take(&mut self.restart_requested) {
@@ -587,7 +568,7 @@ impl BridgeWindow {
         } else {
             self.selection = target;
         }
-        if self.chosen().mode() == Mode::Manual {
+        if *self.chosen() == BarItem::Manual {
             self.refresh_apps(window, cx);
         }
         cx.notify();
@@ -612,7 +593,6 @@ impl BridgeWindow {
                 Some(running.map_or_else(|| id.clone(), |app| app.id.clone()))
             }
             BarItem::Manual => self.manual_app.app_id().map(String::from),
-            BarItem::Claude | BarItem::ChatGpt => None,
         }
     }
 
@@ -633,25 +613,19 @@ impl BridgeWindow {
     }
 
     fn bar_label(&self, item: &BarItem, mappings: &ProfileSettings) -> String {
-        let entry = match item {
-            BarItem::Claude => mappings.apps.get(Assistant::Claude.app_id()),
-            BarItem::ChatGpt => mappings.apps.get(Assistant::ChatGpt.app_id()),
-            BarItem::App(id) => {
-                find_same_app(mappings, id, self.app_name(id)).map(|(_, entry)| entry)
-            }
-            BarItem::Manual => None,
-        };
-        if let Some(name) = entry.and_then(|entry| entry.bar_name.as_ref()) {
-            return name.clone();
-        }
         match item {
+            BarItem::Manual => t("mode.manual").to_string(),
             BarItem::App(id) => {
                 let name = self.app_name(id);
+                if let Some(bar_name) =
+                    find_same_app(mappings, id, name).and_then(|(_, entry)| entry.bar_name.as_ref())
+                {
+                    return bar_name.clone();
+                }
                 resolve_app_preview(id, name, mappings)
                     .name
                     .unwrap_or_else(|| name.unwrap_or(id).to_string())
             }
-            item => item.mode().name().to_string(),
         }
     }
 
@@ -930,7 +904,16 @@ impl BridgeWindow {
     fn description(&self) -> &'static str {
         match &self.selection {
             BarItem::App(_) => t("window.waitsForApp"),
-            item => item.mode().description(),
+            BarItem::Manual => {
+                #[cfg(target_os = "linux")]
+                {
+                    t("mode.app.description")
+                }
+                #[cfg(not(target_os = "linux"))]
+                {
+                    t("mode.manualDescription")
+                }
+            }
         }
     }
 
@@ -957,16 +940,14 @@ impl BridgeWindow {
     fn look_on_discord(&self, item: &BarItem) -> ResolvedProfilePreview {
         let mappings = &self.config.mappings;
         match item {
-            BarItem::Claude => resolve_assistant_preview(Assistant::Claude, mappings),
-            BarItem::ChatGpt => resolve_assistant_preview(Assistant::ChatGpt, mappings),
             BarItem::App(id) => resolve_app_preview(id, self.app_name(id), mappings),
             BarItem::Manual => match &self.manual_app {
-                AppChoice::App(id) => {
-                    resolve_app_preview(id, self.selected_app_name(), &self.config.mappings)
-                }
-                AppChoice::ManualDevices => {
-                    resolve_assistant_preview(self.manual_assistant, &self.config.mappings)
-                }
+                AppChoice::App(id) => resolve_app_preview(id, self.selected_app_name(), mappings),
+                AppChoice::ManualDevices => ResolvedProfilePreview {
+                    name: None,
+                    icon: None,
+                    use_default: true,
+                },
             },
         }
     }
@@ -1073,7 +1054,7 @@ impl BridgeWindow {
         }
         let selected = items.iter().position(|item| item == chosen);
         // With many entries, a list beside the bar shows those that are scrolled away.
-        let has_menu = items.len() > Mode::AVAILABLE.len();
+        let has_menu = items.len() > 3;
         let labels: Vec<_> = items
             .iter()
             .map(|item| {
@@ -1118,7 +1099,8 @@ impl BridgeWindow {
             && !self.is_remote;
         let multiple_profiles = self.config.profiles.len() > 1;
         // The running call still shows the people of its own profile.
-        let choose_profile = multiple_profiles && !is_running;
+        let choose_profile =
+            multiple_profiles && (!is_running || self.pending.is_some()) && !self.is_remote;
         let editable_app = self.editable_app().filter(|_| !self.is_remote);
         let editable_app = editable_app.map(|app| {
             let has_card = find_same_app(&self.config.mappings, &app.0, app.1.as_deref()).is_some();
@@ -1191,9 +1173,10 @@ impl BridgeWindow {
             .when(choose_app, |controls| {
                 #[cfg(target_os = "linux")]
                 let controls = controls.child(self.render_app_choice(cx));
-                controls.when(choose_profile, |controls| {
-                    controls.child(self.render_profile_choice(cx))
-                })
+                controls
+            })
+            .when(choose_profile, |controls| {
+                controls.child(self.render_profile_choice(cx))
             })
             .child(
                 h_flex()
@@ -1287,11 +1270,6 @@ impl BridgeWindow {
                 .on_click(cx.listener(move |view, index: &usize, _, cx| {
                     if let Some(id) = ids.get(*index) {
                         view.selected_profile_id = id.clone();
-                        view.manual_assistant = if id == "claude" {
-                            Assistant::Claude
-                        } else {
-                            Assistant::ChatGpt
-                        };
                         cx.notify();
                     }
                 })),
