@@ -32,8 +32,8 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 - English primary documentation, a German guide, Linux/Windows support matrix and release acceptance checklist.
 - Linux/Windows CI, weekly dependency checks and reviewable source archive packaging with checksums.
 - MIT license with copyright notice and license metadata in the npm and Cargo packages.
-- Manual mode in the desktop window lets you choose the app to bridge (ChatGPT reads `.env`, Claude reads `.env.claude`) instead of editing a settings file to switch.
-
+- Manual mode in the window bridges any running Linux audio app, chosen from a list.
+- All settings are in one `config.toml`, with several bot profiles. Existing `.env` and `.env.claude` files are taken over.
 - Bot profiles choose server and voice channel by name, or by one pasted ID, and find people by name or ID, with their picture and a preview before they are added.
 - `IGNORE_UNLISTED_USERS` keeps the bot in the channel when somebody who is not listed joins. They are never forwarded.
 - App looks are edited by clicking the picture or the name, and new apps are added from a menu with a preview.
@@ -69,4 +69,4 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ## 0.3.0
 
-TypeScript/Bun rewrite of the former Node-based 0.2.0 bridge, with a Rust/GPUI desktop window, app-call routing, participant controls, direct messages and MCP tools. This version number already existed before the current release-readiness work; no release date or published tag is implied.
+TypeScript/Bun rewrite of the former Node-based 0.2.0 bridge, with a Rust/GPUI desktop window, app-call routing, participant controls, direct messages and MCP tools. It was never published.

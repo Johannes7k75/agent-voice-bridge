@@ -26,11 +26,15 @@ Ctrl+C stops terminal commands. Automatic modes wait at most five minutes for an
 
 The bridge creates its own audio devices for the call and removes them afterwards. Closing the window ends the bridge, unless **Settings → General** keeps it in the tray. The tray icon is red while the call is muted; by default a click mutes and a double click opens or closes the window. The same page starts the app at login.
 
-In the window, **Manual** mode lets you pick any currently active Linux audio app from the **App** dropdown (for example a browser, Electron app, Claude or ChatGPT) so the bridge automatically routes its PipeWire output and input streams through your virtual devices and restores them on stop. Select **None (manual audio routing)** to keep using your own routing directly. Both the active app and the resolved Discord profile remain visible while running. Choosing another entry at the top (**Claude**, **ChatGPT**, **Manual**) while connected changes nothing yet; **Restart with …** stops cleanly and starts it. The pencil beside them chooses which entries stand there and in which order, including apps of your own, which then start without the dropdown.
+**Modes.** **Claude** and **ChatGPT** follow a voice call of their desktop app and find it by themselves. **Manual** bridges any running Linux audio app that you choose from the **App** list, for example a browser. With **None (manual audio routing)** you connect the devices [yourself](#manual-browser-routing-on-linux).
 
-Open **Settings** in the top right to edit **Bot Profiles** (bot token, server ID, channel ID, consent, multiple allowed users, audio devices) and **App Mappings** (nickname and avatar overrides for Claude, ChatGPT and custom active apps) with **Cancel** / **Save** at the bottom. When only one bot profile exists, the profile switcher on the main screen stays hidden.
+**Bar.** The pencil beside the modes chooses which entries stand there and in which order. Apps of your own then start directly, without the list.
 
-From the terminal, use `bun run list-apps` to discover app IDs and `bun run app-mode -- --app <id> [--profile <id>]` to route one. The dedicated **Claude** and **ChatGPT** modes follow a desktop call automatically and already know their app.
+**Switching.** Choosing another entry during a call changes nothing yet. **Restart with …** stops the call cleanly and starts the new one. The card below shows the app and how the bot will look on Discord.
+
+**Settings.** **Bot Profiles** holds the bot token, the voice channel, the allowed users, the consent and the audio devices. **App Mappings** holds the name and picture for each app. Nothing counts before **Save**. With several bot profiles, manual mode lets you choose one.
+
+In the terminal, `bun run list-apps` shows the app IDs and `bun run app-mode -- --app <id> [--profile <id>]` bridges one.
 
 ## Muting and interrupting
 

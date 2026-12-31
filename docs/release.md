@@ -8,7 +8,7 @@ Review date: **2026-12-31**. Target: a source release for Linux, with an explici
 - [ ] Choose the public repository URL, maintainer/contact information, issue tracker and security-reporting channel; add these to package metadata and documentation.
 - [ ] Choose the release version, update `package.json`, `app/Cargo.toml`, `app/Cargo.lock`, the MCP server version and changelog together, and create the tag only after review.
 - [ ] Observe the new Linux and Windows CI jobs passing on the intended commit. Local Linux tests do not prove Windows support.
-- [ ] Complete real-call acceptance tests below for Claude/Linux and ChatGPT/Linux. The earlier README's Claude call is historical evidence only.
+- [ ] Complete real-call acceptance tests below for Claude/Linux and ChatGPT/Linux. Earlier real calls used an older state.
 - [ ] Test Windows on real hardware before calling it supported. If shipping first, label Windows experimental in the release notes.
 - [ ] Verify both languages visually, including minimum window size, mute controls, errors and device names. Confirm English on a fresh install and German with the documented variable.
 - [ ] Run dependency audits and review all findings/accepted exceptions. Repeat close to the release date.
@@ -46,7 +46,7 @@ Primary sources: [npm package registry](https://www.npmjs.com/package/opusscript
 
 ## Local review results
 
-The Linux review passed 243 Bun tests, TypeScript checking, lint with zero warnings, formatting, and 22 Rust tests. Rust Clippy passed with warnings denied. Tests cover simulated audio/Discord behavior and do not establish that a real Windows call works. English and German headless screenshots were inspected; a wrapped English speaker label was corrected. A timing-dependent audio turn-taking test flaked under parallel load in the archive smoke run; it now drives a virtual clock and passes repeatably, including under full CPU load. The archive was rebuilt and re-verified clean afterwards.
+The Linux review passed 319 Bun tests, TypeScript checking, lint with zero warnings, formatting, and 86 Rust tests. Rust Clippy passed with warnings denied. Tests cover simulated audio/Discord behavior and do not establish that a real Windows call works. English and German headless screenshots were inspected.
 
 The npm audit checked 52 packages with no known vulnerabilities; pip-audit also found no known vulnerabilities. RustSec reported no known vulnerabilities, but reported unmaintained crates. The direct `chrono` dependency was replaced with current Jiff 1.1.1. These transitive warnings remain and require upstream tracking/release acceptance:
 

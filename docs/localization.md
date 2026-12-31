@@ -20,7 +20,7 @@ For MCP, put the variable in the server's environment configuration.
 
 ## Translation coverage
 
-The app's controls, states, mode descriptions, terminal and structured-event messages, configuration errors, MCP tool descriptions, canned DM replies and local speaker announcements are translated. The language does not change JSON keys or tool names. Names, transcripts, message content, paths, third-party program errors and low-level developer diagnostics remain as received. The Linux setup helper and Windows audio helper have their own small English/German message tables.
+The app's controls, states, mode descriptions, terminal and structured-event messages, configuration errors, MCP tool descriptions, canned DM replies and local speaker announcements are translated. The language does not change JSON keys or tool names. Names, transcripts, message content, paths, third-party program errors and low-level developer diagnostics remain as received. The Windows audio helper reads the same catalog; the Linux setup helper contains its few messages itself.
 
 ## Adding or changing a message
 

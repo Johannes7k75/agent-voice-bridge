@@ -21,7 +21,16 @@ Strg+C beendet jeden Befehl sauber. Es darf immer nur eine Bridge laufen. Die au
 
 **Die beiden Modi** warten höchstens fünf Minuten auf einen eindeutigen Anruf, verbinden nur dessen Ton mit der Bridge und stellen am Ende alles wieder her. Sie enden beim Auflegen, bei jeder Änderung der Audiowege und spätestens nach zwei Stunden.
 
-**Das Fenster** startet dieselben Befehle. Wird es geschlossen oder stürzt es ab, beendet sich die Bridge und räumt auf. Unter Linux kann es stattdessen in den Tray schließen (**Einstellungen → Allgemein**), dann läuft ein Anruf weiter. Das Symbol im Tray ist rot, solange der Anruf stumm ist. Voreingestellt schaltet ein Klick stumm und ein Doppelklick öffnet oder schließt das Fenster. Dort lässt sich auch der Autostart einstellen. Wurde eine Sitzung hart abgebrochen, bietet das Fenster an, die Audioverbindungen wiederherzustellen; der nächste Anruf macht das von selbst.
+**Das Fenster** startet dieselben Befehle:
+
+- **Modi:** „Claude“ und „ChatGPT“ folgen dem Sprachanruf ihrer Desktop-App und finden ihn selbst. „Manuell“ verbindet jede laufende Linux-Audio-App, die du in der Liste **App** auswählst.
+- **Leiste:** Der Stift daneben legt fest, was dort in welcher Reihenfolge steht. Eigene Apps starten von dort direkt.
+- **Wechseln:** Wählst du während eines Anrufs etwas anderes aus, läuft er weiter. Erst **Neu starten mit …** beendet ihn sauber und startet die neue Auswahl. Die Karte darunter zeigt die App und wie der Bot in Discord aussehen wird.
+- **Einstellungen:** Unter **Profile** stehen Token, Sprachkanal, erlaubte Nutzer, Zustimmung und Audiogeräte, unter **Apps** Name und Bild je App. Erst **Speichern** übernimmt etwas. Bei mehreren Bot-Profilen lässt sich im manuellen Modus eines auswählen.
+
+Im Terminal zeigt `bun run list-apps` die App-IDs, und `bun run app-mode -- --app <id> [--profile <id>]` verbindet eine davon.
+
+Wird das Fenster geschlossen oder stürzt es ab, beendet sich die Bridge und räumt auf. Unter Linux kann es stattdessen in den Tray schließen (**Einstellungen → Allgemein**), dann läuft ein Anruf weiter. Das Symbol im Tray ist rot, solange der Anruf stumm ist. Voreingestellt schaltet ein Klick stumm und ein Doppelklick öffnet oder schließt das Fenster. Dort lässt sich auch der Autostart einstellen. Wurde eine Sitzung hart abgebrochen, bietet das Fenster an, die Audioverbindungen wiederherzustellen; der nächste Anruf macht das von selbst.
 
 ## Schutzregeln
 
@@ -39,7 +48,7 @@ Die Bridge beendet sich lieber einmal zu viel, als Ton falsch weiterzugeben:
 ### Discord-Bot
 
 1. Im [Discord Developer Portal](https://discord.com/developers/applications) je Assistent eine eigene App anlegen und unter „Bot“ den Token erzeugen. Der Token gehört nur in die Einstellungsdatei, nie in einen Chat. Bei Verdacht sofort erneuern. Niemals den Token eines Nutzerkontos verwenden.
-2. Unter „Installation“ einen Guild Install mit dem Scope `bot` und nur diesen Rechten wählen: **View Channel, Connect, Speak**. Den Link öffnen und den Bot einladen. Administratorrechte und Privileged Intents braucht er nicht.
+2. Unter „Installation“ einen Guild Install mit dem Scope `bot` und nur diesen Rechten wählen: **View Channel, Connect, Speak**. Den Link öffnen und den Bot einladen. Administratorrechte braucht er nicht. Freiwillig ist der **Server Members Intent**: Damit stehen beim Hinzufügen alle Mitglieder zur Auswahl.
 3. Einen normalen privaten Sprachkanal anlegen (keine Stage), den nur die vorgesehenen Konten und Bots sehen.
 4. In Discord unter Einstellungen → Erweitert den Entwicklermodus einschalten. Danach lassen sich Server-, Kanal- und Benutzer-IDs per Rechtsklick kopieren.
 
@@ -65,7 +74,7 @@ Die Geräte `ChatGPT_Output` und `ChatGPT_Microphone` legt die Bridge für den A
 
 ### ChatGPT im Browser unter Linux
 
-Hier ordnet man den Ton selbst zu oder wählt im Fenster unter „Manuell“ eine beliebige aktive Linux-Audio-App aus dem **App**-Dropdown (zum Beispiel Browser, Electron-Apps, Claude oder ChatGPT). Die Bridge routet deren PipeWire-Ausgabe und -Mikrofon dann automatisch über die virtuellen Geräte und stellt die Verbindungen beim Stoppen wieder her. Mit **Keine (manuelles Audio-Routing)** bleibt das eigene Routing erhalten. Sowohl die aktive App als auch das aufgelöste Discord-Profil bleiben während des Calls sichtbar. Wählst du oben während eines Calls etwas anderes aus (**Claude**, **ChatGPT**, **Manuell**), läuft der Call weiter. Erst **Neu starten mit …** beendet ihn sauber und startet den neuen Modus. Was dort in welcher Reihenfolge steht, legst du mit dem Stift daneben fest, auch eigene Apps, die dann ohne Dropdown direkt starten. Über **Einstellungen** oben rechts bearbeitest du **Bot-Profile** (Token, Server-ID, Kanal-ID, Zustimmung, mehrere erlaubte Nutzer per UI, Audiogeräte) sowie **App-Zuordnungen** (Nickname und Profilbild für Claude, ChatGPT und eigene Apps) samt **Abbrechen** und **Speichern** unten. Alles liegt gebündelt außerhalb des Repos in `$XDG_CONFIG_HOME/dot-voice-bridge/config.toml` (Rechte `0600`) – bestehende `.env`/`.env.claude`-Dateien werden beim ersten Öffnen automatisch übernommen. Solange nur ein Bot-Profil existiert, bleibt die Profilauswahl auf der Hauptseite ausgeblendet. Im Terminal listen `bun run list-apps` die App-IDs auf und `bun run app-mode -- --app <id> [--profile <id>]` startet das Routing. Die Modi „Claude“ und „ChatGPT“ folgen automatisch einem Desktop-Anruf und kennen ihre App bereits.
+Am einfachsten im Fenster „Manuell“ und in der Liste **App** den Browser wählen. Dann verbindet die Bridge den Ton selbst. Von Hand geht es mit **Keine (manuelles Audio-Routing)**:
 
 1. Einmal je Anmeldung `bash scripts/linux-audio.sh setup` ausführen. Das legt `Dot_Output` und `Dot_Microphone` an; `cleanup` entfernt sie wieder.
 2. ChatGPT in einem eigenen Browserfenster starten. In `pavucontrol` unter „Wiedergabe“ dessen Ton auf `Dot_Output` stellen und unter „Aufnahme“ dessen Mikrofon auf den Monitor von `Dot_Microphone`. Standardgeräte nicht ändern.
@@ -186,6 +195,7 @@ src/
   mcp/              dasselbe und der Sprachanruf als Werkzeuge für Claude
   reporting/        Meldungen für Terminal und Fenster
   config/           Einstellungen lesen und prüfen
+locales/            deutsche Übersetzungen
 skills/             Anleitung für Claude, wird vom MCP-Server mitgeschickt
 app/                das Fenster (Rust mit GPUI)
 scripts/            Audiogeräte unter Linux, Audiohelfer für Windows
@@ -206,7 +216,7 @@ cargo test --manifest-path app/Cargo.toml           # Tests des Fensters
 
 Typprüfung, Lint und Formatierung sind in Bun eingebaut (`bun check`, `bun lint`, `bun fmt`). Deshalb dürfen Skripte in `package.json` nicht so heißen, sie würden die eingebauten Befehle verdecken.
 
-Das Bild oben entsteht ohne sichtbares Fenster mit `cargo run --example screenshot -- ORDNER` im Ordner `app`.
+Die Bilder des Fensters entstehen, ohne es zu öffnen, mit `cargo run --example screenshot -- ORDNER` im Ordner `app`.
 
 ## Stand
 

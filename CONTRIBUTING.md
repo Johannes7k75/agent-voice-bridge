@@ -6,7 +6,7 @@ Use English for code, identifiers, documentation and review notes. German user-f
 
 Install Bun 1.5 or later, then `bun install --frozen-lockfile`. Bun provides the type checker, linter and formatter; do not shadow `check`, `lint` or `fmt` with package scripts. Test fixtures use fake Discord services and never need a real token. Do not place real settings in tests.
 
-For the GUI, install current stable Rust. This review used Rust 1.100.1; older compiler compatibility has not been established. On Ubuntu, install native build dependencies before building:
+For the GUI, install current stable Rust. It was last built with Rust 1.100.1; older versions are untested. On Ubuntu, install native build dependencies before building:
 
 ```bash
 sudo apt-get install build-essential pkg-config clang libssl-dev libfontconfig-dev \

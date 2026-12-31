@@ -13,7 +13,7 @@ Each bot has a profile, `[profiles.<id>]`. `default_profile` at the top of the f
 | Allowed users                   | `users` (`id`, `name`, `disabled`)  |                |
 | DM tasks (may give Claude work) | `may_assign_work` of a user         | `false`        |
 | If others join                  | `ignore_unlisted_users`             | `false`: leave |
-| All participants consented      | `consent_confirmed`                 | `false`        |
+| Everyone on this list agreed    | `consent_confirmed`                 | `false`        |
 | Sound system                    | `audio_backend`                     | `pipewire`     |
 | Devices                         | `capture_device`, `playback_device` | automatic      |
 | Interrupt from                  | `barge_in_rms`, 35 to 10000         | `35`           |
