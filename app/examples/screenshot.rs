@@ -30,6 +30,7 @@ mod screenshot {
     use std::path::PathBuf;
     use std::rc::Rc;
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     type OpenedWindow = (AnyWindowHandle, Entity<BridgeWindow>);
 
@@ -64,6 +65,20 @@ mod screenshot {
         session.start();
         for line in CONNECTED {
             session.apply(Update::Event(event(line)));
+        }
+        let speaker = |name: &str| Voice {
+            name: name.into(),
+            level: 0.5,
+            speaking: true,
+            muted: false,
+        };
+        let start = Instant::now();
+        for second in 0..12 {
+            let name = ["Anna", "Assistent", "Ben"][second as usize / 4];
+            let time = format!("14:03:{second:02}");
+            session
+                .turns
+                .observe(&[speaker(name)], start + Duration::from_secs(second), &time);
         }
         session
     }

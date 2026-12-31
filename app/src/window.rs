@@ -7,6 +7,7 @@ use crate::locations;
 use crate::mode::Mode;
 use crate::remote;
 use crate::session::{Entry, Session, Status};
+use crate::turns::Turn;
 use anyhow::Result;
 
 use async_channel::Receiver;
@@ -25,6 +26,8 @@ use gpui_kit::{
 
 use std::time::{Duration, Instant};
 
+/// So many of the latest turns are shown.
+const SHOWN_TURNS: usize = 6;
 /// A shorter press switches, a longer one only mutes while it lasts.
 const HOLD: Duration = Duration::from_millis(400);
 
@@ -236,6 +239,7 @@ impl Render for BridgeWindow {
                     .min_h_0()
                     .gap_5()
                     .child(self.render_voices(cx))
+                    .child(self.render_turns(cx))
                     .child(self.render_history(cx))
                     .overflow_y_scrollbar(),
             )
@@ -414,6 +418,18 @@ impl BridgeWindow {
     }
 
     /// The newest entry comes first, so that it is visible without scrolling.
+    fn render_turns(&self, cx: &App) -> impl IntoElement {
+        let turns: Vec<_> = self.session.turns.latest().take(SHOWN_TURNS).collect();
+        section("Zuletzt gesprochen", cx).child(if turns.is_empty() {
+            hint("Noch niemand hat gesprochen.", cx)
+        } else {
+            v_flex()
+                .gap_1p5()
+                .children(turns.into_iter().map(|turn| turn_row(turn, cx)))
+                .into_any_element()
+        })
+    }
+
     fn render_history(&self, cx: &App) -> impl IntoElement {
         let history = &self.session.history;
         section("Verlauf", cx).child(if history.is_empty() {
@@ -512,6 +528,20 @@ fn voice_row(
                 .text_color(color)
                 .child(state),
         )
+}
+
+fn turn_row(turn: &Turn, cx: &App) -> impl IntoElement {
+    let muted = cx.theme().muted_foreground;
+    let seconds = turn.duration().as_secs_f32().round() as u64;
+    h_flex()
+        .gap_3()
+        .child(div().flex_none().text_color(muted).child(turn.time.clone()))
+        .child(div().flex_1().min_w_0().truncate().child(turn.name.clone()))
+        .child(div().flex_none().text_color(muted).child(format!(
+            "{}:{:02} min",
+            seconds / 60,
+            seconds % 60
+        )))
 }
 
 fn history_row(entry: &Entry, cx: &App) -> impl IntoElement {

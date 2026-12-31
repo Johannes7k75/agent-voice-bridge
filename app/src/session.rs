@@ -2,6 +2,7 @@
 
 use crate::bridge_event::{BridgeEvent, Check, Level, Phase, Voice};
 use crate::bridge_process::Update;
+use crate::turns::Turns;
 use chrono::Local;
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -39,6 +40,8 @@ pub struct Session {
     /// The assistant first, then everybody in the voice channel.
     pub voices: Vec<Voice>,
     pub history: VecDeque<Entry>,
+    /// Who spoke when.
+    pub turns: Turns,
     /// An error was reported during this run.
     failed: bool,
 }
@@ -53,6 +56,7 @@ impl Default for Session {
             muted: false,
             voices: Vec::new(),
             history: VecDeque::new(),
+            turns: Turns::default(),
             failed: false,
         }
     }
@@ -62,9 +66,11 @@ impl Session {
     /// A new run. The history of earlier runs stays readable.
     pub fn start(&mut self) {
         let history = std::mem::take(&mut self.history);
+        let turns = std::mem::take(&mut self.turns);
         *self = Self {
             status: Status::Running(Phase::Starting),
             history,
+            turns,
             ..Self::default()
         };
     }
@@ -108,6 +114,8 @@ impl Session {
             } => {
                 self.voices = vec![assistant];
                 self.voices.extend(participants);
+                let time = Local::now().format("%H:%M:%S").to_string();
+                self.turns.observe(&self.voices, Instant::now(), &time);
             }
             BridgeEvent::Muted { muted } => {
                 self.muted = muted;
