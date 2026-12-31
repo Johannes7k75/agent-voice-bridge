@@ -3,6 +3,8 @@ import { AudioGraph, type PipeWireObject } from '../../src/pipewire/audio-graph.
 const type = (name: string) => `PipeWire:Interface:${name}`;
 
 export interface NodeOptions {
+  /** Any further properties. */
+  more?: Record<string, unknown>;
   mediaClass?: string;
   mediaName?: string;
   /** Program behind the stream. */
@@ -28,9 +30,19 @@ export function node(id: number, name: string, options: NodeOptions = {}): PipeW
         'client.id': options.clientId,
         'node.group': options.group,
         'object.serial': 1000 + id,
+        ...options.more,
       },
     },
   };
+}
+
+/** The meter in the audio settings of KDE Plasma, as pw-dump describes it. */
+export function plasmaMeter(id: number, more: Record<string, unknown> = {}): PipeWireObject {
+  return node(id, 'System Settings', {
+    mediaClass: 'Stream/Input/Audio',
+    mediaName: 'PlasmaPA-VolumeMeter',
+    more: { 'resample.peaks': true, 'node.rate': '1/25', ...more },
+  });
 }
 
 export function sink(id: number, name: string): PipeWireObject {

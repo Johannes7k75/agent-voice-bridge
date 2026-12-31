@@ -10,6 +10,7 @@ const write = (text: string) => appendFileSync(protocolFile, `${text}\n`);
 await runCommand(
   { title: 'Test', events: flags.includes('--events') },
   async ({ report, signal }) => {
+    if (flags.includes('--linger')) setTimeout(() => {}, 30_000);
     if (flags.includes('--fail')) throw new Error('kaputt');
     const ticker = setInterval(
       () => report({ type: 'message', level: 'info', text: 'Lebenszeichen' }),

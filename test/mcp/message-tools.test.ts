@@ -77,11 +77,11 @@ test('a status answers its message, but never people who may not give work', asy
   const done = { messageId: '1', status: 'done', text: 'Alles grün.' };
   expect(content(await mcp.callTool('send_status', done))).toEqual({
     to: 'Anna',
-    content: 'Fertig. Alles grün.',
+    content: 'Done. Alles grün.',
   });
   const refused = await mcp.callTool('send_status', { messageId: '2', status: 'started' });
   expect(refused.isError).toBe(true);
-  expect(text(refused)).toContain('Ben steht nicht in DM_TASK_USER_IDS');
+  expect(text(refused)).toContain('Ben may not assign work');
   expect(mcp.discord.sent).toHaveLength(1);
 });
 
@@ -94,10 +94,10 @@ test('a message of its own reaches only the same people', async () => {
   ]);
 
   const wrong = [
-    [{ to: 'Ben', text: 'Hi' }, 'DM_TASK_USER_IDS'],
-    [{ to: 'Clara', text: 'Hi' }, 'Clara ist nicht bekannt'],
-    [{ to: 'Anna', text: '  ' }, 'braucht einen Text'],
-    [{ to: 'Anna', text: 'x'.repeat(2001) }, 'zu lang'],
+    [{ to: 'Ben', text: 'Hi' }, 'may not assign work'],
+    [{ to: 'Clara', text: 'Hi' }, 'Clara is unknown'],
+    [{ to: 'Anna', text: '  ' }, 'needs text'],
+    [{ to: 'Anna', text: 'x'.repeat(2001) }, 'too long'],
   ] as const;
   for (const [args, reason] of wrong) {
     const result = await mcp.callTool('send_message', args);

@@ -5,6 +5,9 @@ import { TerminalReporter } from '../reporting/terminal-reporter.ts';
 import { errorMessage } from '../shared/errors.ts';
 import { type MuteRequest, readMuteRequests } from '../shared/mute-request.ts';
 
+/** Enough for the last output and for the bot to leave. The modes kill a bridge after 2 seconds. */
+const LINGER_MS = 1000;
+
 export interface CommandContext {
   report: Report;
   /** Aborted when the user presses Ctrl+C, closes the terminal or stops the window. */
@@ -52,6 +55,8 @@ export async function runCommand(
     report({ type: 'message', level: 'error', text: errorMessage(error) });
     process.exitCode = 1;
   }
+  // The cleanup is complete. A forgotten timer or request must not keep the window waiting.
+  setTimeout(() => process.exit(), LINGER_MS).unref();
 }
 
 function createReport(title: string, events: boolean): Report {

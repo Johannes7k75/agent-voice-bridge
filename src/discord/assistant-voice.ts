@@ -20,9 +20,11 @@ const MAX_BUFFERED_BYTES = FRAME_BYTES * 8;
 export class AssistantVoice {
   readonly player: AudioPlayer;
   readonly #floor: SpeechFloor;
-  readonly #gate: AssistantGate;
+  readonly #threshold: number;
+  #gate: AssistantGate;
   readonly #onFrameSent: () => void;
   #stream: Readable | null = null;
+  #muted = false;
 
   constructor(options: {
     floor: SpeechFloor;
@@ -31,7 +33,8 @@ export class AssistantVoice {
     onFailure: () => void;
   }) {
     this.#floor = options.floor;
-    this.#gate = new AssistantGate({ threshold: options.threshold });
+    this.#threshold = options.threshold;
+    this.#gate = this.#newGate();
     this.#onFrameSent = options.onFrameSent;
     this.player = createAudioPlayer({ behaviors: { noSubscriber: NoSubscriberBehavior.Pause } });
     this.player.on('error', options.onFailure);
@@ -43,8 +46,27 @@ export class AssistantVoice {
     });
   }
 
+  get isMuted(): boolean {
+    return this.#muted;
+  }
+
+  /** Muted, it falls silent at once. What it says meanwhile is thrown away, not sent later. */
+  mute(muted: boolean): void {
+    if (muted === this.#muted) return;
+    this.#muted = muted;
+    this.#gate = this.#newGate();
+    if (!muted) return;
+    this.#floor.clear();
+    const stream = this.#stream;
+    this.#stream = null;
+    // The player skips what is left and adds its usual silence.
+    this.player.stop();
+    stream?.push(null);
+  }
+
   /** Called every 20 ms with the next recorded frame. */
   tick(recorded: Buffer): void {
+    if (this.#muted) return;
     this.#floor.assistantSpoke(this.#gate.next(recorded).frames);
     const decision = this.#floor.next();
     switch (decision.action) {
@@ -70,6 +92,10 @@ export class AssistantVoice {
     this.#stream = null;
     this.player.stop(true);
     stream?.destroy();
+  }
+
+  #newGate(): AssistantGate {
+    return new AssistantGate({ threshold: this.#threshold });
   }
 
   #startStream(frames: Buffer[]): void {

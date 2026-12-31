@@ -37,3 +37,21 @@ test('a failing program is named', async () => {
   };
   await expect(transcribe(file, { download, run })).rejects.toThrow('ffmpeg');
 });
+
+test('the download limit uses actual bytes, not just attachment metadata', async () => {
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(13e6));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const download = async () => new Response(body);
+  const run = async () => {
+    throw new Error('must not transcribe an oversized download');
+  };
+  await expect(transcribe(file, { download, run })).rejects.toThrow('25 MB');
+  expect(cancelled).toBe(true);
+});

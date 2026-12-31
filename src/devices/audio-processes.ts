@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { type ChildProcess, type ChildProcessByStdio, spawn } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
@@ -44,8 +45,8 @@ export class AudioProcesses {
 
   #watch(child: ChildProcess, program: string): void {
     this.#children.push(child);
-    child.on('error', () => this.fail(`Audioprozess konnte nicht gestartet werden: ${program}`));
-    child.on('exit', (code) => this.fail(`Audioprozess beendet (${code ?? 'Signal'}): ${program}`));
+    child.on('error', () => this.fail(t`Audio process could not be started: ${program}`));
+    child.on('exit', (code) => this.fail(t`Audio process ended (${code ?? 'signal'}): ${program}`));
     child.stderr?.on('data', (output: Buffer) =>
       process.stderr.write(`[Audio] ${output.toString()}`),
     );

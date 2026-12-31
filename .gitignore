@@ -4,10 +4,13 @@ __pycache__/
 *.pyc
 *.log
 
-# Zugangsdaten und Lesestand bleiben lokal.
+# Credentials and read state stay local.
 .env*
 !.env*.example
 .dm-state.json*
 
-# Rust-Fenster
+config.toml
+
+# Rust desktop app
 app/target/
+dist/

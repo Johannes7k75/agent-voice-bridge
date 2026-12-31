@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { runProgram } from '../shared/programs.ts';
 import type { AudioDevices, FailureHandler } from './audio-devices.ts';
@@ -12,9 +13,9 @@ const FORMAT = [
 const CHECK_TIMEOUT_MS = 2000;
 
 const MESSAGES = {
-  unconfirmed: 'Virtuelle Audio-Zuordnung konnte nicht sicher bestätigt werden.',
-  changed: 'Audio-Routing wurde umgeleitet; Bridge zur Sicherheit gestoppt.',
-  uncheckable: 'Audio-Routing nicht mehr überprüfbar; Bridge gestoppt.',
+  unconfirmed: t`Virtual audio routing could not be verified.`,
+  changed: t`Audio routing was redirected; bridge stopped for safety.`,
+  uncheckable: t`Audio routing can no longer be verified; bridge stopped.`,
 };
 
 interface PulseObject {
@@ -103,7 +104,7 @@ class StreamPlacement {
       listPulse(this.#kind.devices),
     ]);
     const device = devices.find(({ name }) => name === this.#deviceName);
-    if (!device) throw new Error(`Zielgerät fehlt: ${this.#deviceName}`);
+    if (!device) throw new Error(t`Target device missing: ${this.#deviceName}`);
     const stream = streams.find(
       ({ properties }) =>
         String(properties?.['application.process.id']) === String(this.#processId),

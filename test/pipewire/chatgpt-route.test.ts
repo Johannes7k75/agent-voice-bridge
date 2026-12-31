@@ -5,9 +5,11 @@ import {
   isChatGptRouteIntact,
   planChatGptRoute,
 } from '../../src/pipewire/chatgpt-route.ts';
+import { appSinks } from '../../src/pipewire/bridge-sinks.ts';
 import type { AppCall } from '../../src/pipewire/route-plan.ts';
 import { graphOf, link, node, sink, stereoPorts } from '../support/pipewire.ts';
 
+const SINKS = appSinks('chatgpt');
 const voice = node(1, 'ChatGPT', {
   mediaClass: 'Stream/Output/Audio',
   mediaName: 'pipetron Playback',
@@ -23,8 +25,8 @@ const microphone = (state: 'running' | 'idle' = 'running') =>
     state,
   });
 const devices = [
-  sink(3, 'dot_bridge_out'),
-  sink(4, 'dot_bridge_in'),
+  sink(3, 'chatgpt_bridge_out'),
+  sink(4, 'chatgpt_bridge_in'),
   sink(5, 'Speakers'),
   node(6, 'Microphone', { mediaClass: 'Audio/Source' }),
 ];
@@ -57,32 +59,32 @@ test('only one clear, active call counts, and a plain recording is not enough', 
 });
 
 test('exactly four connections are replaced, and changes or the end of the call are noticed', () => {
-  const plan = planChatGptRoute(usual, call);
+  const plan = planChatGptRoute(usual, call, SINKS);
   expect(plan.originals).toHaveLength(4);
   expect(plan.missing).toHaveLength(4);
-  expect(isChatGptRouteIntact(bridged, call, plan)).toBe(true);
-  expect(isChatGptRouteIntact(usual, call, plan)).toBe(false);
+  expect(isChatGptRouteIntact(bridged, call, plan, SINKS)).toBe(true);
+  expect(isChatGptRouteIntact(usual, call, plan, SINKS)).toBe(false);
 
   const withoutMicrophone = nodes.filter(({ id }) => id !== 2);
   const ended = graphOf(withoutMicrophone, ports, bridgeLinks);
-  expect(isChatGptRouteIntact(ended, call, plan)).toBe(false);
+  expect(isChatGptRouteIntact(ended, call, plan, SINKS)).toBe(false);
 });
 
 test('somebody sharing the audio prevents the start and stops a running bridge', () => {
-  const plan = planChatGptRoute(usual, call);
+  const plan = planChatGptRoute(usual, call, SINKS);
   const sharing = [sink(7, 'nativecast-mixer'), link(1, 7, 10, 91)];
-  expect(() => planChatGptRoute(graphOf(nodes, ports, usualLinks, sharing), call)).toThrow(
-    'Audiofreigabe',
+  expect(() => planChatGptRoute(graphOf(nodes, ports, usualLinks, sharing), call, SINKS)).toThrow(
+    'Audio sharing',
   );
   const tapped = graphOf(nodes, ports, bridgeLinks, sharing);
-  expect(isChatGptRouteIntact(tapped, call, plan)).toBe(false);
+  expect(isChatGptRouteIntact(tapped, call, plan, SINKS)).toBe(false);
 });
 
 test('a level meter may listen', () => {
-  const plan = planChatGptRoute(usual, call);
+  const plan = planChatGptRoute(usual, call, SINKS);
   const meter = node(8, 'PulseAudio Volume Control', { mediaClass: 'Stream/Input/Audio' });
   const measured = graphOf(nodes, ports, bridgeLinks, [meter, link(1, 8, 10, 92)]);
-  expect(isChatGptRouteIntact(measured, call, plan)).toBe(true);
+  expect(isChatGptRouteIntact(measured, call, plan, SINKS)).toBe(true);
 });
 
 /** A stream of the app and the copy of it that pipetron plays. */
@@ -109,19 +111,19 @@ test('the copy of a paused stream does not hide the call', () => {
 });
 
 test('another sound of the app does not end the call, a new microphone does', () => {
-  const plan = planChatGptRoute(usual, call);
+  const plan = planChatGptRoute(usual, call, SINKS);
   const withSound = graphOf(nodes, ports, bridgeLinks, mirrored(30, 'running'));
-  expect(isChatGptRouteIntact(withSound, call, plan)).toBe(true);
-  expect(isChatGptRouteIntact(withSound, { ...call, inputSerial: 9 }, plan)).toBe(false);
+  expect(isChatGptRouteIntact(withSound, call, plan, SINKS)).toBe(true);
+  expect(isChatGptRouteIntact(withSound, { ...call, inputSerial: 9 }, plan, SINKS)).toBe(false);
 });
 
 test('it says what is missing for a call', () => {
   const explain = (...parts: Parameters<typeof graphOf>) =>
     explainMissingChatGptCall(graphOf(...parts));
   expect(explain([])).toBeNull();
-  expect(explain(mirrored(30, 'running'))).toContain('kein Mikrofon');
-  expect(explain([microphone()], mirrored(30, 'idle'))).toContain('keinen Ton');
+  expect(explain(mirrored(30, 'running'))).toContain('not using a microphone');
+  expect(explain([microphone()], mirrored(30, 'idle'))).toContain('not playing audio');
   expect(explain([microphone()], mirrored(30, 'running'), mirrored(40, 'running'))).toContain(
-    'mehrere Audiospuren',
+    'multiple audio streams',
   );
 });

@@ -55,7 +55,7 @@ test('the player goes idle once the speech has ended', async () => {
 test('a pause between sentences and interjections stay within one stream', async () => {
   const player = createPlayer();
   const floor = new SpeechFloor({ turnMs: 400 });
-  const clock = new FrameClock();
+  const clock = new FrameClock(0);
   let source: Readable | null = null;
   let starts = 0;
   let idles = 0;
@@ -66,10 +66,10 @@ test('a pause between sentences and interjections stay within one stream', async
     if (source) lostStreams++;
   });
 
-  const tick = (index: number) => {
-    if (index % 10 === 0) floor.participantSpoke();
-    if (index < 30 || (index >= 45 && index < 75)) floor.assistantSpoke([tone()]);
-    const decision = floor.next();
+  const tick = (index: number, now: number) => {
+    if (index % 10 === 0) floor.participantSpoke(now);
+    if (index < 30 || (index >= 45 && index < 75)) floor.assistantSpoke([tone()], now);
+    const decision = floor.next(now);
     if (decision.action === 'start') {
       starts++;
       source = new Readable({ read() {} });
@@ -82,9 +82,14 @@ test('a pause between sentences and interjections stay within one stream', async
       source = null;
     }
   };
-  for (let index = 1; index <= 140;) {
-    for (let due = clock.framesDue(); due > 0; due--) tick(index++);
-    await Bun.sleep(10);
+  // Drive the floor and the frame clock from a virtual clock so the turn-taking decisions do not
+  // depend on wall-clock timing, which drifts under load (e.g. on CI) and used to flake this test.
+  let index = 1;
+  for (let now = 0; index <= 140; now += 10) {
+    for (let due = clock.framesDue(now); due > 0; due--) tick(index++, now);
   }
+  // The player still consumes the buffered audio in real time; wait for it to finish. The generous
+  // timeout keeps this stable on slow or busy machines (CI), where playback stretches.
+  await entersState(player, AudioPlayerStatus.Idle, 15000);
   expect({ starts, idles, lostStreams }).toEqual({ starts: 1, idles: 1, lostStreams: 0 });
-});
+}, 20000);

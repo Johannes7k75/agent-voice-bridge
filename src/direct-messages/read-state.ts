@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { sleep } from '../shared/sleep.ts';
 
@@ -71,9 +72,7 @@ export class ReadStateFile {
         continue;
       }
       if (Date.now() > deadline) {
-        throw new Error(
-          'Eine andere Sitzung liest gerade Direktnachrichten und wird nicht fertig.',
-        );
+        throw new Error(t`Another session is reading direct messages and has not finished.`);
       }
       await sleep(LOCK_RETRY_MS);
     }
@@ -103,7 +102,7 @@ export class ReadStateFile {
 
 /** Discord ids are numbers in the order of time, but too large for `number`. */
 export function compareIds(a: string, b: string): number {
-  return BigInt(a) < BigInt(b) ? -1 : 1;
+  return BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0;
 }
 
 function readIfExists(path: string): string | null {

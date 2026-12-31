@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { styleText } from 'node:util';
 import type { BridgeEvent, MessageLevel, Phase, Report, Statistics, Voice } from './events.ts';
 
@@ -46,7 +47,7 @@ export class TerminalReporter {
   }
 
   printTitle(): void {
-    this.#printLine(`\n  ${this.#paint('bold', 'Dot Voice Bridge')} · ${this.#title}\n`);
+    this.#printLine(`\n  ${this.#paint('bold', 'Agent Voice Bridge')} · ${this.#title}\n`);
   }
 
   readonly report: Report = (event) => this.#show(event);
@@ -61,11 +62,13 @@ export class TerminalReporter {
       case 'message':
         return this.#printEntry(MESSAGES[event.level], event.text);
       case 'speaker':
-        return this.#printEntry({ symbol: '♪', style: 'cyan' }, `${event.name} spricht`);
+        return this.#printEntry({ symbol: '♪', style: 'cyan' }, t`${event.name} is speaking`);
       case 'muted':
         return this.#printEntry(
           { symbol: event.muted ? '■' : '♪', style: 'cyan' },
-          event.muted ? 'Stumm: Der Assistent hört nichts.' : 'Der Assistent hört wieder zu.',
+          event.muted
+            ? t`Muted: the assistant cannot hear anyone.`
+            : t`The assistant is listening again.`,
         );
       case 'voices':
         return this.#updateLiveLine([event.assistant, ...event.participants]);
@@ -81,11 +84,11 @@ export class TerminalReporter {
   #printStatistics(statistics: Statistics): void {
     const { framesToDiscord, framesToAssistant, droppedCapture, skippedPlayback } = statistics;
     this.#printLine(
-      `  · 10 s: Assistent→Discord ${framesToDiscord}, Discord→Assistent ${framesToAssistant}, ` +
-        `verworfen ${droppedCapture + skippedPlayback}, beim Warten ${statistics.droppedWaiting}`,
+      t`  · 10 s: Assistant→Discord ${framesToDiscord}, Discord→Assistant ${framesToAssistant}, ` +
+        t`dropped ${droppedCapture + skippedPlayback}, while waiting ${statistics.droppedWaiting}`,
     );
     for (const { name, decoded, forwarded, errors } of statistics.participants) {
-      this.#printLine(`    ${name}: empfangen ${decoded}, Sprache ${forwarded}, Fehler ${errors}`);
+      this.#printLine(t`    ${name}: received ${decoded}, speech ${forwarded}, errors ${errors}`);
     }
   }
 

@@ -5,6 +5,7 @@ test.each([
   'bun /home/x/dot-voice-bridge-bun/src/commands/bridge.ts',
   '/home/x/.bun/bin/bun /home/x/src/commands/bridge.ts --assistant claude',
   'bun src/commands/claude-mode.ts --events',
+  'bun src/commands/app-mode.ts --events --assistant chatgpt --app antigravity',
   'bun run src/commands/discord-mode.ts',
   'bun --smol src/commands/bridge.ts',
   'node src/bridge.mjs',

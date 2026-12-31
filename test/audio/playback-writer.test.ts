@@ -1,34 +1,42 @@
-import { afterEach, expect, test } from 'bun:test';
-import { type ChildProcess, spawn } from 'node:child_process';
+import { expect, test } from 'bun:test';
+import { Writable } from 'node:stream';
 import { PlaybackWriter } from '../../src/audio/playback-writer.ts';
-import { sleep } from '../../src/shared/sleep.ts';
 import { tone } from '../support/pcm.ts';
 
-let child: ChildProcess | undefined;
-afterEach(() => child?.kill());
-
-const FRAMES = 300;
-
-/** Writes much faster than in real time into a real child process. */
-async function writeTo(program: string, args: string[]): Promise<PlaybackWriter> {
-  const process = spawn(program, args, { stdio: ['pipe', 'ignore', 'ignore'] });
-  child = process;
-  process.stdin.on('error', () => {});
-  const writer = new PlaybackWriter(process.stdin);
-  for (let index = 0; index < FRAMES; index++) {
-    writer.write(tone());
-    await sleep(1);
-  }
-  return writer;
-}
-
-test('a program that stopped reading gets no growing backlog', async () => {
-  const writer = await writeTo('sleep', ['30']);
-  // About one second fits into the pipe itself, everything after that must be skipped.
-  expect(writer.skipped).toBeGreaterThan(FRAMES / 2);
+test('a stalled playback discards new frames and resumes when writes finish', async () => {
+  const pending: (() => void)[] = [];
+  const output = new Writable({
+    write(_chunk, _encoding, done) {
+      pending.push(done);
+    },
+  });
+  const writer = new PlaybackWriter(output);
+  for (let frame = 0; frame < 300; frame++) writer.write(tone());
+  expect(writer.skipped).toBe(297);
+  while (pending.length) pending.shift()!();
+  await Bun.sleep(0);
+  writer.write(tone());
+  expect(writer.skipped).toBe(297);
+  expect(pending).toHaveLength(1);
+  pending.shift()!();
+  output.end();
 });
 
-test('a program that keeps up gets every frame', async () => {
-  const writer = await writeTo('cat', []);
+test('playback that keeps up receives every frame in order', async () => {
+  const heard: Buffer[] = [];
+  const output = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      heard.push(chunk);
+      done();
+    },
+  });
+  const writer = new PlaybackWriter(output);
+  const frames = Array.from({ length: 10 }, (_, index) => tone(100 + index));
+  for (const frame of frames) {
+    writer.write(frame);
+    await Bun.sleep(0);
+  }
   expect(writer.skipped).toBe(0);
+  expect(heard).toEqual(frames);
+  output.end();
 });

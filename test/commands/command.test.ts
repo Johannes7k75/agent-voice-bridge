@@ -31,7 +31,7 @@ function launch(...flags: string[]) {
   child = started;
   return {
     process: started,
-    exited: once(started, 'exit') as Promise<[code: number | null, signal: string | null]>,
+    exited: once(started, 'close') as Promise<[code: number | null, signal: string | null]>,
     protocolFile,
     protocol: () => readFileSync(protocolFile, 'utf8'),
   };
@@ -39,14 +39,17 @@ function launch(...flags: string[]) {
 
 const COMPLETE = 'running\ncleaned up\n';
 
-test.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)('%s cleans up completely', async (signal) => {
-  const command = await start();
-  command.process.kill(signal);
-  await sleep(50);
-  command.process.kill(signal); // Impatient users press Ctrl+C twice.
-  expect(await command.exited).toEqual([0, null]);
-  expect(command.protocol()).toBe(COMPLETE);
-});
+test.skipIf(process.platform === 'win32').each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+  '%s cleans up completely',
+  async (signal) => {
+    const command = await start();
+    command.process.kill(signal);
+    await sleep(50);
+    command.process.kill(signal); // Impatient users press Ctrl+C twice.
+    expect(await command.exited).toEqual([0, null]);
+    expect(command.protocol()).toBe(COMPLETE);
+  },
+);
 
 test('the window stops the command by closing its input', async () => {
   const command = await start('--events');
@@ -69,6 +72,15 @@ test('a finished command ends although the window still holds its input', async 
   expect(finished.protocol()).toBe(COMPLETE);
 });
 
+test('something forgotten does not keep a finished command running', async () => {
+  const before = performance.now();
+  expect(await launch('--events', '--fail', '--linger').exited).toEqual([1, null]);
+  const finished = await start('--events', '--finish', '--linger');
+  expect(await finished.exited).toEqual([0, null]);
+  expect(finished.protocol()).toBe(COMPLETE);
+  expect(performance.now() - before).toBeLessThan(4500);
+});
+
 test('a crashed window or closed terminal does not prevent the cleanup', async () => {
   const command = await start('--events');
   command.process.stdout.destroy();
@@ -79,11 +91,14 @@ test('a crashed window or closed terminal does not prevent the cleanup', async (
   expect(command.protocol()).toBe(COMPLETE);
 });
 
-test('without --events a closed input means nothing, as in a service', async () => {
-  const command = await start();
-  command.process.stdin.end();
-  await sleep(150);
-  expect(command.protocol()).toBe('running\n');
-  command.process.kill('SIGTERM');
-  await command.exited;
-});
+test.skipIf(process.platform === 'win32')(
+  'without --events a closed input means nothing, as in a service',
+  async () => {
+    const command = await start();
+    command.process.stdin.end();
+    await sleep(150);
+    expect(command.protocol()).toBe('running\n');
+    command.process.kill('SIGTERM');
+    await command.exited;
+  },
+);

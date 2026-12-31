@@ -1,18 +1,27 @@
 """PortAudio helper. Binary PCM only on stdout/stdin. No recordings or network."""
 import argparse
+import json
+import os
 import sys
+from pathlib import Path
 import sounddevice as sd
 
 RATE, CHANNELS, BLOCK = 48000, 2, 960
 FRAME_BYTES = BLOCK * CHANNELS * 2
 
+LANGUAGE = os.environ.get('AGENT_VOICE_BRIDGE_LANGUAGE', '').strip().lower().replace('_', '-').split('-')[0]
+GERMAN = json.loads((Path(__file__).resolve().parents[1] / 'locales/de.json').read_text(encoding='utf-8'))
+
+def translate(text):
+    return GERMAN.get(text, text) if LANGUAGE == 'de' else text
+
 def select_device(selector, direction):
     if not selector.isdecimal():
-        raise ValueError('Use the explicit numeric audio-device ID from the device list.')
+        raise ValueError(translate('Use the explicit numeric audio-device ID from the device list.'))
     index = int(selector)
     device = sd.query_devices(index)
     if device[f'max_{direction}_channels'] < CHANNELS:
-        raise ValueError('Selected device does not offer two channels.')
+        raise ValueError(translate('Selected device does not offer two channels.'))
     return index
 
 def capture(index):
@@ -20,7 +29,7 @@ def capture(index):
         while True:
             data, overflow = stream.read(BLOCK)
             if overflow:
-                print('Capture overflow', file=sys.stderr)
+                print(translate('Capture overflow'), file=sys.stderr)
             sys.stdout.buffer.write(data)
             sys.stdout.buffer.flush()
 
@@ -50,5 +59,5 @@ if __name__ == '__main__':
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     except Exception as exc:
-        print(f'Audio error: {exc}', file=sys.stderr)
+        print(f'{translate("Audio error")}: {exc}', file=sys.stderr)
         sys.exit(1)

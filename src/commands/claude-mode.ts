@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 // Accompanies one voice call of Claude Desktop and connects it with Discord.
 // With --probe it only shows which audio streams Claude Desktop has.
 import { parseArgs } from 'node:util';
@@ -16,10 +17,11 @@ const { values } = parseArgs({
   options: {
     probe: { type: 'boolean', default: false },
     events: { type: 'boolean', default: false },
+    profile: { type: 'string' },
   },
 });
 
-await runCommand({ title: 'Claude-Modus', events: values.events }, async (context) => {
+await runCommand({ title: t`Claude mode`, events: values.events }, async (context) => {
   assertLinux();
   await (values.probe ? probe(context) : accompanyCall(context));
   return 0;
@@ -33,11 +35,12 @@ async function probe({ report }: CommandContext): Promise<void> {
 
 async function accompanyCall(context: CommandContext): Promise<void> {
   const { report } = context;
-  assertClaudeModePossible(loadBridgeConfig('claude'));
-  report({ type: 'check', check: 'consent', text: 'Zustimmung aller Teilnehmer bestätigt' });
+  const profileId = values.profile?.trim() || undefined;
+  const sinks = assertClaudeModePossible(loadBridgeConfig('claude', undefined, profileId));
+  report({ type: 'check', check: 'consent', text: t`Consent confirmed by all participants` });
   try {
-    await runCallMode(createClaudeMode(), context);
+    await runCallMode(createClaudeMode(sinks, profileId), context);
   } finally {
-    report({ type: 'phase', phase: 'stopped', text: 'Claude-Modus aus.' });
+    report({ type: 'phase', phase: 'stopped', text: t`Claude mode stopped.` });
   }
 }

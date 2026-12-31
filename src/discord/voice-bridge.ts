@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { type VoiceConnection, VoiceConnectionStatus } from '@discordjs/voice';
 import { ChannelType, Client, Events, GatewayIntentBits, type VoiceChannel } from 'discord.js';
 import { AnnouncingMixer } from '../audio/announcing-mixer.ts';
@@ -22,6 +23,7 @@ import type { MuteRequest } from '../shared/mute-request.ts';
 import { AssistantVoice } from './assistant-voice.ts';
 import { ParticipantGuard } from './participant-guard.ts';
 import { ParticipantListener } from './participant-listener.ts';
+import type { BotProfile } from './profile-config.ts';
 import { showAssistant } from './server-profile.ts';
 import { discordVoiceLink, type VoiceLink } from './voice-link.ts';
 
@@ -30,11 +32,12 @@ const CLOCK_MS = 10;
 const VOICES_MS = 100;
 const STATISTICS_MS = 10_000;
 const CAPTURE_QUEUE_FRAMES = 8;
-const ASSISTANT = 'Assistent';
+const ASSISTANT = t`Assistant`;
 
 export interface VoiceBridgeOptions {
   config: BridgeConfig;
   report: Report;
+  profile?: BotProfile;
   client?: Client;
   voiceLink?: VoiceLink;
   openDevices?: OpenAudioDevices;
@@ -54,6 +57,7 @@ export class VoiceBridge {
 
   readonly #config: BridgeConfig;
   readonly #report: Report;
+  readonly #profile: BotProfile | undefined;
   readonly #client: Client;
   readonly #voiceLink: VoiceLink;
   readonly #openDevices: OpenAudioDevices;
@@ -73,11 +77,14 @@ export class VoiceBridge {
   #everybodyMuted = false;
   #framesToDiscord = 0;
   #isStopped = false;
+  /** Ends the wait for Discord, which would otherwise outlive a stopped bridge. */
+  readonly #joining = new AbortController();
   #resolveStopped: (exitCode: number) => void = () => {};
 
   constructor(options: VoiceBridgeOptions) {
     this.#config = options.config;
     this.#report = options.report;
+    this.#profile = options.profile;
     this.#client =
       options.client ??
       new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
@@ -90,29 +97,32 @@ export class VoiceBridge {
   }
 
   async start(): Promise<void> {
-    this.#report({ type: 'phase', phase: 'connecting', text: 'Verbinde mit Discord …' });
-    this.#client.on(Events.Error, () => this.stop('Discord-Verbindung fehlgeschlagen.', 1));
+    if (this.#isStopped) return;
+    this.#report({ type: 'phase', phase: 'connecting', text: t`Connecting to Discord …` });
+    this.#client.on(Events.Error, () => this.stop(t`Discord connection failed.`, 1));
     this.#client.on(Events.VoiceStateUpdate, (before, after) =>
       this.#handleMove(after.id, before.channelId, after.channelId),
     );
     this.#client.once(Events.ClientReady, (client) => {
       this.#connect(client).catch((error: unknown) => {
-        this.stop(this.#withoutToken(errorMessage(error)) || 'Verbindung fehlgeschlagen.', 1);
+        this.stop(this.#withoutToken(errorMessage(error)) || t`Connection failed.`, 1);
       });
     });
-    try {
-      await this.#client.login(this.#config.token);
-    } catch {
-      this.stop('Bot-Anmeldung fehlgeschlagen. Token und Netzwerk lokal prüfen.', 1);
-    }
+    const login = this.#client.login(this.#config.token).then(
+      () => {},
+      () => this.stop(t`Bot login failed. Check the token and network locally.`, 1),
+    );
+    // Whoever stops the bridge does not wait for a slow login.
+    await Promise.race([login, this.stopped]);
   }
 
   /**
    * Muted, the assistant hears nobody, or not this person. What it has not heard yet is thrown
-   * away. Somebody who leaves and comes back stays muted.
+   * away. Somebody who leaves and comes back stays muted. The assistant itself can be muted too.
    */
-  mute({ muted, name }: MuteRequest): void {
+  mute({ muted, name, target }: MuteRequest): void {
     if (!this.#listener || this.#isStopped) return;
+    if (target === 'assistant') return this.#assistantVoice?.mute(muted);
     if (name === undefined) {
       this.#everybodyMuted = muted;
       if (muted) this.#mixer?.clear();
@@ -128,6 +138,7 @@ export class VoiceBridge {
   stop(reason: string, exitCode = 0): void {
     if (this.#isStopped) return;
     this.#isStopped = true;
+    this.#joining.abort();
     for (const timer of this.#timers) clearInterval(timer);
     this.#listener?.close();
     this.#assistantVoice?.close();
@@ -143,7 +154,7 @@ export class VoiceBridge {
     this.#report({
       type: 'phase',
       phase: 'stopped',
-      text: exitCode ? 'Bridge beendet.' : `Bridge beendet: ${reason}`,
+      text: exitCode ? t`Bridge stopped.` : t`Bridge stopped: ${reason}`,
     });
     this.#resolveStopped(exitCode);
   }
@@ -154,7 +165,7 @@ export class VoiceBridge {
     this.#guard = guard;
     const channel = await this.#fetchChannel(client);
     if (guard.hasStranger(channel.members.keys())) {
-      throw new Error('Nicht freigegebene Teilnehmer im Sprachkanal.');
+      throw new Error(t`Unapproved participants in the voice channel.`);
     }
     const mixer = await this.#createMixer(ownId);
     this.#mixer = mixer;
@@ -162,14 +173,14 @@ export class VoiceBridge {
 
     const connection = this.#voiceLink.join(channel);
     this.#connection = connection;
-    connection.on('error', () => this.stop('Discord-Sprachverbindung fehlgeschlagen.', 1));
-    await this.#voiceLink.waitUntilReady(connection);
+    connection.on('error', () => this.stop(t`Discord voice connection failed.`, 1));
+    await this.#voiceLink.waitUntilReady(connection, this.#joining.signal);
     if (this.#isStopped) return;
     if (guard.hasStranger(channel.members.keys())) {
-      throw new Error('Nicht freigegebener Teilnehmer ist beigetreten.');
+      throw new Error(t`An unapproved participant joined.`);
     }
     connection.on(VoiceConnectionStatus.Disconnected, () =>
-      this.stop('Sprachverbindung getrennt; bewusst kein unbeaufsichtigter Reconnect.', 1),
+      this.stop(t`Voice connection lost; automatic reconnection is disabled.`, 1),
     );
 
     const devices = await this.#openVerifiedDevices();
@@ -178,7 +189,7 @@ export class VoiceBridge {
     this.#report({
       type: 'phase',
       phase: 'connected',
-      text: `Verbunden als ${client.user.username}. Nur freigegebene Teilnehmer werden weitergeleitet.`,
+      text: t`Connected as ${client.user.username}. Only approved participants are forwarded.`,
     });
     void this.#showAssistant(channel);
   }
@@ -186,13 +197,17 @@ export class VoiceBridge {
   /** Only cosmetic, so the call goes on if the bot must not do it. */
   async #showAssistant(channel: VoiceChannel): Promise<void> {
     try {
-      await showAssistant(channel.guild, this.#config.assistant);
+      await showAssistant(
+        channel.guild,
+        this.#config.assistant,
+        this.#profile ? { profile: this.#profile } : undefined,
+      );
     } catch {
       if (this.#isStopped) return;
       this.#report({
         type: 'message',
         level: 'warning',
-        text: 'Der Bot konnte Namen oder Bild nicht anpassen. Für den Namen braucht er auf dem Server das Recht „Nickname ändern“.',
+        text: t`The bot could not update its name or avatar. Changing its name requires the Change Nickname permission on this server.`,
       });
     }
   }
@@ -200,7 +215,7 @@ export class VoiceBridge {
   async #fetchChannel(client: Client<true>): Promise<VoiceChannel> {
     const channel = await client.channels.fetch(this.#config.channelId);
     if (channel?.type !== ChannelType.GuildVoice || channel.guildId !== this.#config.guildId) {
-      throw new Error('Nur der ausdrücklich konfigurierte normale Sprachkanal ist erlaubt.');
+      throw new Error(t`Only the explicitly configured regular voice channel is allowed.`);
     }
     return channel;
   }
@@ -222,11 +237,11 @@ export class VoiceBridge {
     devices.capture.on('data', (chunk: Buffer) => {
       if (verified && !this.#isStopped) this.#recorded.push(chunk);
     });
-    devices.capture.on('error', () => this.stop('Audioaufnahme unterbrochen.', 1));
+    devices.capture.on('error', () => this.stop(t`Audio capture interrupted.`, 1));
     await devices.ready;
     verified = true;
-    if (!this.#isStopped) {
-      this.#report({ type: 'check', check: 'routes', text: 'Audiowege geprüft' });
+    if (!this.#isStopped && this.#config.audio.backend !== 'windows') {
+      this.#report({ type: 'check', check: 'routes', text: t`Audio routes verified` });
     }
     return devices;
   }
@@ -253,7 +268,7 @@ export class VoiceBridge {
       floor: this.#floor,
       threshold: this.#config.assistantThreshold,
       onFrameSent: () => this.#framesToDiscord++,
-      onFailure: () => this.stop('Discord-Audioausgabe fehlgeschlagen.', 1),
+      onFailure: () => this.stop(t`Discord audio output failed.`, 1),
     });
     const playback = new PlaybackWriter(devices.playback);
     this.#listener = listener;
@@ -278,9 +293,9 @@ export class VoiceBridge {
     if (!this.#connection || this.#isStopped) return;
     switch (this.#guard?.judge({ userId, from, to })) {
       case 'bot-moved':
-        return this.stop('Bot hat den vereinbarten Sprachkanal verlassen.', 1);
+        return this.stop(t`The bot left the agreed voice channel.`, 1);
       case 'stranger-joined':
-        return this.stop('Nicht freigegebener Teilnehmer im Sprachkanal. Audio gestoppt.', 1);
+        return this.stop(t`Unapproved participant in the voice channel. Audio stopped.`, 1);
       case 'participant-left':
         this.#mixer?.remove(userId);
         this.#listener?.remove(userId);
@@ -296,7 +311,11 @@ export class VoiceBridge {
       });
     this.#report({
       type: 'voices',
-      assistant: { name: ASSISTANT, ...this.#levels.read(ASSISTANT) },
+      assistant: {
+        name: ASSISTANT,
+        ...this.#levels.read(ASSISTANT),
+        muted: this.#assistantVoice?.isMuted ?? false,
+      },
       participants,
     });
     this.#levels.reset();

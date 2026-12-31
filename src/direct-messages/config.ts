@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { parseBotToken } from '../config/bridge-config.ts';
 import { listSetting, readSettings, type Settings } from '../config/settings-file.ts';
 import { parseSpeakerNames, type SpeakerNames } from '../config/speaker-names.ts';
@@ -20,13 +21,13 @@ export function parseDirectMessageConfig(settings: Settings): DirectMessageConfi
   const people = parseSpeakerNames(settings.SPEAKER_LABELS ?? '', allowedIds);
   if (!people.size) {
     throw new Error(
-      'SPEAKER_LABELS muss die Personen enthalten, deren Direktnachrichten gelesen werden.',
+      t`Give at least one allowed user a name, so that their direct messages can be read.`,
     );
   }
   // Its own list on purpose: being allowed in the voice channel does not allow giving Claude work.
   const mayAssignWork = new Set(listSetting(settings, 'DM_TASK_USER_IDS'));
   if ([...mayAssignWork].some((id) => !people.has(id))) {
-    throw new Error('DM_TASK_USER_IDS darf nur IDs enthalten, die auch in SPEAKER_LABELS stehen.');
+    throw new Error(t`Only allowed users with a name may assign work.`);
   }
   return { token, people, mayAssignWork };
 }

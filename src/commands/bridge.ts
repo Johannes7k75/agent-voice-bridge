@@ -1,7 +1,10 @@
+import { t } from '../i18n.ts';
 // Connects the configured audio devices with the Discord voice channel until it is stopped.
 import { parseArgs } from 'node:util';
-import { loadBridgeConfig } from '../config/bridge-config.ts';
+import { type BridgeConfig, loadBridgeConfig } from '../config/bridge-config.ts';
+import type { BotProfile } from '../discord/profile-config.ts';
 import { VoiceBridge } from '../discord/voice-bridge.ts';
+import { devicesWithoutApp } from '../pipewire/bridge-sinks.ts';
 import { isMuteRequest } from '../shared/mute-request.ts';
 import { runCommand } from './command.ts';
 
@@ -9,23 +12,50 @@ const { values } = parseArgs({
   options: {
     assistant: { type: 'string', default: 'chatgpt' },
     events: { type: 'boolean', default: false },
+    'profile-name': { type: 'string' },
+    'profile-icon': { type: 'string' },
+    'profile-default': { type: 'boolean', default: false },
+    profile: { type: 'string' },
+    // Set by a mode that has made its own devices.
+    'capture-device': { type: 'string' },
+    'playback-device': { type: 'string' },
   },
 });
 
 await runCommand({ title: 'Bridge', events: values.events }, async ({ report, signal, onMute }) => {
-  const config = loadBridgeConfig(values.assistant === 'claude' ? 'claude' : 'chatgpt');
+  if (values.assistant !== 'claude' && values.assistant !== 'chatgpt') {
+    throw new Error(t`Unknown assistant. Use chatgpt or claude.`);
+  }
+  const settings = loadBridgeConfig(values.assistant, undefined, values.profile?.trim());
+  const captureDevice = values['capture-device'];
+  const playbackDevice = values['playback-device'];
+  const devices =
+    captureDevice && playbackDevice
+      ? { captureDevice, playbackDevice }
+      : devicesWithoutApp(settings.audio);
+  const config: BridgeConfig = { ...settings, audio: { ...settings.audio, ...devices } };
   const isStartedByMode = process.send !== undefined;
   if (!isStartedByMode) {
-    report({ type: 'check', check: 'consent', text: 'Zustimmung aller Teilnehmer bestätigt' });
+    report({ type: 'check', check: 'consent', text: t`Consent confirmed by all participants` });
   }
-  const bridge = new VoiceBridge({ config, report });
-  signal.addEventListener('abort', () => bridge.stop('auf Wunsch'));
+  const profileName = values['profile-name']?.trim();
+  const profileIcon = values['profile-icon']?.trim();
+  const profile: BotProfile | undefined = values['profile-default']
+    ? { useDefault: true }
+    : profileName
+      ? profileIcon
+        ? { name: profileName, icon: profileIcon }
+        : { name: profileName }
+      : undefined;
+  const bridge = new VoiceBridge({ config, report, ...(profile ? { profile } : {}) });
+  signal.addEventListener('abort', () => bridge.stop(t`on request`));
+  if (signal.aborted) bridge.stop(t`on request`);
   onMute((request) => bridge.mute(request));
   process.on('message', (message) => {
     if (isMuteRequest(message)) bridge.mute(message);
   });
   // Never keep running unattended if the mode that started this process is gone.
-  process.on('disconnect', () => bridge.stop('Modus beendet'));
+  process.on('disconnect', () => bridge.stop(t`mode ended`));
   await bridge.start();
   const exitCode = await bridge.stopped;
   if (isStartedByMode) process.disconnect?.();

@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 // Lets Claude read direct messages to its bot and answer their author with a status.
 // Standard output holds nothing but the messages, one JSON line each.
 import { parseArgs } from 'node:util';
@@ -7,15 +8,15 @@ import { listenForMessages, waitForMessages } from '../direct-messages/listener.
 import { openDirectMessages } from '../direct-messages/open.ts';
 import { errorMessage } from '../shared/errors.ts';
 
-const USAGE = `Aufruf: bun src/commands/claude-dm.ts BEFEHL
-  check                          neue Direktnachrichten ausgeben, eine JSON-Zeile je Nachricht
-  wait [--timeout MINUTEN]       warten, bis eine neue Nachricht da ist (Standard: 60)
-  status ID started [TEXT]       dem Absender „Ich arbeite jetzt dran.“ antworten
-  status ID update TEXT          Zwischenstand oder Rückfrage senden
-  status ID done [TEXT]          „Fertig.“ antworten
-  status ID failed [TEXT]        „Hat nicht geklappt.“ antworten`;
+const USAGE = t`Usage: bun src/commands/claude-dm.ts COMMAND
+  check                          print new direct messages, one JSON line per message
+  wait [--timeout MINUTES]        wait for a new message (default: 60)
+  status ID started [TEXT]        reply that work has started
+  status ID update TEXT           send progress or a question
+  status ID done [TEXT]           reply that work is done
+  status ID failed [TEXT]         reply that work failed`;
 
-const NOTHING_NEW = 'Keine neuen Direktnachrichten.';
+const NOTHING_NEW = t`No new direct messages.`;
 const MAX_TIMEOUT_MINUTES = 1440;
 
 // print() already reports a broken output.
@@ -24,7 +25,7 @@ process.stdout.on('error', () => {});
 try {
   await main();
 } catch (error) {
-  console.error('Direktnachrichten:', errorMessage(error));
+  console.error(t`Direct messages:`, errorMessage(error));
   process.exitCode = 1;
 }
 
@@ -82,13 +83,13 @@ async function checkOnce(messages: DirectMessages): Promise<boolean> {
 async function sendStatus(messageId: string, status: string, note: string): Promise<void> {
   const messages = openDirectMessages(loadDirectMessageConfig());
   const { to, content } = await messages.sendStatus(messageId, status, note);
-  console.log(`An ${to} gesendet: ${content}`);
+  console.log(t`Sent to ${to}: ${content}`);
 }
 
 function parseTimeout(value: string): number {
   const minutes = Number(value);
   if (minutes > 0 && minutes <= MAX_TIMEOUT_MINUTES) return minutes;
-  throw new Error('--timeout muss zwischen 0 und 1440 Minuten liegen.');
+  throw new Error(t`--timeout must be greater than 0 and at most 1440 minutes.`);
 }
 
 /** Only a message that was really written counts as delivered. */

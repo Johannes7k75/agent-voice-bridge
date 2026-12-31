@@ -2,21 +2,22 @@ import { expect, test } from 'bun:test';
 import { sleep } from '../../src/shared/sleep.ts';
 import { content, McpSetup, text } from '../support/mcp.ts';
 
-const say = (event: object) => `echo '${JSON.stringify(event)}'`;
+const say = (event: object) => `console.log(${JSON.stringify(JSON.stringify(event))});`;
 const phase = (name: string, words: string) => say({ type: 'phase', phase: name, text: words });
 const VOICES = {
   type: 'voices',
   assistant: { name: 'Claude', level: 0, speaking: false },
   participants: [{ name: 'Anna', level: 0.2, speaking: true }],
 };
-const UNTIL_INPUT_ENDS = 'cat >/dev/null';
+const UNTIL_INPUT_ENDS = 'await Bun.stdin.text();';
 
-/** Runs a shell script in place of the bridge. */
-const script = (...lines: string[]) => ({ chooseCommand: () => ['sh', '-c', lines.join('\n')] });
+const script = (...lines: string[]) => ({
+  chooseCommand: () => [process.execPath, '-e', lines.join('\n')],
+});
 
 const connects = script(
   phase('waiting', 'Warte auf den Anruf'),
-  phase('connected', 'Verbunden'),
+  phase('connected', 'Connected'),
   say(VOICES),
   UNTIL_INPUT_ENDS,
   phase('stopped', 'Aus'),
@@ -31,7 +32,7 @@ test('the client is told as soon as the call is connected, and the call goes on'
   await using mcp = await McpSetup.start(connects);
   const { taskId } = await mcp.callTool('start_voice_call');
   const { result } = await mcp.finishTask(taskId);
-  expect(content(result)).toMatchObject({ phase: 'connected', text: 'Verbunden' });
+  expect(content(result)).toMatchObject({ phase: 'connected', text: 'Connected' });
 
   await waitFor(() => mcp.call.status.participants.length > 0);
   // Forgetting the finished task must not hang up.
@@ -39,19 +40,19 @@ test('the client is told as soon as the call is connected, and the call goes on'
   await sleep(30);
   expect(content(await mcp.callTool('voice_call_status'))).toEqual({
     phase: 'connected',
-    text: 'Verbunden',
+    text: 'Connected',
     participants: ['Anna'],
     problems: [],
   });
 
   const second = await mcp.callTool('start_voice_call');
-  expect(text(second)).toContain('läuft schon ein Anruf');
+  expect(text(second)).toContain('call is already running');
   const stopped = content(await mcp.callTool('stop_voice_call'));
   expect(stopped).toMatchObject({ phase: 'stopped', text: 'Aus', participants: [] });
 });
 
 test('a start that fails is explained, and the next one is possible', async () => {
-  const reason = 'Kein Claude-Anruf verbunden.';
+  const reason = 'No Claude call connected.';
   await using mcp = await McpSetup.start(
     script(phase('waiting', 'Warte'), say({ type: 'message', level: 'warning', text: reason })),
   );
@@ -67,7 +68,7 @@ test('without the consent of everybody nothing is started', async () => {
   let started = false;
   await using mcp = await McpSetup.start({
     checkSettings: () => {
-      throw new Error('Danach CONSENT_CONFIRMED=yes setzen.');
+      throw new Error('The consent is missing.');
     },
     chooseCommand: () => {
       started = true;
@@ -76,7 +77,7 @@ test('without the consent of everybody nothing is started', async () => {
   });
   const result = await mcp.callTool('start_voice_call');
   expect(result.isError).toBe(true);
-  expect(text(result)).toContain('CONSENT_CONFIRMED');
+  expect(text(result)).toContain('consent');
   expect(started).toBe(false);
 });
 
@@ -84,11 +85,14 @@ test('a consent given for another call does not reach the bridge', async () => {
   process.env.CLAUDE_CALL_CONSENT = 'yes';
   try {
     await using mcp = await McpSetup.start(
-      script('test -z "$CLAUDE_CALL_CONSENT" || exit 1', phase('connected', 'Verbunden')),
+      script(
+        'if (process.env.CLAUDE_CALL_CONSENT) process.exit(1);',
+        phase('connected', 'Connected'),
+      ),
     );
     const { taskId } = await mcp.callTool('start_voice_call');
     await mcp.finishTask(taskId);
-    expect(mcp.call.status.text).toBe('Verbunden');
+    expect(mcp.call.status.text).toBe('Connected');
   } finally {
     delete process.env.CLAUDE_CALL_CONSENT;
   }
@@ -106,8 +110,8 @@ test('cancelling before the call is connected stops the bridge', async () => {
 });
 
 test('error output counts only if the program crashes', async () => {
-  await using harmless = await McpSetup.start(script('echo Grafikhinweis >&2'));
-  await using crash = await McpSetup.start(script('echo kaputt >&2; exit 3'));
+  await using harmless = await McpSetup.start(script('console.error("Graphics notice");'));
+  await using crash = await McpSetup.start(script('console.error("kaputt"); process.exit(3);'));
   await using missing = await McpSetup.start({ chooseCommand: () => ['/gibt/es/nicht'] });
   for (const { call } of [harmless, crash, missing]) {
     call.start('claude', true);

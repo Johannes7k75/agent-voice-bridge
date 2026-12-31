@@ -71,9 +71,11 @@ export class FakeClient extends EventEmitter {
   readonly channels = { fetch: async () => this.channel };
   isDestroyed = false;
   loginError: Error | null = null;
+  loginNeverEnds = false;
 
   async login(): Promise<void> {
     if (this.loginError) throw this.loginError;
+    if (this.loginNeverEnds) return new Promise(() => {});
     this.emit('clientReady', this);
   }
 
@@ -98,13 +100,15 @@ export class FakeVoiceLink implements VoiceLink {
   readonly connection = new FakeConnection();
   readonly ready = Promise.withResolvers<void>();
   joins = 0;
+  joining: AbortSignal | null = null;
 
   join(): VoiceConnection {
     this.joins++;
     return this.connection as unknown as VoiceConnection;
   }
 
-  waitUntilReady(): Promise<void> {
+  waitUntilReady(_: VoiceConnection, signal: AbortSignal): Promise<void> {
+    this.joining = signal;
     return this.ready.promise;
   }
 }

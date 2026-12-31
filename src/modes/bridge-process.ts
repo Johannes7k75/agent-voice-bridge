@@ -1,5 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import type { Assistant } from '../config/settings-file.ts';
+import type { BotProfile } from '../discord/profile-config.ts';
+import type { AppSinkPair } from '../pipewire/bridge-sinks.ts';
 import type { BridgeEvent, Report } from '../reporting/events.ts';
 import type { MuteRequest } from '../shared/mute-request.ts';
 import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
@@ -17,6 +19,28 @@ export interface RunningBridge {
   stop(): Promise<void>;
 }
 
+export interface BridgeOptions {
+  assistant: Assistant;
+  /** The devices that the mode has connected with the app. */
+  sinks: AppSinkPair;
+  profile?: BotProfile;
+  profileId?: string;
+}
+
+export function bridgeArguments({ assistant, sinks, profile, profileId }: BridgeOptions): string[] {
+  const args = ['--assistant', assistant];
+  args.push('--capture-device', `${sinks.output}.monitor`);
+  args.push('--playback-device', sinks.microphone);
+  if (profileId) args.push('--profile', profileId);
+  if (profile?.useDefault) {
+    args.push('--profile-default');
+  } else {
+    if (profile?.name) args.push('--profile-name', profile.name);
+    if (profile?.icon) args.push('--profile-icon', profile.icon);
+  }
+  return args;
+}
+
 /**
  * Runs the bridge in its own process. Whatever happens to it, the mode survives and can put the
  * audio connections back.
@@ -27,8 +51,8 @@ export class BridgeProcess implements RunningBridge {
   readonly #child: ChildProcess;
   readonly #exited: Promise<void>;
 
-  constructor(assistant: Assistant, report: Report) {
-    this.#child = spawn(process.execPath, [BRIDGE_COMMAND, '--assistant', assistant], {
+  constructor(options: BridgeOptions, report: Report) {
+    this.#child = spawn(process.execPath, [BRIDGE_COMMAND, ...bridgeArguments(options)], {
       cwd: PROJECT_ROOT,
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     });

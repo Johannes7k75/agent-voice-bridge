@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import {
   type AudioGraph,
   type AudioLink,
@@ -5,12 +6,8 @@ import {
   isLevelMeter,
   theOnly,
 } from './audio-graph.ts';
+import type { AppSinkPair } from './bridge-sinks.ts';
 import { type AppCall, createRoutePlan, isFulfilled, type RoutePlan } from './route-plan.ts';
-
-/** The app's voice goes here. */
-export const CHATGPT_OUTPUT_SINK = 'dot_bridge_out';
-/** The app's microphone listens to the monitor of this sink. */
-export const CHATGPT_MICROPHONE_SINK = 'dot_bridge_in';
 
 const AUDIO_CAPTURE_NAMES = /nativecast|capture|screen/i;
 
@@ -34,13 +31,13 @@ export function explainMissingChatGptCall(graph: AudioGraph): string | null {
   const outputs = playingOutputs(graph).length;
   const inputs = microphoneStreams(graph).length;
   if (!inputs && outputs) {
-    return 'ChatGPT spielt Ton ab, nutzt aber kein Mikrofon. Läuft der Sprachanruf, und ist das Mikrofon dort an?';
+    return t`ChatGPT is playing audio but not using a microphone. Is the voice call running with its microphone enabled?`;
   }
   if (inputs && !outputs) {
-    return 'ChatGPT nutzt das Mikrofon, spielt aber keinen Ton ab. Lass es kurz antworten.';
+    return t`ChatGPT is using the microphone but not playing audio. Let it respond briefly.`;
   }
   if (outputs > 1 || inputs > 1) {
-    return 'ChatGPT nutzt mehrere Audiospuren zugleich. Beende andere Wiedergaben oder Aufnahmen in ChatGPT.';
+    return t`ChatGPT is using multiple audio streams. Stop other playback or recordings in ChatGPT.`;
   }
   return null;
 }
@@ -78,7 +75,7 @@ function runningStreams(graph: AudioGraph, mediaClass: string): AudioNode[] {
   );
 }
 
-export function planChatGptRoute(graph: AudioGraph, call: AppCall): RoutePlan {
+export function planChatGptRoute(graph: AudioGraph, call: AppCall, sinks: AppSinkPair): RoutePlan {
   const sink = (name: string) =>
     theOnly(
       graph.nodes.filter((node) => node.name === name),
@@ -90,8 +87,8 @@ export function planChatGptRoute(graph: AudioGraph, call: AppCall): RoutePlan {
       `${nodeId} ${direction} ${channel}`,
     ).id;
 
-  const microphone = sink(CHATGPT_MICROPHONE_SINK);
-  const output = sink(CHATGPT_OUTPUT_SINK);
+  const microphone = sink(sinks.microphone);
+  const output = sink(sinks.output);
   const desired = ['FL', 'FR'].flatMap((channel) => [
     [port(call.outputNode, 'out', channel), port(output, 'in', channel)] as const,
     [port(microphone, 'out', channel), port(call.inputNode, 'in', channel)] as const,
@@ -99,7 +96,12 @@ export function planChatGptRoute(graph: AudioGraph, call: AppCall): RoutePlan {
   return createRoutePlan(graph, desired, (link) => judgeLink(graph, call, link));
 }
 
-export function isChatGptRouteIntact(graph: AudioGraph, call: AppCall, plan: RoutePlan): boolean {
+export function isChatGptRouteIntact(
+  graph: AudioGraph,
+  call: AppCall,
+  plan: RoutePlan,
+  sinks: AppSinkPair,
+): boolean {
   // Other sounds of the app may come and go: they are not connected with the bridge.
   const output = pipetronOutputs(graph).find((node) => node.id === call.outputNode);
   const inputs = microphoneStreams(graph);
@@ -112,7 +114,7 @@ export function isChatGptRouteIntact(graph: AudioGraph, call: AppCall, plan: Rou
     return false;
   }
   try {
-    return isFulfilled(planChatGptRoute(graph, call), plan);
+    return isFulfilled(planChatGptRoute(graph, call, sinks), plan);
   } catch {
     return false; // Ambiguous or tapped: not the route we set up.
   }
@@ -125,11 +127,11 @@ function judgeLink(graph: AudioGraph, call: AppCall, link: AudioLink): 'replace'
   if (isLevelMeter(target)) return 'ignore';
   if (target?.mediaClass !== 'Audio/Sink') {
     throw new Error(
-      'Zusätzlicher Abgriff des Dot-Ausgangs erkannt. Bildschirm-Audiofreigabe ausschalten.',
+      t`An additional tap on the ChatGPT output was detected. Disable screen audio sharing.`,
     );
   }
   if (AUDIO_CAPTURE_NAMES.test(String(target.name))) {
-    throw new Error('Audiofreigabe erkannt. Bitte ausschalten.');
+    throw new Error(t`Audio sharing detected. Please disable it.`);
   }
   return 'replace';
 }

@@ -1,13 +1,15 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import type { RunningBridge } from '../../src/modes/bridge-process.ts';
 import { type CallMode, type CallModeSystem, runCallMode } from '../../src/modes/call-mode.ts';
-import { chatGptMode } from '../../src/modes/chatgpt-mode.ts';
+import { createChatGptMode } from '../../src/modes/chatgpt-mode.ts';
 import { createClaudeMode } from '../../src/modes/claude-mode.ts';
 import { AudioGraph } from '../../src/pipewire/audio-graph.ts';
 import type { MuteRequest } from '../../src/shared/mute-request.ts';
 import type { AppCall, RoutePlan } from '../../src/pipewire/route-plan.ts';
+import { pretendJournal } from '../support/audio-system.ts';
 import { EventLog } from '../support/events.ts';
 
+const SINKS = { output: 'claude_bridge_out', microphone: 'claude_bridge_in' };
 const MUTE_ANNA: MuteRequest = { type: 'mute', muted: true, name: 'Anna' };
 const CALL: AppCall = { outputNode: 1, inputNode: 2, outputSerial: 11, inputSerial: 12 };
 const PLAN: RoutePlan = { desired: [], missing: [], originals: [], portSerials: new Map() };
@@ -43,6 +45,7 @@ async function simulate(scenario: Scenario) {
   let now = 0;
   let checks = 0;
   let bridgeChecks = 0;
+  let journalClosed = false;
   const step = (name: string, failure?: Scenario['failAt']) => {
     steps.push(name);
     if (failure && failure === scenario.failAt) throw new Error(`${failure} kaputt`);
@@ -63,6 +66,7 @@ async function simulate(scenario: Scenario) {
       if (result instanceof Error) throw result;
       return result;
     },
+    sinks: SINKS,
     devices: {
       create: async () => step('devices created', 'devices'),
       remove: async () => step('devices removed'),
@@ -84,15 +88,20 @@ async function simulate(scenario: Scenario) {
     },
     stop: async () => step('bridge stopped'),
   };
+  const journal = pretendJournal();
+  spyOn(journal, 'routesRestored').mockImplementation(() => void (journalClosed = true));
   const system: CallModeSystem = {
     assertNoOtherBridge: async () => {
       const moment = bridgeChecks++ ? 'call' : 'start';
       if (moment === scenario.otherBridgeAt) throw new Error('läuft bereits');
     },
+    repairLeftovers: async () => {},
+    openJournal: () => journal,
     readGraph: async () => new AudioGraph([]),
     applyRoute: async () => step('route applied', 'apply'),
     restoreRoute: async () => step('route restored', 'restore'),
-    startBridge: () => {
+    startBridge: ({ sinks }) => {
+      expect(sinks).toBe(SINKS);
       step('bridge started');
       queueMicrotask(() => mute(MUTE_ANNA));
       return bridge;
@@ -115,7 +124,7 @@ async function simulate(scenario: Scenario) {
   } catch (reason) {
     error = (reason as Error).message;
   }
-  return { steps, error, checks, log, muteRequests, endedAtMs: now };
+  return { steps, error, checks, log, muteRequests, journalClosed, endedAtMs: now };
 }
 
 test('a call is connected step by step and taken down in the reverse order', async () => {
@@ -135,7 +144,7 @@ test('nothing is touched until the same call was seen three times', async () => 
   const unstable = [CALL, CALL, null, CALL, CALL, other, other, null];
   const { steps, log } = await simulate({ calls: unstable });
   expect(steps).toEqual(['devices removed']);
-  expect(log.texts('message')).toEqual(['Kein Claude-Anruf verbunden.']);
+  expect(log.texts('message')).toEqual(['No Claude call connected.']);
 });
 
 test('without a call it gives up after five minutes', async () => {
@@ -165,13 +174,13 @@ test('one single failed check is tolerated only where the mode allows it', async
   expect(strict.checks).toBe(3);
   const tolerant = await simulate({ routeChecks: oneMiss(), toleratedMisses: 1 });
   expect(tolerant.checks).toBe(7);
-  expect(createClaudeMode()).toMatchObject({ toleratedMisses: 0, checkIntervalMs: 250 });
-  expect(chatGptMode).toMatchObject({ toleratedMisses: 1, checkIntervalMs: 500 });
+  expect(createClaudeMode(SINKS)).toMatchObject({ toleratedMisses: 0, checkIntervalMs: 250 });
+  expect(createChatGptMode(SINKS)).toMatchObject({ toleratedMisses: 1, checkIntervalMs: 500 });
 });
 
 test('a route that does not hold never gets a bridge', async () => {
   const { steps, error } = await simulate({ routeChecks: [false] });
-  expect(error).toContain('hält nicht');
+  expect(error).toContain('did not persist');
   expect(steps).not.toContain('bridge started');
   expect(steps.slice(-2)).toEqual(['route restored', 'devices removed']);
 });
@@ -184,7 +193,7 @@ test('if the route can not be checked any more, everything is taken down', async
 
 test('a bridge that does not get ready or that ends takes everything down', async () => {
   const notReady = await simulate({ bridgeConnects: false });
-  expect(notReady.error).toBe('Discord-Bot nicht bereit.');
+  expect(notReady.error).toBe('Discord bot not ready.');
   expect(notReady.endedAtMs).toBeWithin(36_000, 38_000);
   expect(notReady.steps.slice(-3)).toEqual(CLEANUP);
 
@@ -218,7 +227,7 @@ test('even if the route can not be restored, the devices are removed and it is r
   const { steps, error, log } = await simulate({ failAt: 'restore', abortAtMs: 5000 });
   expect(error).toBeNull();
   expect(steps.at(-1)).toBe('devices removed');
-  expect(log.texts('message').at(-1)).toContain('nicht vollständig zurückgestellt');
+  expect(log.texts('message').at(-1)).toContain('were not fully restored');
 });
 
 test('it never starts next to another bridge', async () => {
@@ -237,7 +246,17 @@ test('muting in the window reaches the running bridge', async () => {
 test('while waiting it says once what is missing, but not for a short moment', async () => {
   const short = [null, 'kurz', 'kurz', null];
   const { log } = await simulate({ calls: [null], reasons: short });
-  expect(log.texts('message')).toEqual(['Kein Claude-Anruf verbunden.']);
-  const lasting = await simulate({ calls: [null], reasons: ['kein Mikrofon'] });
-  expect(lasting.log.texts('message')).toEqual(['kein Mikrofon', 'Kein Claude-Anruf verbunden.']);
+  expect(log.texts('message')).toEqual(['No Claude call connected.']);
+  const lasting = await simulate({ calls: [null], reasons: ['not using a microphone'] });
+  expect(lasting.log.texts('message')).toEqual([
+    'not using a microphone',
+    'No Claude call connected.',
+  ]);
+});
+
+test('the journal of the connections is kept if they could not be put back', async () => {
+  const usual = await simulate({ routeChecks: [true, true, false] });
+  expect(usual.journalClosed).toBe(true);
+  const broken = await simulate({ routeChecks: [true, true, false], failAt: 'restore' });
+  expect(broken.journalClosed).toBe(false);
 });

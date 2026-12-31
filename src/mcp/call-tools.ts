@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { answer, failure } from './answer.ts';
@@ -15,23 +16,29 @@ export function registerCallTools(
   server.registerTool(
     'start_voice_call',
     {
-      title: 'Assistenten in den Discord-Sprachkanal holen',
+      title: t`Connect the assistant to the Discord voice channel`,
       description:
-        'Verbindet den Sprachanruf der Claude- oder ChatGPT-App mit dem Discord-Sprachkanal. ' +
-        'Nur aufrufen, wenn der Nutzer dieser Sitzung es ausdrücklich möchte. Verlangt es eine ' +
-        'Direktnachricht, muss er es hier erst bestätigen. Ein schon laufender Sprachanruf wird ' +
-        'sofort verbunden, sonst hat der Nutzer fünf Minuten Zeit, ihn in der App zu ' +
-        'beginnen. Das Ergebnis kommt, sobald der Bot verbunden ist oder der Start gescheitert ist.',
+        t`Connects a Claude or ChatGPT app voice call to the Discord voice channel. ` +
+        t`Call only at the explicit request of the user in this session. If requested by a ` +
+        t`direct message, the user must confirm here first. An existing voice call is ` +
+        t`connected immediately; otherwise the user has five minutes to ` +
+        t`start one in the app. Returns when the bot is connected or startup has failed.`,
       inputSchema: z.object({
-        assistant: z.enum(['claude', 'chatgpt']).default('claude').describe('Wessen Sprachanruf'),
-        showWindow: z.boolean().default(true).describe('Das Fenster der Bridge öffnen'),
+        assistant: z
+          .enum(['claude', 'chatgpt'])
+          .default('claude')
+          .describe(t`Which assistant's voice call`),
+        showWindow: z
+          .boolean()
+          .default(true)
+          .describe(t`Open the bridge window`),
       }),
       annotations: { destructiveHint: false, openWorldHint: true },
     },
     async ({ assistant, showWindow }, context) => {
       call.start(assistant, showWindow);
       if (!longRunning.isSupported(context)) {
-        return answer({ ...call.status, next: 'Mit voice_call_status nachsehen, ob es klappt.' });
+        return answer({ ...call.status, next: t`Use voice_call_status to check progress.` });
       }
       return longRunning.run(context, LONGEST_START_MS, async (signal) => {
         const cancel = () => void call.stop();
@@ -44,7 +51,7 @@ export function registerCallTools(
           signal.removeEventListener('abort', cancel);
         }
         const { text, problems } = call.status;
-        return failure(['Kein Anruf verbunden.', text, ...problems].join('\n'));
+        return failure([t`No call connected.`, text, ...problems].join('\n'));
       });
     },
   );
@@ -52,10 +59,10 @@ export function registerCallTools(
   server.registerTool(
     'voice_call_status',
     {
-      title: 'Stand des Sprachanrufs',
+      title: t`Voice call status`,
       description:
-        'Zeigt, ob der hier gestartete Anruf verbunden ist, wer im Sprachkanal ist und welche ' +
-        'Probleme es gab. phase ist „stopped“, wenn keiner läuft.',
+        t`Shows whether the call started here is connected, who is in the voice channel and which ` +
+        t`problems occurred. phase is stopped when no call is running.`,
       annotations: { readOnlyHint: true },
     },
     () => answer(call.status),
@@ -64,10 +71,10 @@ export function registerCallTools(
   server.registerTool(
     'stop_voice_call',
     {
-      title: 'Discord-Sprachkanal verlassen',
+      title: t`Leave the Discord voice channel`,
       description:
-        'Beendet den hier gestarteten Anruf. Der Bot verlässt den Sprachkanal, und alle ' +
-        'Audioverbindungen werden zurückgestellt.',
+        t`Ends the call started here. The bot leaves the voice channel and all ` +
+        t`audio connections are restored.`,
       annotations: { destructiveHint: false, idempotentHint: true },
     },
     async () => {

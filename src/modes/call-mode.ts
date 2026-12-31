@@ -1,12 +1,16 @@
+import { t } from '../i18n.ts';
 import type { Assistant } from '../config/settings-file.ts';
 import type { AudioGraph } from '../pipewire/audio-graph.ts';
 import { readAudioGraph } from '../pipewire/audio-graph.ts';
+import { AudioJournal, type SinkJournal } from '../pipewire/audio-journal.ts';
+import type { AppSinkPair } from '../pipewire/bridge-sinks.ts';
 import { type AppCall, applyRoute, type RoutePlan, restoreRoute } from '../pipewire/route-plan.ts';
 import type { Report } from '../reporting/events.ts';
 import { errorMessage } from '../shared/errors.ts';
 import type { MuteRequest } from '../shared/mute-request.ts';
 import { sleep } from '../shared/sleep.ts';
-import { BridgeProcess, type RunningBridge } from './bridge-process.ts';
+import { repairBeforeCall } from './audio-leftovers.ts';
+import { type BridgeOptions, BridgeProcess, type RunningBridge } from './bridge-process.ts';
 import { assertNoOtherBridge } from './running-bridges.ts';
 
 const MINUTE_MS = 60_000;
@@ -23,6 +27,7 @@ const MAX_CALL_MS = 120 * MINUTE_MS;
 /** What differs between the assistants. The rules are different on purpose. */
 export interface CallMode {
   assistant: Assistant;
+  profileId?: string;
   /** Name of the app in messages. */
   appName: string;
   findCall(graph: AudioGraph): AppCall | null;
@@ -31,8 +36,10 @@ export interface CallMode {
   /** Plans the connections. Throws if the audio cannot be routed safely. */
   planRoute(graph: AudioGraph, call: AppCall): RoutePlan;
   isRouteIntact(graph: AudioGraph, call: AppCall, plan: RoutePlan): boolean;
-  /** Temporary audio devices for this call, if the mode needs its own. */
-  devices?: { create(): Promise<void>; remove(): Promise<void> };
+  /** The devices that `planRoute` connects with the app. */
+  sinks: AppSinkPair;
+  /** Creates and removes them, if the mode does that itself. */
+  devices?: { create(journal: SinkJournal): Promise<void>; remove(): Promise<void> };
   checkIntervalMs: number;
   /** So many failed route checks in a row are tolerated. */
   toleratedMisses: number;
@@ -43,20 +50,25 @@ export interface CallMode {
 /** Access to the running system. Tests put a stand-in here. */
 export interface CallModeSystem {
   assertNoOtherBridge(): Promise<void>;
+  /** Undoes what an interrupted session left behind. Never fails. */
+  repairLeftovers(report: Report): Promise<void>;
+  openJournal(report: Report): AudioJournal;
   readGraph(): Promise<AudioGraph>;
   applyRoute(plan: RoutePlan): Promise<void>;
   restoreRoute(plan: RoutePlan): Promise<void>;
-  startBridge(assistant: Assistant, report: Report): RunningBridge;
+  startBridge(options: BridgeOptions, report: Report): RunningBridge;
   sleep(ms: number): Promise<void>;
   now(): number;
 }
 
 const realSystem: CallModeSystem = {
   assertNoOtherBridge,
+  repairLeftovers: (report) => repairBeforeCall(report),
+  openJournal: (report) => new AudioJournal(report),
   readGraph: () => readAudioGraph(),
-  applyRoute,
-  restoreRoute,
-  startBridge: (assistant, report) => new BridgeProcess(assistant, report),
+  applyRoute: (plan) => applyRoute(plan),
+  restoreRoute: (plan) => restoreRoute(plan),
+  startBridge: (options, report) => new BridgeProcess(options, report),
   sleep,
   now: Date.now,
 };
@@ -84,32 +96,39 @@ export async function runCallMode(
   }: Omit<Context, 'system'> & { system?: CallModeSystem },
 ): Promise<void> {
   const context: Context = { report, signal, system };
+  const journal = system.openJournal(report);
   let plan: RoutePlan | undefined;
   let bridge: RunningBridge | undefined;
   try {
     await system.assertNoOtherBridge();
+    await system.repairLeftovers(report);
     const call = await waitForCall(mode, context);
     if (!call) {
-      report({ type: 'message', level: 'info', text: `Kein ${mode.appName}-Anruf verbunden.` });
+      report({ type: 'message', level: 'info', text: t`No ${mode.appName} call connected.` });
       return;
     }
     await system.assertNoOtherBridge();
-    await mode.devices?.create();
+    await mode.devices?.create(journal);
     plan = mode.planRoute(await system.readGraph(), call);
+    journal.setRoutes([plan]);
     await system.applyRoute(plan);
     await system.sleep(ROUTE_SETTLE_MS);
     if (!mode.isRouteIntact(await system.readGraph(), call, plan)) {
-      throw new Error(`${mode.appName}-Audiozuordnung hält nicht. ${mode.routeLostHint}`);
+      throw new Error(t`${mode.appName} audio routing did not persist. ${mode.routeLostHint}`);
     }
     if (signal.aborted) return;
-    const running = system.startBridge(mode.assistant, report);
+    const { assistant, sinks, profileId } = mode;
+    const running = system.startBridge(
+      { assistant, sinks, ...(profileId ? { profileId } : {}) },
+      report,
+    );
     bridge = running;
     onMute?.((request) => running.mute(request));
     await accompanyCall(mode, call, plan, bridge, context);
   } finally {
-    report({ type: 'phase', phase: 'stopping', text: 'Räume auf …' });
+    report({ type: 'phase', phase: 'stopping', text: t`Cleaning up …` });
     await bridge?.stop();
-    if (plan) await restore(plan, mode, context);
+    if (plan && (await restore(plan, mode, context))) journal.routesRestored();
     await mode.devices?.remove();
   }
 }
@@ -122,7 +141,7 @@ async function waitForCall(
   report({
     type: 'phase',
     phase: 'waiting',
-    text: `Warte höchstens 5 Minuten auf einen eindeutigen ${mode.appName}-Sprachanruf. Strg+C bricht ab.`,
+    text: t`Waiting up to 5 minutes for an unambiguous ${mode.appName} voice call. Ctrl+C cancels.`,
   });
   const deadline = system.now() + WAIT_FOR_CALL_MS;
   let previous: AppCall | null = null;
@@ -162,7 +181,7 @@ async function accompanyCall(
   let misses = 0;
   while (!signal.aborted && !bridge.hasExited && system.now() < end) {
     if (!bridge.isConnected && system.now() > connectDeadline) {
-      throw new Error('Discord-Bot nicht bereit.');
+      throw new Error(t`Discord bot not ready.`);
     }
     const intact = mode.isRouteIntact(await system.readGraph(), call, plan);
     misses = intact ? 0 : misses + 1;
@@ -170,7 +189,7 @@ async function accompanyCall(
       report({
         type: 'message',
         level: 'info',
-        text: `${mode.appName}-Anruf beendet oder Audiopfad verändert. Bot wird getrennt.`,
+        text: t`${mode.appName} call ended or audio route changed. Disconnecting the bot.`,
       });
       return;
     }
@@ -182,15 +201,17 @@ async function restore(
   plan: RoutePlan,
   mode: CallMode,
   { report, system }: Context,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await system.restoreRoute(plan);
+    return true;
   } catch (error) {
     report({
       type: 'message',
       level: 'warning',
-      text: `Audiowege nicht vollständig zurückgestellt (${errorMessage(error)}). ${mode.appName}-Anruf neu starten.`,
+      text: t`Audio routes were not fully restored (${errorMessage(error)}). Restart the ${mode.appName} call.`,
     });
+    return false;
   }
 }
 

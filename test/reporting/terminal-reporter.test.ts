@@ -14,10 +14,10 @@ const voice = (name: string, level = 0.5, speaking = true): Voice => ({ name, le
 const voices = (...names: string[]) =>
   ({
     type: 'voices',
-    assistant: voice('Assistent'),
+    assistant: voice('Assistant'),
     participants: names.map((n) => voice(n)),
   }) as const;
-const connected = { type: 'phase', phase: 'connected', text: 'Verbunden' } as const;
+const connected = { type: 'phase', phase: 'connected', text: 'Connected' } as const;
 
 test('a log file gets plain lines with statistics, but no colours and no live line', () => {
   const { report, text } = setup();
@@ -33,9 +33,9 @@ test('a log file gets plain lines with statistics, but no colours and no live li
     participants: [{ name: 'Anna', decoded: 9, forwarded: 7, errors: 0 }],
   });
   expect(text()).toBe(
-    '  ✓ Verbunden\n' +
-      '  · 10 s: Assistent→Discord 5, Discord→Assistent 7, verworfen 3, beim Warten 4\n' +
-      '    Anna: empfangen 9, Sprache 7, Fehler 0\n',
+    '  ✓ Connected\n' +
+      '  · 10 s: Assistant→Discord 5, Discord→Assistant 7, dropped 3, while waiting 4\n' +
+      '    Anna: received 9, speech 7, errors 0\n',
   );
 });
 

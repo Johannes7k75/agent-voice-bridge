@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -35,7 +36,7 @@ export interface VoiceCallOptions {
 export class VoiceCall {
   readonly #chooseCommand: NonNullable<VoiceCallOptions['chooseCommand']>;
   readonly #checkSettings: NonNullable<VoiceCallOptions['checkSettings']>;
-  #status: VoiceCallStatus = idle('Es läuft kein Anruf.');
+  #status: VoiceCallStatus = idle(t`No call is running.`);
   #program: ChildProcess | null = null;
   #ended: Promise<void> = Promise.resolve();
   #onChange = () => {};
@@ -50,9 +51,9 @@ export class VoiceCall {
   }
 
   start(assistant: Assistant, showWindow: boolean): void {
-    if (this.#program) throw new Error('Es läuft schon ein Anruf.');
+    if (this.#program) throw new Error(t`A call is already running.`);
     this.#checkSettings(assistant);
-    this.#status = { ...idle('Startet …'), phase: 'starting' };
+    this.#status = { ...idle(t`Starting …`), phase: 'starting' };
 
     const [program = '', ...args] = this.#chooseCommand(assistant, showWindow);
     // Consent is given in the settings file. One given for another call must not leak in here.
@@ -68,7 +69,10 @@ export class VoiceCall {
     createInterface({ input: child.stdout }).on('line', (line) => this.#read(line));
     // Often harmless, for example hints of the graphics driver. Only a crash makes it interesting.
     const errorOutput: string[] = [];
-    createInterface({ input: child.stderr }).on('line', (line) => errorOutput.push(line));
+    createInterface({ input: child.stderr }).on('line', (line) => {
+      errorOutput.push(line);
+      if (errorOutput.length > KEPT_PROBLEMS) errorOutput.shift();
+    });
     this.#ended = new Promise((resolve) => {
       child.on('error', (error) => this.#addProblem(error.message));
       child.on('close', (code) => {

@@ -74,13 +74,13 @@ test('a status goes to the author of the message, once per state', async () => {
   const messages = setup.open();
   expect(await messages.sendStatus('1', 'started')).toEqual({
     to: 'Anna',
-    content: 'Ich arbeite jetzt dran.',
+    content: 'I am working on it now.',
   });
-  await expect(setup.open().sendStatus('1', 'started')).rejects.toThrow('schon');
+  await expect(setup.open().sendStatus('1', 'started')).rejects.toThrow('already');
   await messages.sendStatus('1', 'update', 'Halb fertig.');
   await messages.sendStatus('1', 'done', 'Alle Tests laufen.');
-  await expect(messages.sendStatus('1', 'failed')).rejects.toThrow('schon');
-  await expect(messages.sendStatus('1', 'started')).rejects.toThrow('schon');
+  await expect(messages.sendStatus('1', 'failed')).rejects.toThrow('already');
+  await expect(messages.sendStatus('1', 'started')).rejects.toThrow('already');
 
   const common = {
     channel: `c${ANNA}`,
@@ -88,18 +88,18 @@ test('a status goes to the author of the message, once per state', async () => {
     allowed_mentions: { parse: [] },
   };
   expect(setup.sent).toMatchObject([
-    { ...common, content: 'Ich arbeite jetzt dran.' },
+    { ...common, content: 'I am working on it now.' },
     { ...common, content: 'Halb fertig.' },
-    { ...common, content: 'Fertig. Alle Tests laufen.' },
+    { ...common, content: 'Done. Alle Tests laufen.' },
   ]);
 });
 
 test.each([
-  ['2', 'started', '', 'Ben steht nicht'],
-  ['77', 'started', '', 'nicht mit check'],
-  ['constructor', 'started', '', 'nicht mit check'],
-  ['1', 'update', '', 'Text'],
-  ['1', 'done', 'x'.repeat(2000), 'zu lang'],
+  ['2', 'started', '', 'Ben may not'],
+  ['77', 'started', '', 'not read with check'],
+  ['constructor', 'started', '', 'not read with check'],
+  ['1', 'update', '', 'text'],
+  ['1', 'done', 'x'.repeat(2000), 'too long'],
   ['1', 'toString', '', 'Status'],
 ])('nothing is sent for message %s with status %s', async (id, status, note, reason) => {
   using setup = new DirectMessageSetup();
@@ -114,15 +114,15 @@ test('without DM_TASK_USER_IDS nobody may assign work', async () => {
   using setup = new DirectMessageSetup({ settings: { DM_TASK_USER_IDS: '' } });
   setup.anna.push(message(1, ANNA, 'a'));
   expect(await setup.read()).toMatchObject([{ mayAssignWork: false }]);
-  await expect(setup.open().sendStatus('1', 'started')).rejects.toThrow('steht nicht');
+  await expect(setup.open().sendStatus('1', 'started')).rejects.toThrow('may not');
 });
 
 test.each([
-  ['DM_TASK_USER_IDS', '333333333333333333'],
-  ['DISCORD_BOT_TOKEN', 'REPLACE_ME'],
-  ['SPEAKER_LABELS', ''],
-])('%s=%s is refused', (key, value) => {
-  expect(() => parseDirectMessageConfig({ ...SETTINGS, [key]: value })).toThrow(key);
+  ['DM_TASK_USER_IDS', '333333333333333333', 'may assign work'],
+  ['DISCORD_BOT_TOKEN', 'REPLACE_ME', 'bot token'],
+  ['SPEAKER_LABELS', '', 'a name'],
+])('%s=%s is refused', (key, value, problem) => {
+  expect(() => parseDirectMessageConfig({ ...SETTINGS, [key]: value })).toThrow(problem);
 });
 
 test('attachments, speech and forwarded text are kept apart from the own text', async () => {
@@ -164,7 +164,7 @@ test('the state file is private and holds no text', async () => {
   setup.anna.push(message(1, ANNA, 'geheim'));
   await setup.read();
   expect(readFileSync(setup.statePath, 'utf8')).not.toContain('geheim');
-  expect(statSync(setup.statePath).mode & 0o777).toBe(0o600);
+  if (process.platform !== 'win32') expect(statSync(setup.statePath).mode & 0o777).toBe(0o600);
 });
 
 test('the state file of the former version is continued', async () => {
@@ -178,5 +178,5 @@ test('the state file of the former version is continued', async () => {
   writeFileSync(setup.statePath, JSON.stringify(former));
   setup.anna.push(message(1, ANNA, 'gelesen'), message(2, ANNA, 'neu'));
   expect(await setup.read()).toMatchObject([{ text: 'neu' }]);
-  expect(await setup.open().sendStatus('1', 'done')).toMatchObject({ content: 'Fertig.' });
+  expect(await setup.open().sendStatus('1', 'done')).toMatchObject({ content: 'Done.' });
 });

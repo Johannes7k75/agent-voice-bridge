@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { type AudioGraph, isLevelMeter, readAudioGraph } from '../pipewire/audio-graph.ts';
 import {
@@ -14,9 +15,9 @@ const FORMAT = ['--raw', '--rate=48000', '--channels=2', '--format=s16', '--late
 const CHECK_TIMEOUT_MS = 2000;
 
 const MESSAGES = {
-  unconfirmed: 'Direkte PipeWire-Verbindung nicht sicher bestätigt.',
-  changed: 'PipeWire-Routing umgeleitet oder zusätzlich abgegriffen; Bridge gestoppt.',
-  uncheckable: 'PipeWire-Routing nicht überprüfbar; Bridge gestoppt.',
+  unconfirmed: t`The direct PipeWire connection could not be verified.`,
+  changed: t`PipeWire routing was redirected or tapped; bridge stopped.`,
+  uncheckable: t`PipeWire routing cannot be verified; bridge stopped.`,
 };
 
 export function openPipeWireDevices(config: AudioConfig, onFailure: FailureHandler): AudioDevices {

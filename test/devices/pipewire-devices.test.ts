@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { areBridgeLinksCorrect, playbackProperties } from '../../src/devices/pipewire-devices.ts';
-import { graphOf, link, node, sink } from '../support/pipewire.ts';
+import { graphOf, link, node, plasmaMeter, sink } from '../support/pipewire.ts';
 
 test('Nativecast recognizes the playback as Discord, and the stream stays where it is', () => {
   const properties = JSON.parse(playbackProperties()) as Record<string, unknown>;
@@ -32,4 +32,13 @@ test('both streams must be connected in stereo to exactly their own device', () 
   expect(isCorrect(captureLinks.slice(1), playbackLinks)).toBe(false);
   expect(isCorrect(captureLinks, playbackLinks, [link(5, 3, 50, 30)])).toBe(false);
   expect(isCorrect(captureLinks, playbackLinks, [link(3, 4, 30, 40)])).toBe(false);
+});
+
+test('the meters of KDE Plasma may measure, but nothing may record under their name', () => {
+  const measured = (more?: Record<string, unknown>) =>
+    isCorrect(captureLinks, playbackLinks, [plasmaMeter(7, more), link(5, 7, 50, 70)]);
+  expect(measured()).toBe(true);
+  expect(measured({ 'resample.peaks': undefined })).toBe(false);
+  expect(measured({ 'node.rate': '1/48000' })).toBe(false);
+  expect(measured({ 'media.name': 'Recording' })).toBe(false);
 });

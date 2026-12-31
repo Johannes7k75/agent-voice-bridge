@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
 
 export type Properties = Readonly<Record<string, unknown>>;
@@ -13,6 +14,7 @@ export interface PipeWireObject {
     'input-node-id'?: number;
     'output-port-id'?: number;
     'input-port-id'?: number;
+    cookie?: number;
   } | null;
 }
 
@@ -52,12 +54,15 @@ export class AudioGraph {
   readonly nodes: readonly AudioNode[];
   readonly ports: readonly AudioPort[];
   readonly links: readonly AudioLink[];
+  /** Another one after each restart of PipeWire, while ids and serial numbers start over. */
+  readonly server: number | undefined;
   readonly #clients: ReadonlyMap<number, Properties>;
 
   constructor(dump: readonly PipeWireObject[]) {
     this.nodes = ofType(dump, 'Node').map(toNode);
     this.ports = ofType(dump, 'Port').map(toPort);
     this.links = ofType(dump, 'Link').map(toLink);
+    this.server = ofType(dump, 'Core')[0]?.info?.cookie;
     this.#clients = new Map(
       ofType(dump, 'Client').map((client) => [client.id ?? -1, client.info?.props ?? {}]),
     );
@@ -77,6 +82,13 @@ export class AudioGraph {
     const client = this.#clients.get(Number(node.properties['client.id']));
     return node.properties[key] || client?.[key];
   }
+
+  /** The application name behind a node. Some apps name it only on their PipeWire client. */
+  appNameOf(node: AudioNode): string | undefined {
+    const key = 'application.name';
+    const client = this.#clients.get(Number(node.properties['client.id']));
+    return text(node.properties[key]) || text(client?.[key]);
+  }
 }
 
 export async function readAudioGraph(timeoutMs?: number): Promise<AudioGraph> {
@@ -85,14 +97,27 @@ export async function readAudioGraph(timeoutMs?: number): Promise<AudioGraph> {
 }
 
 export function isLevelMeter(node: AudioNode | undefined): boolean {
-  return node?.name === LEVEL_METER;
+  return node?.name === LEVEL_METER || isPlasmaMeter(node);
+}
+
+/**
+ * The meters in the audio settings of KDE Plasma are named after the program that shows them. They
+ * only get 25 peak values per second, which cannot carry speech, so this is checked as well.
+ */
+function isPlasmaMeter(node: AudioNode | undefined): boolean {
+  return (
+    node?.mediaClass === 'Stream/Input/Audio' &&
+    node.mediaName === 'PlasmaPA-VolumeMeter' &&
+    node.properties['resample.peaks'] === true &&
+    node.properties['node.rate'] === '1/25'
+  );
 }
 
 /** Returns the only entry and refuses to guess if there are none or several. */
 export function theOnly<T>(entries: readonly T[], description: string): T {
   const [entry] = entries;
   if (entry === undefined || entries.length !== 1) {
-    throw new Error(`Nicht eindeutig: ${description}`);
+    throw new Error(t`Ambiguous: ${description}`);
   }
   return entry;
 }

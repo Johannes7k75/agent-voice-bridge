@@ -11,9 +11,12 @@ test('requests are understood in pieces, and anything else is ignored', () => {
   write('ted":true}\nkaputt\n{"type":"mute"}\n{"type":"mute","muted":"nein"}\n');
   write('{"type":"mute","muted":true,"name":5}\n{"type":"mute","muted":true,"name":"Anna"}\n');
   write('{"type":"other","muted":true}\n{"type":"mute","muted":false}\n');
+  write('{"type":"mute","muted":true,"target":"assistant"}\n');
+  write('{"type":"mute","muted":true,"target":"somebody"}\n');
   expect(requests).toEqual([
     { type: 'mute', muted: true },
     { type: 'mute', muted: true, name: 'Anna' },
     { type: 'mute', muted: false },
+    { type: 'mute', muted: true, target: 'assistant' },
   ]);
 });

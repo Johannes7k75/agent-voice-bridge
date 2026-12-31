@@ -12,7 +12,7 @@ const MIN_SAMPLE = -32_768;
 
 /** Loudness of one frame as root mean square, 0 for silence. */
 export function frameLevel(frame: Buffer): number {
-  if (frame.length !== FRAME_BYTES) throw new Error('Ungültiger PCM-Frame');
+  if (frame.length !== FRAME_BYTES) throw new Error('Invalid PCM frame');
   let energy = 0;
   for (let offset = 0; offset < FRAME_BYTES; offset += BYTES_PER_SAMPLE) {
     const sample = frame.readInt16LE(offset);

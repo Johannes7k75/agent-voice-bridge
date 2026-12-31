@@ -2,6 +2,9 @@
 # bot could slip into the other one, so each command reads exactly its own settings file.
 env = false
 
+[test]
+preload = ["./test/support/setup.ts"]
+
 [install]
 exact = true
 

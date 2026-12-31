@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { errorMessage } from '../shared/errors.ts';
 import type { DirectMessageConfig } from './config.ts';
 import type { DiscordAttachment, DiscordCall, DiscordMessage } from './discord-api.ts';
@@ -14,10 +15,10 @@ export const STATUSES = ['started', 'update', 'done', 'failed'] as const;
 export type Status = (typeof STATUSES)[number];
 
 const STATUS_TEXTS: Record<Status, string> = {
-  started: 'Ich arbeite jetzt dran.',
+  started: t`I am working on it now.`,
   update: '',
-  done: 'Fertig.',
-  failed: 'Hat nicht geklappt.',
+  done: t`Done.`,
+  failed: t`It did not work.`,
 };
 
 /** A message as it is handed to Claude. */
@@ -96,7 +97,7 @@ export class DirectMessages {
   /** Answers a message that was read before. The recipient is never chosen by the caller. */
   async sendStatus(messageId: string, status: string, note = ''): Promise<SentMessage> {
     if (!isStatus(status)) {
-      throw new Error(`Status muss einer von ${STATUSES.join(', ')} sein.`);
+      throw new Error(t`Status must be one of ${STATUSES.join(', ')}.`);
     }
     const content = statusText(status, note);
     return this.#state.exclusively(async () => {
@@ -104,8 +105,8 @@ export class DirectMessages {
       const record = Object.hasOwn(state.messages, messageId)
         ? state.messages[messageId]
         : undefined;
-      if (!record) throw new Error('Diese Nachricht wurde nicht mit check oder wait gelesen.');
-      const name = this.#config.people.get(record.user) ?? 'Diese Person';
+      if (!record) throw new Error(t`This message was not read with check or wait.`);
+      const name = this.#config.people.get(record.user) ?? t`This person`;
       this.#assertMayReceive(record.user, name);
       if (status !== 'update') assertNotReported(record.status, status);
 
@@ -128,7 +129,7 @@ export class DirectMessages {
     const person = [...this.#config.people].find(([, name]) => name === to);
     if (!person) {
       const known = [...this.#config.people.values()].join(', ');
-      throw new Error(`${to} ist nicht bekannt, nur ${known}. Es wurde nichts gesendet.`);
+      throw new Error(t`${to} is unknown; known recipients: ${known}. Nothing was sent.`);
     }
     const [userId, name] = person;
     this.#assertMayReceive(userId, name);
@@ -142,7 +143,7 @@ export class DirectMessages {
 
   #assertMayReceive(userId: string, name: string): void {
     if (this.#config.mayAssignWork.has(userId)) return;
-    throw new Error(`${name} steht nicht in DM_TASK_USER_IDS. Es wurde nichts gesendet.`);
+    throw new Error(t`${name} may not assign work. Nothing was sent.`);
   }
 
   async #openChannel(userId: string): Promise<string> {
@@ -204,7 +205,7 @@ export class DirectMessages {
   async #describeAttachment(file: DiscordAttachment): Promise<IncomingAttachment> {
     const attachment: IncomingAttachment = {
       name: file.filename,
-      type: file.content_type ?? 'unbekannt',
+      type: file.content_type ?? t`unknown`,
       bytes: file.size,
       url: file.url,
     };
@@ -235,10 +236,10 @@ function statusText(status: Status, note: string): string {
 }
 
 function checkedText(content: string): string {
-  if (!content) throw new Error('Die Nachricht braucht einen Text.');
+  if (!content) throw new Error(t`The message needs text.`);
   if (content.length > MAX_TEXT_LENGTH) {
     throw new Error(
-      `Der Text ist zu lang (${content.length} von höchstens ${MAX_TEXT_LENGTH} Zeichen).`,
+      t`The text is too long (${content.length} of at most ${MAX_TEXT_LENGTH} characters).`,
     );
   }
   return content;
@@ -248,8 +249,6 @@ function checkedText(content: string): string {
 function assertNotReported(reported: ReportedStatus | undefined, status: ReportedStatus): void {
   const isFinished = reported === 'done' || reported === 'failed';
   if (isFinished || reported === status) {
-    throw new Error(
-      `Für diese Nachricht wurde schon „${reported}“ gemeldet. Es wurde nichts gesendet.`,
-    );
+    throw new Error(t`This message already has status “${reported}”. Nothing was sent.`);
   }
 }

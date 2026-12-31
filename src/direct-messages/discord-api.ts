@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { sleep } from '../shared/sleep.ts';
 
 const API_URL = 'https://discord.com/api/v10';
@@ -38,10 +39,13 @@ export type DiscordCall = <T>(
 export class DiscordError extends Error {
   /** True for outages that may be over in a moment. */
   readonly temporary: boolean;
+  /** The answer of the web server, if there was one. */
+  readonly status: number | undefined;
 
-  constructor(message: string, temporary: boolean) {
+  constructor(message: string, temporary: boolean, status?: number) {
     super(message);
     this.temporary = temporary;
+    this.status = status;
   }
 }
 
@@ -100,14 +104,15 @@ export function createDiscordCall(
         continue;
       }
       throw new DiscordError(
-        `Discord: ${method} nicht möglich (${describe(status, problem)}).`,
+        t`Discord: ${method} failed (${describe(status, problem)}).`,
         temporary,
+        status,
       );
     }
   };
 }
 
 function describe(status: number | undefined, problem: ApiProblem | null | undefined): string {
-  if (status === undefined) return 'keine Verbindung';
+  if (status === undefined) return t`no connection`;
   return problem?.message ? `HTTP ${status}, ${problem.message}` : `HTTP ${status}`;
 }

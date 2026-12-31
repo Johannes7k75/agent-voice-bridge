@@ -1,39 +1,44 @@
+import { t } from '../i18n.ts';
 import type { BridgeConfig } from '../config/bridge-config.ts';
 import {
-  CHATGPT_MICROPHONE_SINK,
-  CHATGPT_OUTPUT_SINK,
   explainMissingChatGptCall,
   findChatGptCall,
   isChatGptRouteIntact,
   planChatGptRoute,
 } from '../pipewire/chatgpt-route.ts';
+import {
+  type AppSinkPair,
+  appSinks,
+  areNamedAfterApp,
+  sinkDefinitions,
+  sinksFor,
+} from '../pipewire/bridge-sinks.ts';
 import { VirtualSinks } from '../pipewire/virtual-sinks.ts';
 import type { CallMode } from './call-mode.ts';
 
-export const chatGptMode: CallMode = {
-  assistant: 'chatgpt',
-  appName: 'ChatGPT',
-  findCall: findChatGptCall,
-  explainMissingCall: explainMissingChatGptCall,
-  planRoute: planChatGptRoute,
-  isRouteIntact: isChatGptRouteIntact,
-  // `scripts/linux-audio.sh setup` may have created them already.
-  devices: new VirtualSinks(
-    [
-      { name: CHATGPT_OUTPUT_SINK, label: 'Dot_Output' },
-      { name: CHATGPT_MICROPHONE_SINK, label: 'Dot_Microphone' },
-    ],
-    { reuseExisting: true },
-  ),
-  checkIntervalMs: 500,
-  toleratedMisses: 1,
-  routeLostHint: 'Öffne OpenXLR und stelle nur ChatGPT auf Not Managed.',
-};
+export function createChatGptMode(sinks: AppSinkPair, profileId?: string): CallMode {
+  return {
+    assistant: 'chatgpt',
+    ...(profileId ? { profileId } : {}),
+    appName: 'ChatGPT',
+    findCall: findChatGptCall,
+    explainMissingCall: explainMissingChatGptCall,
+    planRoute: (graph, call) => planChatGptRoute(graph, call, sinks),
+    isRouteIntact: (graph, call, plan) => isChatGptRouteIntact(graph, call, plan, sinks),
+    sinks,
+    devices: new VirtualSinks(sinkDefinitions(sinks), { reuseExisting: true }),
+    checkIntervalMs: 500,
+    toleratedMisses: 1,
+    routeLostHint: t`Open OpenXLR and set only ChatGPT to Not Managed.`,
+  };
+}
 
-export function assertChatGptModePossible(config: BridgeConfig): void {
+/** Returns the devices for the call. Fixed ones from the settings are only for other apps. */
+export function assertChatGptModePossible(config: BridgeConfig): AppSinkPair {
   if (process.platform !== 'linux' || config.audio.backend !== 'pipewire') {
     throw new Error(
-      'Dieser automatische Modus geht nur mit der ChatGPT-App unter Linux und AUDIO_BACKEND=pipewire.',
+      t`ChatGPT mode requires the ChatGPT app on Linux and PipeWire as the sound system.`,
     );
   }
+  return areNamedAfterApp(config.audio) ? sinksFor(config.audio, 'chatgpt') : appSinks('chatgpt');
 }

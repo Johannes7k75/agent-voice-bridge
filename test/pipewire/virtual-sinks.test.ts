@@ -34,6 +34,6 @@ test('only missing devices are created, and only those are removed', async () =>
 
 test('devices that must be its own are never shared', async () => {
   const { changes, system } = pretendSystem();
-  await expect(new VirtualSinks(SINKS, { system }).create()).rejects.toThrow('existieren bereits');
+  await expect(new VirtualSinks(SINKS, { system }).create()).rejects.toThrow('already exist');
   expect(changes).toEqual([]);
 });

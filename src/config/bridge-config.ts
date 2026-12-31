@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts';
 import { projectFile } from '../shared/project-files.ts';
 import { type Assistant, listSetting, readSettings, type Settings } from './settings-file.ts';
 import { parseSpeakerNames, type SpeakerNames } from './speaker-names.ts';
@@ -30,6 +31,8 @@ export interface BridgeConfig {
   guildId: string;
   channelId: string;
   allowedUserIds: ReadonlySet<string>;
+  /** Others may be in the channel, but are not forwarded. Otherwise the bot leaves. */
+  ignoresStrangers: boolean;
   speakerNames: SpeakerNames;
   announceSpeakers: boolean;
   audio: AudioConfig;
@@ -47,15 +50,17 @@ const MAX_PARTICIPANTS = 16;
 const PLACEHOLDER_TOKEN = 'REPLACE_ME';
 
 const CONSENT_MISSING: Record<Assistant, string> = {
-  chatgpt:
-    'CONSENT_CONFIRMED=yes erst setzen, wenn alle Teilnehmer der Weiterleitung an die Dots zugestimmt haben.',
-  claude:
-    'Alle Teilnehmer müssen der Weiterleitung an Claude ausdrücklich zustimmen; danach CONSENT_CONFIRMED=yes setzen.',
+  chatgpt: t`The consent is missing. Confirm it in the settings once everybody agreed to their voice being sent to ChatGPT.`,
+  claude: t`The consent is missing. Confirm it in the settings once everybody agreed to their voice being sent to Claude.`,
 };
 
 /** Reads and checks the settings of one assistant. Throws a readable message without any values. */
-export function loadBridgeConfig(assistant: Assistant, directory?: string): BridgeConfig {
-  const settings = readSettings(assistant, directory);
+export function loadBridgeConfig(
+  assistant: Assistant,
+  directory?: string,
+  profileId?: string,
+): BridgeConfig {
+  const settings = readSettings(assistant, directory, profileId);
   // Lets one single Claude call start without storing the consent for later calls.
   const consentForThisCall = assistant === 'claude' && process.env.CLAUDE_CALL_CONSENT === 'yes';
   return parseBridgeConfig(
@@ -74,9 +79,13 @@ export function parseBridgeConfig(
   return {
     assistant,
     token,
-    guildId: discordId(settings, 'DISCORD_GUILD_ID'),
-    channelId: discordId(settings, 'DISCORD_CHANNEL_ID'),
+    guildId: discordId(settings.DISCORD_GUILD_ID, t`The server ID is missing or invalid.`),
+    channelId: discordId(
+      settings.DISCORD_CHANNEL_ID,
+      t`The voice channel is missing or its ID is invalid.`,
+    ),
     allowedUserIds,
+    ignoresStrangers: settings.IGNORE_UNLISTED_USERS === 'yes',
     speakerNames: parseSpeakerNames(settings.SPEAKER_LABELS ?? '', allowedUserIds),
     announceSpeakers: settings.SPEAKER_TAGS === 'yes',
     audio: parseAudioConfig(settings),
@@ -96,7 +105,7 @@ export function parseBridgeConfig(
       min: 35,
       max: 10_000,
     }),
-    assistantThreshold: numberSetting(settings, 'DOT_VAD_RMS', {
+    assistantThreshold: numberSetting(settings, agentThresholdKey(settings), {
       fallback: 80,
       min: 10,
       max: 5000,
@@ -104,10 +113,17 @@ export function parseBridgeConfig(
   };
 }
 
+/** Files from before the app was renamed still have the old name. */
+function agentThresholdKey({ AGENT_VAD_RMS, DOT_VAD_RMS }: Settings): string {
+  return DOT_VAD_RMS && !AGENT_VAD_RMS ? 'DOT_VAD_RMS' : 'AGENT_VAD_RMS';
+}
+
 export function parseBotToken(settings: Settings): string {
   const token = settings.DISCORD_BOT_TOKEN?.trim();
   if (!token || token === PLACEHOLDER_TOKEN) {
-    throw new Error('DISCORD_BOT_TOKEN fehlt. Nur Bot-Token verwenden, niemals Nutzer-Token.');
+    throw new Error(
+      t`The bot token is missing. Enter it in the settings, never the token of a user account.`,
+    );
   }
   return token;
 }
@@ -126,7 +142,7 @@ function parseAllowedUserIds(settings: Settings): ReadonlySet<string> {
   const valid = [...ids].every((id) => DISCORD_ID.test(id));
   if (ids.size < 1 || ids.size > MAX_PARTICIPANTS || !valid) {
     throw new Error(
-      'ALLOWED_USER_IDS muss die explizit erlaubten Teilnehmer- und anderen Bot-IDs enthalten.',
+      t`The list of allowed users must have 1 to 16 people or bots with valid Discord IDs.`,
     );
   }
   return ids;
@@ -135,14 +151,12 @@ function parseAllowedUserIds(settings: Settings): ReadonlySet<string> {
 function parseAudioConfig(settings: Settings): AudioConfig {
   const backend = settings.AUDIO_BACKEND || (process.platform === 'win32' ? 'windows' : 'pulse');
   if (!isAudioBackend(backend)) {
-    throw new Error('AUDIO_BACKEND muss pulse, pipewire oder windows sein.');
+    throw new Error(t`Unknown sound system. Use pipewire, pulse or windows.`);
   }
   const captureDevice = settings.CAPTURE_DEVICE?.trim();
   const playbackDevice = settings.PLAYBACK_DEVICE?.trim();
   if (!captureDevice || !playbackDevice) {
-    throw new Error(
-      'CAPTURE_DEVICE und PLAYBACK_DEVICE ausdrücklich setzen (keine Standard-Mikrofone).',
-    );
+    throw new Error(t`The audio devices are missing. Enter both in the settings.`);
   }
   return { backend, captureDevice, playbackDevice, python: pythonProgram(settings) };
 }
@@ -151,9 +165,9 @@ function isAudioBackend(value: string): value is AudioBackend {
   return value === 'pulse' || value === 'pipewire' || value === 'windows';
 }
 
-function discordId(settings: Settings, key: string): string {
-  const value = settings[key]?.trim() ?? '';
-  if (!DISCORD_ID.test(value)) throw new Error(`${key} muss eine Discord-ID sein.`);
+function discordId(setting: string | undefined, problem: string): string {
+  const value = setting?.trim() ?? '';
+  if (!DISCORD_ID.test(value)) throw new Error(problem);
   return value;
 }
 
@@ -164,7 +178,7 @@ function numberSetting(
 ): number {
   const value = Number(settings[key] || fallback);
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw new Error(`${key} muss zwischen ${min} und ${max} liegen.`);
+    throw new Error(t`${key} must be between ${min} and ${max}.`);
   }
   return value;
 }

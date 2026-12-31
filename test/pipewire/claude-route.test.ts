@@ -5,6 +5,7 @@ import {
   isClaudeRouteIntact,
   planClaudeRoute,
 } from '../../src/pipewire/claude-route.ts';
+import { appSinks } from '../../src/pipewire/bridge-sinks.ts';
 import type { AppCall } from '../../src/pipewire/route-plan.ts';
 import {
   client,
@@ -12,11 +13,13 @@ import {
   link,
   node,
   type NodeOptions,
+  plasmaMeter,
   port,
   sink,
   stereoPorts,
 } from '../support/pipewire.ts';
 
+const SINKS = appSinks('claude');
 const output = (id: number, binary: string, options: NodeOptions = {}) =>
   node(id, `${binary} output`, {
     mediaClass: 'Stream/Output/Audio',
@@ -82,7 +85,7 @@ test('only one clear, active call of Claude Desktop counts', () => {
 });
 
 test('only the streams of Claude are moved', () => {
-  const plan = planClaudeRoute(usual, call);
+  const plan = planClaudeRoute(usual, call, SINKS);
   expect(plan.originals).toEqual([
     [10, 18],
     [11, 19],
@@ -93,29 +96,34 @@ test('only the streams of Claude are moved', () => {
 });
 
 test('the bridge runs only while the devices are completely isolated', () => {
-  const plan = planClaudeRoute(usual, call);
+  const plan = planClaudeRoute(usual, call, SINKS);
   const isIntact = (...more: Parameters<typeof graphOf>) =>
-    isClaudeRouteIntact(graphOf(nodes, ports, bridgeLinks, ...more), call, plan);
+    isClaudeRouteIntact(graphOf(nodes, ports, bridgeLinks, ...more), call, plan, SINKS);
   expect(isIntact()).toBe(true);
   // A mixer taps Claude's voice, Discord plays into it, Discord listens to the participants.
   const mixer = node(11, 'nativecast-mixer-123', { mediaClass: 'Audio/Sink/Internal' });
   expect(isIntact([mixer, link(1, 11, 10, 81)])).toBe(false);
   expect(isIntact([link(7, 3, 70, 14)])).toBe(false);
   expect(isIntact([link(4, 8, 16, 80)])).toBe(false);
+  // Meters only see how loud it is, on both devices and on Claude's own voice.
+  const meters = [link(1, 12, 10, 90), link(3, 12, 14, 90), link(4, 12, 16, 90)];
+  expect(isIntact([plasmaMeter(12)], meters)).toBe(true);
 });
 
 test('the call ends with its microphone, but silence of the voice is normal', () => {
-  const plan = planClaudeRoute(usual, call);
+  const plan = planClaudeRoute(usual, call, SINKS);
   const withoutMicrophone = graphOf(claude.slice(0, 1), others, ports, bridgeLinks);
-  expect(isClaudeRouteIntact(withoutMicrophone, call, plan)).toBe(false);
+  expect(isClaudeRouteIntact(withoutMicrophone, call, plan, SINKS)).toBe(false);
   const silent = [output(1, 'claude-desktop', { state: 'idle' }), input(2, 'claude-desktop')];
-  expect(isClaudeRouteIntact(graphOf(silent, others, ports, bridgeLinks), call, plan)).toBe(true);
+  expect(isClaudeRouteIntact(graphOf(silent, others, ports, bridgeLinks), call, plan, SINKS)).toBe(
+    true,
+  );
 });
 
 test('a mono microphone gets the left side', () => {
   const monoPorts = [port(12, 2, 'in', 'MONO'), ...otherPorts];
   const monoLinks = usualLinks.filter(({ info }) => info?.['input-port-id'] !== 13);
-  const plan = planClaudeRoute(graphOf(nodes, monoPorts, monoLinks), call);
+  const plan = planClaudeRoute(graphOf(nodes, monoPorts, monoLinks), call, SINKS);
   expect(plan.missing).toHaveLength(3);
   expect(plan.desired).toContainEqual([16, 12]);
   expect(plan.desired.some(([from]) => from === 17)).toBe(false);

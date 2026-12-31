@@ -18,23 +18,38 @@ const configWith = (changes: Partial<typeof SETTINGS>) =>
   parseBridgeConfig({ ...SETTINGS, ...changes }, 'claude');
 
 test('Claude only ever uses its own audio devices', () => {
-  expect(() => assertClaudeModePossible(configWith({}))).not.toThrow();
+  const own = { output: 'claude_bridge_out', microphone: 'claude_bridge_in' };
+  expect(assertClaudeModePossible(configWith({}))).toEqual(own);
+  const template = { CAPTURE_DEVICE: '{name}_voice', PLAYBACK_DEVICE: '{name}_mic' };
+  expect(assertClaudeModePossible(configWith(template))).toEqual({
+    output: 'claude_voice',
+    microphone: 'claude_mic',
+  });
   for (const changes of [
     { AUDIO_BACKEND: 'pulse' },
     { CAPTURE_DEVICE: 'dot_bridge_out.monitor' },
     { PLAYBACK_DEVICE: 'dot_bridge_in' },
+    { CAPTURE_DEVICE: '{name}_voice' },
+    { CAPTURE_DEVICE: 'headset.monitor', PLAYBACK_DEVICE: 'cable' },
   ]) {
-    expect(() => assertClaudeModePossible(configWith(changes))).toThrow('separaten Claude-Geräte');
+    expect(() => assertClaudeModePossible(configWith(changes))).toThrow('separate Claude devices');
   }
 });
 
 test('the automatic ChatGPT mode needs PipeWire', () => {
   const config = configWith({ AUDIO_BACKEND: 'pulse' });
-  expect(() => assertChatGptModePossible(config)).toThrow('AUDIO_BACKEND=pipewire');
+  expect(() => assertChatGptModePossible(config)).toThrow('PipeWire');
+});
+
+test('ChatGPT takes devices named after it, never the fixed ones of another app', () => {
+  const fixed = configWith({ CAPTURE_DEVICE: 'headset', PLAYBACK_DEVICE: 'cable' });
+  expect(assertChatGptModePossible(fixed).output).toBe('chatgpt_bridge_out');
+  const template = { CAPTURE_DEVICE: '{name}_voice', PLAYBACK_DEVICE: '{name}_mic' };
+  expect(assertChatGptModePossible(configWith(template)).output).toBe('chatgpt_voice');
 });
 
 test('without any streams the probe says that there is no call', () => {
   const lines = describeClaudeAudio(graphOf([]));
-  expect(lines[0]).toBe('Claude Desktop Audiostreams: 0');
-  expect(lines.at(-1)).toContain('Noch kein eindeutiger Sprachpfad');
+  expect(lines[0]).toBe('Claude Desktop audio streams: 0');
+  expect(lines.at(-1)).toContain('No unambiguous voice route');
 });

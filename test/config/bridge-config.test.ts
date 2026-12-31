@@ -27,15 +27,15 @@ test('complete settings are accepted, with the documented defaults', () => {
 });
 
 test.each([
-  'CONSENT_CONFIRMED',
-  'ALLOWED_USER_IDS',
-  'CAPTURE_DEVICE',
-  'PLAYBACK_DEVICE',
-  'DISCORD_BOT_TOKEN',
-  'DISCORD_CHANNEL_ID',
-  'DISCORD_GUILD_ID',
-])('nothing starts without %s', (key) => {
-  expect(() => parseBridgeConfig({ ...VALID, [key]: '' })).toThrow(key);
+  ['CONSENT_CONFIRMED', 'consent'],
+  ['ALLOWED_USER_IDS', 'allowed users'],
+  ['CAPTURE_DEVICE', 'audio devices'],
+  ['PLAYBACK_DEVICE', 'audio devices'],
+  ['DISCORD_BOT_TOKEN', 'bot token'],
+  ['DISCORD_CHANNEL_ID', 'voice channel'],
+  ['DISCORD_GUILD_ID', 'server ID'],
+])('nothing starts without %s', (key, problem) => {
+  expect(() => parseBridgeConfig({ ...VALID, [key]: '' })).toThrow(problem);
 });
 
 test.each([
@@ -44,9 +44,16 @@ test.each([
   ['FLOOR_TURN_MS', 'lang'],
   ['BARGE_IN_MS', '5'],
   ['BARGE_IN_RMS', '5'],
-  ['DOT_VAD_RMS', '0.5'],
+  ['AGENT_VAD_RMS', '0.5'],
 ])('%s=%s is refused', (key, value) => {
   expect(() => parseBridgeConfig({ ...VALID, [key]: value })).toThrow(key);
+});
+
+test('the old name of the agent threshold still counts', () => {
+  const threshold = (more: Record<string, string>) =>
+    parseBridgeConfig({ ...VALID, ...more }).assistantThreshold;
+  expect(threshold({ DOT_VAD_RMS: '200' })).toBe(200);
+  expect(threshold({ DOT_VAD_RMS: '200', AGENT_VAD_RMS: '300' })).toBe(300);
 });
 
 test('speaker names belong to allowed people and are no arbitrary text', () => {
@@ -83,7 +90,7 @@ test('settings, token and consent of one assistant never reach the other one', (
   };
   writeSettings('.env', { ...VALID, BARGE_IN_MS: '700' });
   writeSettings('.env.claude', withoutConsent);
-  expect(() => loadBridgeConfig('claude', directory)).toThrow('Weiterleitung an Claude');
+  expect(() => loadBridgeConfig('claude', directory)).toThrow('sent to Claude');
 
   writeSettings('.env.claude', { ...withoutConsent, CONSENT_CONFIRMED: 'yes' });
   const claude = loadBridgeConfig('claude', directory);
@@ -96,7 +103,7 @@ test('settings are never taken from the environment', () => {
   writeSettings('.env', { ...VALID, CONSENT_CONFIRMED: 'no' });
   process.env.CONSENT_CONFIRMED = 'yes';
   try {
-    expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('CONSENT_CONFIRMED');
+    expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
   } finally {
     delete process.env.CONSENT_CONFIRMED;
   }
@@ -107,11 +114,11 @@ test('consent for a single call counts for Claude only', () => {
   writeSettings('.env.claude', { ...VALID, CONSENT_CONFIRMED: 'no' });
   process.env.CLAUDE_CALL_CONSENT = 'yes';
   expect(loadBridgeConfig('claude', directory).assistant).toBe('claude');
-  expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('CONSENT_CONFIRMED');
+  expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
 });
 
 test('a missing file is explained, and errors never contain the token', () => {
-  expect(() => loadBridgeConfig('claude', directory)).toThrow('.env.claude fehlt');
+  expect(() => loadBridgeConfig('claude', directory)).toThrow('no settings yet');
   writeSettings('.env', { ...VALID, DISCORD_GUILD_ID: 'x' });
   let message = '';
   try {
@@ -119,6 +126,6 @@ test('a missing file is explained, and errors never contain the token', () => {
   } catch (error) {
     message = String(error);
   }
-  expect(message).toContain('DISCORD_GUILD_ID');
+  expect(message).toContain('server ID');
   expect(message).not.toContain(VALID.DISCORD_BOT_TOKEN);
 });

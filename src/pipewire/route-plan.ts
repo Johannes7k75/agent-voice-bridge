@@ -1,5 +1,12 @@
+import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
-import { type AudioGraph, type AudioLink, type PortPair, readAudioGraph } from './audio-graph.ts';
+import {
+  type AudioGraph,
+  type AudioLink,
+  isLevelMeter,
+  type PortPair,
+  readAudioGraph,
+} from './audio-graph.ts';
 
 /** The two audio streams of the assistant app during a voice call. */
 export interface AppCall {
@@ -17,7 +24,22 @@ export interface RoutePlan {
   /** The app's own connections, to be replaced now and restored afterwards. */
   originals: PortPair[];
   portSerials: ReadonlyMap<number, unknown>;
+  /** The PipeWire session that the ids and serial numbers belong to. */
+  server?: number | undefined;
 }
+
+/** Access to the running system. Tests put a stand-in here. */
+export interface LinkSystem {
+  readGraph(): Promise<AudioGraph>;
+  connect(pair: PortPair): Promise<void>;
+  disconnect(pair: PortPair): Promise<void>;
+}
+
+export const realLinkSystem: LinkSystem = {
+  readGraph: () => readAudioGraph(),
+  connect,
+  disconnect,
+};
 
 /** Decides about a connection that is not part of the plan. Throws if it must not exist at all. */
 export type LinkRule = (link: AudioLink) => 'replace' | 'ignore';
@@ -38,6 +60,7 @@ export function createRoutePlan(
     missing: desired.filter((pair) => !existing.has(pairKey(pair))),
     originals,
     portSerials: serialsByPort(graph),
+    server: graph.server,
   };
 }
 
@@ -52,34 +75,83 @@ export function isFulfilled(fresh: RoutePlan, plan: RoutePlan): boolean {
   );
 }
 
-export async function applyRoute(plan: RoutePlan): Promise<void> {
-  for (const pair of plan.originals) await disconnect(pair);
-  for (const pair of plan.missing) await connect(pair);
+export async function applyRoute(
+  plan: RoutePlan,
+  system: LinkSystem = realLinkSystem,
+): Promise<void> {
+  for (const pair of plan.originals) await system.disconnect(pair);
+  for (const pair of plan.missing) await system.connect(pair);
+}
+
+/** What is still to be done to put the app's connections back. */
+export interface RouteRestoration {
+  disconnect: PortPair[];
+  connect: PortPair[];
 }
 
 /**
- * Puts the app's connections back. Ports are compared by serial number, so a port that belongs
- * to something new by now (for example because the call has ended) is never touched.
+ * Ports are compared by serial number, so a port that belongs to something new by now (for example
+ * because the call has ended) is never touched. After a restart of PipeWire no port is the same.
  */
-export async function restoreRoute(plan: RoutePlan): Promise<void> {
-  const graph = await readAudioGraph();
-  const currentSerials = serialsByPort(graph);
+export function planRestoration(graph: AudioGraph, plan: RoutePlan): RouteRestoration {
+  if (plan.server !== graph.server) return { disconnect: [], connect: [] };
+  const stillExists = existingPairs(graph, plan);
   const connected = new Set(graph.links.map((link) => pairKey(link.ports)));
-  const stillExists = (pair: PortPair) =>
-    pair.every((port) => {
-      const serial = plan.portSerials.get(port);
-      return serial != null && currentSerials.get(port) === serial;
-    });
+  return {
+    disconnect: plan.missing.filter((pair) => stillExists(pair) && connected.has(pairKey(pair))),
+    connect: plan.originals.filter((pair) => stillExists(pair) && !connected.has(pairKey(pair))),
+  };
+}
 
+/** False once all streams of the plan are closed, so that there is nothing left to put back. */
+export function isRestorable(graph: AudioGraph, plan: RoutePlan): boolean {
+  // An incomplete answer says nothing.
+  if (graph.server === undefined) return true;
+  return (
+    plan.server === graph.server &&
+    [...plan.missing, ...plan.originals].some(existingPairs(graph, plan))
+  );
+}
+
+/** Puts the app's connections back. */
+export async function restoreRoute(
+  plan: RoutePlan,
+  system: LinkSystem = realLinkSystem,
+): Promise<void> {
+  const graph = await system.readGraph();
+  // An empty answer must not look as if everything was gone already.
+  if (plan.server !== undefined && graph.server === undefined) {
+    throw new Error(t`PipeWire did not describe itself completely.`);
+  }
+  const restoration = planRestoration(graph, plan);
   let failed = 0;
   const attempt = (change: Promise<void>) => change.catch(() => void failed++);
-  for (const pair of plan.missing.filter(stillExists)) {
-    if (connected.has(pairKey(pair))) await attempt(disconnect(pair));
-  }
-  for (const pair of plan.originals.filter(stillExists)) {
-    if (!connected.has(pairKey(pair))) await attempt(connect(pair));
-  }
-  if (failed) throw new Error(`${failed} Audioverbindungen ließen sich nicht zurückstellen.`);
+  for (const pair of restoration.disconnect) await attempt(system.disconnect(pair));
+  for (const pair of restoration.connect) await attempt(system.connect(pair));
+  if (failed) throw new Error(t`${failed} audio connections could not be restored.`);
+}
+
+/**
+ * Leaves out the original connections of streams that were moved elsewhere since the plan was
+ * made, by the user or the system. Otherwise they would play in two places.
+ */
+export function withoutMovedStreams(graph: AudioGraph, plan: RoutePlan): RoutePlan {
+  const appPorts = new Set(plan.desired.flat());
+  const desired = new Set(plan.desired.map(pairKey));
+  const originals = new Set(plan.originals.map(pairKey));
+  const wasMoved = (port: number) => {
+    const links = graph.links.filter(
+      (link) => link.ports.includes(port) && !isLevelMeter(graph.node(link.toNode)),
+    );
+    const isStillRouted = links.some((link) => desired.has(pairKey(link.ports)));
+    return !isStillRouted && links.some((link) => !originals.has(pairKey(link.ports)));
+  };
+  return {
+    ...plan,
+    originals: plan.originals.filter(
+      (pair) => !pair.some((port) => appPorts.has(port) && wasMoved(port)),
+    ),
+  };
 }
 
 async function connect([output, input]: PortPair): Promise<void> {
@@ -92,6 +164,15 @@ async function disconnect([output, input]: PortPair): Promise<void> {
 
 function serialsByPort(graph: AudioGraph): Map<number, unknown> {
   return new Map(graph.ports.map((port) => [port.id, port.serial]));
+}
+
+function existingPairs(graph: AudioGraph, plan: RoutePlan): (pair: PortPair) => boolean {
+  const currentSerials = serialsByPort(graph);
+  return (pair) =>
+    pair.every((port) => {
+      const serial = plan.portSerials.get(port);
+      return serial != null && currentSerials.get(port) === serial;
+    });
 }
 
 function pairKey(pair: PortPair): string {

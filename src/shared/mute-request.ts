@@ -1,11 +1,13 @@
 import type { Readable } from 'node:stream';
 
-/** What the window and the modes send to mute the participants, as one JSON line or message. */
+/** What the window and the modes send to mute somebody, as one JSON line or message. */
 export interface MuteRequest {
   type: 'mute';
   muted: boolean;
   /** Only this person, as shown in the window. Everybody if it is missing. */
   name?: string;
+  /** The other direction: nobody in the channel hears the assistant. */
+  target?: 'assistant';
 }
 
 export function isMuteRequest(message: unknown): message is MuteRequest {
@@ -16,7 +18,8 @@ export function isMuteRequest(message: unknown): message is MuteRequest {
     message.type === 'mute' &&
     'muted' in message &&
     typeof message.muted === 'boolean' &&
-    (!('name' in message) || typeof message.name === 'string')
+    (!('name' in message) || typeof message.name === 'string') &&
+    (!('target' in message) || message.target === 'assistant')
   );
 }
 
