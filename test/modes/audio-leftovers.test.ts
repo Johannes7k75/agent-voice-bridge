@@ -185,8 +185,11 @@ test('a crash at any moment can be undone completely', async () => {
 
 test('the journal is private and names neither the app nor its texts', async () => {
   await crashedSession();
-  expect(statSync(journalPath()).mode & 0o777).toBe(0o600);
-  expect(statSync(computer.folder).mode & 0o777).toBe(0o700);
+  // Windows has no such permissions.
+  if (process.platform !== 'win32') {
+    expect(statSync(journalPath()).mode & 0o777).toBe(0o600);
+    expect(statSync(computer.folder).mode & 0o777).toBe(0o700);
+  }
   const text = readFileSync(journalPath(), 'utf8');
   expect(text).not.toMatch(/"app|App|Speakers/);
 });

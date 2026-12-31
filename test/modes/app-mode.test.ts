@@ -7,6 +7,8 @@ import { pretendJournal } from '../support/audio-system.ts';
 import { EventLog } from '../support/events.ts';
 import { graphOf, link, node, sink, stereoPorts } from '../support/pipewire.ts';
 
+const isLinux = process.platform === 'linux';
+
 const sinks = { output: 'dot_bridge_out', microphone: 'dot_bridge_in' };
 
 function makeConfig(overrides: Partial<BridgeConfig['audio']> = {}): BridgeConfig {
@@ -107,24 +109,37 @@ function makeGraph(parts: {
   return graphOf(nodes, ports, links);
 }
 
-test('assertAppModePossible strips .monitor and validates backends and distinct devices', () => {
-  const own = { captureDevice: 'headset.monitor', playbackDevice: 'cable' };
-  expect(assertAppModePossible(makeConfig(own), 'firefox')).toEqual({
-    output: 'headset',
-    microphone: 'cable',
-  });
-  expect(() => assertAppModePossible(makeConfig({ backend: 'windows' }), 'firefox')).toThrow(
-    'PipeWire',
-  );
-  const same = { captureDevice: 'same.monitor', playbackDevice: 'same' };
-  expect(() => assertAppModePossible(makeConfig(same), 'firefox')).toThrow('different');
-});
+test.skipIf(!isLinux)(
+  'assertAppModePossible strips .monitor and validates backends and distinct devices',
+  () => {
+    const own = { captureDevice: 'headset.monitor', playbackDevice: 'cable' };
+    expect(assertAppModePossible(makeConfig(own), 'firefox')).toEqual({
+      output: 'headset',
+      microphone: 'cable',
+    });
+    expect(() => assertAppModePossible(makeConfig({ backend: 'windows' }), 'firefox')).toThrow(
+      'PipeWire',
+    );
+    const same = { captureDevice: 'same.monitor', playbackDevice: 'same' };
+    expect(() => assertAppModePossible(makeConfig(same), 'firefox')).toThrow('different');
+  },
+);
 
-test('automatic devices are named after the app, whichever assistant is set', () => {
-  const firefox = { output: 'firefox_bridge_out', microphone: 'firefox_bridge_in' };
-  expect(assertAppModePossible(makeConfig(), 'firefox')).toEqual(firefox);
-  const claude = { captureDevice: 'claude_bridge_out.monitor', playbackDevice: 'claude_bridge_in' };
-  expect(assertAppModePossible(makeConfig(claude), 'firefox')).toEqual(firefox);
+test.skipIf(!isLinux)(
+  'automatic devices are named after the app, whichever assistant is set',
+  () => {
+    const firefox = { output: 'firefox_bridge_out', microphone: 'firefox_bridge_in' };
+    expect(assertAppModePossible(makeConfig(), 'firefox')).toEqual(firefox);
+    const claude = {
+      captureDevice: 'claude_bridge_out.monitor',
+      playbackDevice: 'claude_bridge_in',
+    };
+    expect(assertAppModePossible(makeConfig(claude), 'firefox')).toEqual(firefox);
+  },
+);
+
+test.skipIf(isLinux)('other systems are told that the app mode needs Linux', () => {
+  expect(() => assertAppModePossible(makeConfig(), 'firefox')).toThrow('requires Linux');
 });
 
 test('attaches new streams mid-call, survives brief stream closure, and restores all routes', async () => {

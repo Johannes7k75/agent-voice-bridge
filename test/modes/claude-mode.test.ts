@@ -41,12 +41,15 @@ test('the automatic ChatGPT mode needs PipeWire', () => {
   expect(() => assertChatGptModePossible(config)).toThrow('PipeWire');
 });
 
-test('ChatGPT takes devices named after it, never the fixed ones of another app', () => {
-  const fixed = configWith({ CAPTURE_DEVICE: 'headset', PLAYBACK_DEVICE: 'cable' });
-  expect(assertChatGptModePossible(fixed).output).toBe('chatgpt_bridge_out');
-  const template = { CAPTURE_DEVICE: '{name}_voice', PLAYBACK_DEVICE: '{name}_mic' };
-  expect(assertChatGptModePossible(configWith(template)).output).toBe('chatgpt_voice');
-});
+test.skipIf(process.platform !== 'linux')(
+  'ChatGPT takes devices named after it, never the fixed ones of another app',
+  () => {
+    const fixed = configWith({ CAPTURE_DEVICE: 'headset', PLAYBACK_DEVICE: 'cable' });
+    expect(assertChatGptModePossible(fixed).output).toBe('chatgpt_bridge_out');
+    const template = { CAPTURE_DEVICE: '{name}_voice', PLAYBACK_DEVICE: '{name}_mic' };
+    expect(assertChatGptModePossible(configWith(template)).output).toBe('chatgpt_voice');
+  },
+);
 
 test('without any streams the probe says that there is no call', () => {
   const lines = describeClaudeAudio(graphOf([]));
