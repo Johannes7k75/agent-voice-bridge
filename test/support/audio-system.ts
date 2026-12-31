@@ -162,6 +162,9 @@ export class PretendAudio {
     ]);
   };
 
+  /** Nothing has to settle here. */
+  readonly sleep = async (): Promise<void> => {};
+
   readonly pactl = async (...args: string[]): Promise<string> => {
     await this.#stopIfDead();
     const [command, value = ''] = args;
@@ -246,6 +249,7 @@ export function pretendLeftoverSystem(
     place: computer.place(0),
     readGraph: audio.readGraph,
     pactl: audio.pactl,
+    sleep: audio.sleep,
     connect: audio.connect,
     disconnect: audio.disconnect,
     assertNoOtherBridge: async () => {},

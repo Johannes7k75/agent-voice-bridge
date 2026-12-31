@@ -12,6 +12,7 @@ function pretendSystem() {
   const changes: string[] = [];
   const system: SinkSystem = {
     readGraph: async () => graphOf([sink(1, 'test_out')]),
+    sleep: async () => {},
     pactl: async (...args) => {
       if (args[0]?.startsWith('get-default')) {
         return 'default';

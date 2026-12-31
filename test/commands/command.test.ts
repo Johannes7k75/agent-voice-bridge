@@ -8,12 +8,15 @@ import { projectFile } from '../../src/shared/project-files.ts';
 import { sleep } from '../../src/shared/sleep.ts';
 
 let directory = '';
-let child: ChildProcess | undefined;
+let children: ChildProcess[] = [];
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'command-test-'));
 });
 afterEach(() => {
-  child?.kill('SIGKILL');
+  for (const child of children) {
+    child.kill('SIGKILL');
+  }
+  children = [];
   rmSync(directory, { recursive: true, force: true });
 });
 
@@ -27,10 +30,10 @@ async function start(...flags: string[]) {
 }
 
 function launch(...flags: string[]) {
-  const protocolFile = join(directory, 'protocol');
+  const protocolFile = join(directory, `protocol-${children.length}`);
   const script = projectFile('test/support/cleanup-command.ts');
   const started = spawn(process.execPath, [script, protocolFile, ...flags]);
-  child = started;
+  children.push(started);
   return {
     process: started,
     exited: once(started, 'close') as Promise<[code: number | null, signal: string | null]>,
@@ -76,11 +79,12 @@ test('a finished command ends although the window still holds its input', async 
 
 test('something forgotten does not keep a finished command running', async () => {
   const before = performance.now();
-  expect(await launch('--events', '--fail', '--linger').exited).toEqual([1, null]);
+  const failed = launch('--events', '--fail', '--linger');
   const finished = await start('--events', '--finish', '--linger');
+  expect(await failed.exited).toEqual([1, null]);
   expect(await finished.exited).toEqual([0, null]);
   expect(finished.protocol()).toBe(COMPLETE);
-  expect(performance.now() - before).toBeLessThan(4500);
+  expect(performance.now() - before).toBeLessThan(4000);
 });
 
 test('a crashed window or closed terminal does not prevent the cleanup', async () => {

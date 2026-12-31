@@ -16,11 +16,13 @@ export interface VirtualSink {
 export interface SinkSystem {
   readGraph(): Promise<AudioGraph>;
   pactl(...args: string[]): Promise<string>;
+  sleep(ms: number): Promise<void>;
 }
 
 export const realSinkSystem: SinkSystem = {
   readGraph: () => readAudioGraph(),
   pactl: (...args) => runProgram('pactl', args),
+  sleep,
 };
 
 /** Temporary audio devices of one call. Default devices and existing ones are never changed. */
@@ -56,7 +58,7 @@ export class VirtualSinks {
     if ((await this.#defaultDevices()) !== defaultsBefore) {
       throw new Error(t('devices.defaultChanged'));
     }
-    await sleep(SETTLE_MS);
+    await this.#system.sleep(SETTLE_MS);
     if (journal) {
       await this.#noteSerials(journal);
     }
