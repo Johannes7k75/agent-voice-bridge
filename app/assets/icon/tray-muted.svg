@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <g fill="#e8444a">
+    <!-- bridge, cut open along the slash -->
+    <path d="M1 12H8L11 15A6 6 0 0 0 5 21H1Z"/>
+    <path d="M16 12H21V17Z"/>
+  </g>
+  <path d="M2 2L20 20" stroke="#e8444a" stroke-width="2.83" stroke-linecap="round"/>
+</svg>

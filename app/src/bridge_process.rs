@@ -1,7 +1,8 @@
 //! Runs a command of the bridge and passes its events on.
 
 use crate::bridge_event::{BridgeEvent, parse_line, warning};
-use crate::mode::Mode;
+use crate::i18n::t;
+use crate::mode::{Assistant, Mode};
 use anyhow::{Context as _, Result};
 use async_channel::{Receiver, Sender, unbounded};
 use serde_json::json;
@@ -19,6 +20,17 @@ pub enum Update {
     },
 }
 
+/// Who is muted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MuteTarget<'a> {
+    /// The assistant hears nobody.
+    Everybody,
+    /// The assistant does not hear this person.
+    Person(&'a str),
+    /// Nobody hears the assistant.
+    Assistant,
+}
+
 /// A running command. It stops as soon as this input is closed, which also happens by itself when
 /// the window closes or crashes. It then puts the audio connections back on its own, so it must
 /// never be killed.
@@ -27,13 +39,17 @@ pub struct BridgeProcess {
 }
 
 impl BridgeProcess {
-    pub fn start(bun: &Path, project: &Path, mode: Mode) -> Result<(Self, Receiver<Update>)> {
-        let mut command = Command::new(bun);
-        command
-            .arg(project.join(mode.command()))
-            .arg("--events")
-            .current_dir(project);
-        Self::spawn(command)
+    pub fn start(
+        bun: &Path,
+        project: &Path,
+        mode: Mode,
+        assistant: Assistant,
+        target_app: Option<&str>,
+        profile_id: Option<&str>,
+    ) -> Result<(Self, Receiver<Update>)> {
+        Self::spawn(command_for(
+            bun, project, mode, assistant, target_app, profile_id,
+        ))
     }
 
     pub(crate) fn spawn(mut command: Command) -> Result<(Self, Receiver<Update>)> {
@@ -43,28 +59,66 @@ impl BridgeProcess {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .context("Die Bridge konnte nicht gestartet werden")?;
+            .context(t("The bridge could not be started"))?;
         let input = child.stdin.take();
         let (sender, updates) = unbounded();
         thread::spawn(move || follow(child, &sender));
         Ok((Self { input }, updates))
     }
 
-    /// Mutes or unmutes everybody or, with a name, one person. Only the events that follow confirm
-    /// it.
-    pub fn set_muted(&mut self, muted: bool, name: Option<&str>) -> Result<()> {
+    /// Only the events that follow confirm it.
+    pub fn set_muted(&mut self, muted: bool, target: MuteTarget) -> Result<()> {
         let mut request = json!({ "type": "mute", "muted": muted });
-        if let Some(name) = name {
-            request["name"] = name.into();
+        match target {
+            MuteTarget::Everybody => {}
+            MuteTarget::Person(name) => request["name"] = name.into(),
+            MuteTarget::Assistant => request["target"] = "assistant".into(),
         }
-        let input = self.input.as_mut().context("Die Bridge läuft nicht")?;
-        writeln!(input, "{request}").context("Stummschalten hat nicht funktioniert")
+        let input = self
+            .input
+            .as_mut()
+            .context(t("The bridge is not running"))?;
+        writeln!(input, "{request}").context(t("Muting failed"))
     }
 
     /// Asks the command to stop. It ends after its cleanup.
     pub fn stop(&mut self) {
         self.input = None;
     }
+}
+
+/// Builds the command for a mode. Only the manual bridge chooses an assistant and optional active
+/// app; the other modes are dedicated to one app already.
+fn command_for(
+    bun: &Path,
+    project: &Path,
+    mode: Mode,
+    assistant: Assistant,
+    target_app: Option<&str>,
+    profile_id: Option<&str>,
+) -> Command {
+    let mut command = Command::new(bun);
+    if mode == Mode::Manual
+        && let Some(app_id) = target_app
+    {
+        command
+            .arg(project.join("src/commands/app-mode.ts"))
+            .arg("--events")
+            .arg("--assistant")
+            .arg(assistant.argument())
+            .arg("--app")
+            .arg(app_id);
+    } else {
+        command.arg(project.join(mode.command())).arg("--events");
+        if mode == Mode::Manual {
+            command.arg("--assistant").arg(assistant.argument());
+        }
+    }
+    if let Some(profile_id) = profile_id {
+        command.arg("--profile").arg(profile_id);
+    }
+    command.current_dir(project);
+    command
 }
 
 /// Reads until the command has ended. Nobody may be listening any more, which does not matter.
@@ -146,11 +200,13 @@ mod tests {
     #[test]
     fn mute_requests_arrive_as_the_bridge_expects_them() {
         let (mut bridge, updates) = shell("sed -u 's/^/> /'");
-        bridge.set_muted(true, None).unwrap();
-        bridge.set_muted(false, Some("Anna")).unwrap();
+        bridge.set_muted(true, MuteTarget::Everybody).unwrap();
+        bridge.set_muted(false, MuteTarget::Person("Anna")).unwrap();
+        bridge.set_muted(true, MuteTarget::Assistant).unwrap();
         for expected in [
             json!({ "type": "mute", "muted": true }),
             json!({ "type": "mute", "muted": false, "name": "Anna" }),
+            json!({ "type": "mute", "muted": true, "target": "assistant" }),
         ] {
             let Ok(Update::Event(BridgeEvent::Message { text, .. })) = updates.recv_blocking()
             else {
@@ -160,7 +216,7 @@ mod tests {
             assert_eq!(request, expected);
         }
         bridge.stop();
-        assert!(bridge.set_muted(true, None).is_err());
+        assert!(bridge.set_muted(true, MuteTarget::Everybody).is_err());
     }
 
     #[test]
@@ -181,5 +237,77 @@ mod tests {
     fn a_missing_program_is_an_error() {
         let result = BridgeProcess::spawn(Command::new("/gibt/es/nicht"));
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn only_the_manual_bridge_passes_the_chosen_assistant_and_app() {
+        let bun = Path::new("bun");
+        let project = Path::new("/project");
+        let args = |mode, assistant, target_app, profile_id| {
+            command_for(bun, project, mode, assistant, target_app, profile_id)
+                .get_args()
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            args(Mode::Manual, Assistant::Claude, None, None),
+            [
+                "/project/src/commands/bridge.ts",
+                "--events",
+                "--assistant",
+                "claude"
+            ]
+        );
+        assert_eq!(
+            args(Mode::Manual, Assistant::ChatGpt, None, Some("default")),
+            [
+                "/project/src/commands/bridge.ts",
+                "--events",
+                "--assistant",
+                "chatgpt",
+                "--profile",
+                "default"
+            ]
+        );
+        assert_eq!(
+            args(
+                Mode::Manual,
+                Assistant::ChatGpt,
+                Some("antigravity"),
+                Some("main")
+            ),
+            [
+                "/project/src/commands/app-mode.ts",
+                "--events",
+                "--assistant",
+                "chatgpt",
+                "--app",
+                "antigravity",
+                "--profile",
+                "main"
+            ]
+        );
+        assert_eq!(
+            args(
+                Mode::Claude,
+                Assistant::Claude,
+                Some("antigravity"),
+                Some("main")
+            ),
+            [
+                "/project/src/commands/claude-mode.ts",
+                "--events",
+                "--profile",
+                "main"
+            ]
+        );
+        for mode in [Mode::Claude, Mode::ChatGpt] {
+            let arguments = args(mode, Assistant::Claude, Some("antigravity"), None);
+            assert!(
+                !arguments
+                    .iter()
+                    .any(|arg| arg == "--assistant" || arg == "--app")
+            );
+        }
     }
 }

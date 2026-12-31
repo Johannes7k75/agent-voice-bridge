@@ -66,7 +66,7 @@ pub struct Voice {
     pub level: f32,
     /// True while the voice is really passed on.
     pub speaking: bool,
-    /// The assistant does not hear this person.
+    /// The assistant does not hear this person, or nobody hears the assistant.
     #[serde(default)]
     pub muted: bool,
 }

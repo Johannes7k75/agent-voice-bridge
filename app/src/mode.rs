@@ -1,5 +1,7 @@
 //! The commands that can be started from the window.
 
+use crate::i18n::t;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Claude,
@@ -19,20 +21,31 @@ impl Mode {
         match self {
             Mode::Claude => "Claude",
             Mode::ChatGpt => "ChatGPT",
-            Mode::Manual => "Manuell",
+            Mode::Manual => t("Manual"),
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
             Mode::Claude => {
-                "Wartet auf einen Sprachanruf in Claude Desktop und verbindet ihn mit Discord."
+                t("Waits for a voice call in Claude Desktop and connects it to Discord.")
             }
             Mode::ChatGpt => {
-                "Wartet auf einen Sprachanruf in der ChatGPT-App und verbindet ihn mit Discord."
+                t("Waits for a voice call in the ChatGPT app and connects it to Discord.")
             }
             Mode::Manual => {
-                "Verbindet die in .env eingestellten Audiogeräte sofort mit Discord, bis du stoppst."
+                #[cfg(target_os = "linux")]
+                {
+                    t(
+                        "Routes the selected active app through the bridge to Discord, or uses the configured devices directly.",
+                    )
+                }
+                #[cfg(not(target_os = "linux"))]
+                {
+                    t(
+                        "Connects the chosen app or your own audio devices to Discord until you stop.",
+                    )
+                }
             }
         }
     }
@@ -54,6 +67,35 @@ impl Mode {
             Mode::Claude => "src/commands/claude-mode.ts",
             Mode::ChatGpt => "src/commands/discord-mode.ts",
             Mode::Manual => "src/commands/bridge.ts",
+        }
+    }
+}
+
+/// The app whose audio the manual bridge forwards to Discord. Each assistant has its own bot and
+/// settings file, so the choice selects `.env` (ChatGPT) or `.env.claude` (Claude).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Assistant {
+    #[default]
+    ChatGpt,
+    Claude,
+}
+
+impl Assistant {
+    pub const ALL: &'static [Assistant] = &[Assistant::ChatGpt, Assistant::Claude];
+
+    /// Brand names stay the same in every language.
+    pub fn name(self) -> &'static str {
+        match self {
+            Assistant::ChatGpt => "ChatGPT",
+            Assistant::Claude => "Claude",
+        }
+    }
+
+    /// The value passed to the bridge command's `--assistant` option.
+    pub fn argument(self) -> &'static str {
+        match self {
+            Assistant::ChatGpt => "chatgpt",
+            Assistant::Claude => "claude",
         }
     }
 }

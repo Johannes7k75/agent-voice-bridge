@@ -2,8 +2,9 @@
 
 use crate::bridge_event::{BridgeEvent, Check, Level, Phase, Voice};
 use crate::bridge_process::Update;
+use crate::i18n::t;
 use crate::turns::Turns;
-use chrono::Local;
+use jiff::ZonedDateTime;
 use std::collections::VecDeque;
 use std::time::Instant;
 
@@ -114,7 +115,7 @@ impl Session {
             } => {
                 self.voices = vec![assistant];
                 self.voices.extend(participants);
-                let time = Local::now().format("%H:%M:%S").to_string();
+                let time = ZonedDateTime::now().strftime("%H:%M:%S").to_string();
                 self.turns.observe(&self.voices, Instant::now(), &time);
             }
             BridgeEvent::Muted { muted } => {
@@ -122,9 +123,9 @@ impl Session {
                 self.record(
                     Level::Info,
                     if muted {
-                        "Stumm: Der Assistent hört nichts."
+                        t("Muted: the assistant cannot hear anyone.")
                     } else {
-                        "Der Assistent hört wieder zu."
+                        t("The assistant is listening again.")
                     },
                 );
             }
@@ -162,7 +163,7 @@ impl Session {
     pub fn record(&mut self, level: Level, text: &str) {
         self.failed |= level == Level::Error;
         self.history.push_back(Entry {
-            time: Local::now().format("%H:%M").to_string(),
+            time: ZonedDateTime::now().strftime("%H:%M").to_string(),
             level,
             text: text.to_string(),
         });

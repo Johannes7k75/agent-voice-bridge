@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <g fill="#7d858c">
+    <!-- flat line: nobody is being carried -->
+    <rect x="2" y="7" width="2" height="2"/>
+    <rect x="6" y="7" width="2" height="2"/>
+    <rect x="10" y="7" width="2" height="2"/>
+    <rect x="14" y="7" width="2" height="2"/>
+    <rect x="18" y="7" width="2" height="2"/>
+    <!-- bridge -->
+    <path d="M1 12H21V21H17A6 6 0 0 0 5 21H1Z"/>
+  </g>
+</svg>

@@ -2,22 +2,38 @@
 //! `dot-voice-bridge-app --remote claude`. The call starts at once, its events are repeated on the
 //! output, and it stops as soon as the input ends. The window closes together with the call.
 
+use crate::autostart::OpenAs;
 use crate::bridge_event::BridgeEvent;
+use crate::i18n::t;
 use crate::mode::Mode;
 use anyhow::{Context as _, Result, bail};
 use async_channel::{Receiver, bounded};
 use std::io::{Write as _, copy, sink, stdin, stdout};
 use std::thread;
 
-/// The mode to start at once, or none if the user opened the window.
-pub fn requested_mode(arguments: impl IntoIterator<Item = String>) -> Result<Option<Mode>> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    /// Another program wants this call at once.
+    Call(Mode),
+    Open(OpenAs),
+}
+
+pub fn requested_start(arguments: impl IntoIterator<Item = String>) -> Result<Start> {
     let arguments: Vec<String> = arguments.into_iter().collect();
+    let usage = || {
+        t(
+            "Usage: dot-voice-bridge-app [--remote claude|chatgpt|manual] [--start window|minimized|tray]",
+        )
+    };
     match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        [] => Ok(None),
+        [] => Ok(Start::Open(OpenAs::Window)),
         ["--remote", name] => Mode::from_argument(name)
-            .map(Some)
-            .with_context(|| format!("Diesen Modus gibt es hier nicht: {name}")),
-        _ => bail!("Aufruf: dot-voice-bridge-app [--remote claude|chatgpt|manual]"),
+            .map(Start::Call)
+            .with_context(|| format!("{}: {name}", t("This mode is not available here"))),
+        ["--start", name] => OpenAs::from_argument(name)
+            .map(Start::Open)
+            .with_context(usage),
+        _ => bail!(usage()),
     }
 }
 
@@ -45,18 +61,27 @@ pub fn repeat(event: &BridgeEvent) {
 mod tests {
     use super::*;
 
-    fn requested(arguments: &[&str]) -> Result<Option<Mode>> {
-        requested_mode(arguments.iter().map(|argument| argument.to_string()))
+    fn requested(arguments: &[&str]) -> Result<Start> {
+        requested_start(arguments.iter().map(|argument| argument.to_string()))
     }
 
     #[test]
     fn a_mode_is_started_only_on_request() {
-        assert_eq!(requested(&[]).unwrap(), None);
+        assert_eq!(requested(&[]).unwrap(), Start::Open(OpenAs::Window));
         assert_eq!(
             requested(&["--remote", "manual"]).unwrap(),
-            Some(Mode::Manual)
+            Start::Call(Mode::Manual)
         );
-        for wrong in [&["--remote"][..], &["--remote", "x"], &["claude"]] {
+        assert_eq!(
+            requested(&["--start", "tray"]).unwrap(),
+            Start::Open(OpenAs::Tray)
+        );
+        for wrong in [
+            &["--remote"][..],
+            &["--remote", "x"],
+            &["--start", "x"],
+            &["claude"],
+        ] {
             assert!(requested(wrong).is_err());
         }
     }

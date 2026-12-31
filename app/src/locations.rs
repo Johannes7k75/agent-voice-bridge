@@ -1,14 +1,15 @@
 //! Finds the project folder and Bun, also when the window was not started from a terminal.
 
+use crate::i18n::t;
 use anyhow::{Context as _, Result};
 use std::env;
 use std::path::{Path, PathBuf};
 
-const PROJECT_VARIABLE: &str = "DOT_VOICE_BRIDGE_DIR";
+const PROJECT_VARIABLE: &str = "AGENT_VOICE_BRIDGE_DIR";
 const PROJECT_MARKER: &str = "src/commands/bridge.ts";
 const BUN: &str = if cfg!(windows) { "bun.exe" } else { "bun" };
 
-/// The folder from `DOT_VOICE_BRIDGE_DIR`, or the first one above this program or the current
+/// The folder from `AGENT_VOICE_BRIDGE_DIR`, or the first one above this program or the current
 /// folder that contains the bridge.
 pub fn project_folder() -> Result<PathBuf> {
     let configured = env::var_os(PROJECT_VARIABLE).map(PathBuf::from);
@@ -19,9 +20,7 @@ pub fn project_folder() -> Result<PathBuf> {
         .flatten()
         .find_map(|start| find_upwards(start))
         .with_context(|| {
-            format!(
-                "Der Ordner der Bridge wurde nicht gefunden. {PROJECT_VARIABLE} kann ihn nennen."
-            )
+            t("Bridge project folder not found. Set AGENT_VOICE_BRIDGE_DIR to its location.")
         })
 }
 
@@ -32,7 +31,7 @@ pub fn bun() -> Result<PathBuf> {
         .chain([home.join(".bun/bin"), home.join(".local/share/mise/shims")])
         .map(|folder| folder.join(BUN))
         .find(|candidate| candidate.is_file())
-        .context("Bun wurde nicht gefunden. Installation: https://bun.com")
+        .context(t("Bun was not found. Install it from https://bun.com"))
 }
 
 fn find_upwards(start: &Path) -> Option<PathBuf> {
