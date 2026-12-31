@@ -29,8 +29,7 @@ const files = [
   '.oxfmtrc.json',
   '.oxlintrc.json',
   '.github',
-  '.env.example',
-  '.env.claude.example',
+  'config.example.toml',
   'README.md',
   'README.de.md',
   'CONTRIBUTING.md',
@@ -49,7 +48,7 @@ try {
       recursive: true,
       dereference: false,
       filter: (source) =>
-        !/(?:^|[/\\])(?:__pycache__|\.env(?:\.claude)?|\.dm-state\.json.*|node_modules|target)(?:[/\\]|$)|\.(?:pyc|log)$/.test(
+        !/(?:^|[/\\])(?:__pycache__|\.env[^/\\]*|\.dm-state\.json.*|node_modules|target)(?:[/\\]|$)|\.(?:pyc|log)$/.test(
           source,
         ),
     });

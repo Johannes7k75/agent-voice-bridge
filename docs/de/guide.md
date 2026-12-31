@@ -54,7 +54,7 @@ Die Bridge beendet sich lieber einmal zu viel, als Ton falsch weiterzugeben:
 
 ### Einstellungen
 
-Alles steht im Fenster unter **Einstellungen** und liegt in `~/.config/dot-voice-bridge/config.toml`. Die Felder sind dort erklärt; alle Werte der Datei beschreibt [configuration.md](../configuration.md) (Englisch). Alte Dateien `.env` und `.env.claude` zählen nur, solange es noch keine `config.toml` gibt.
+Alles steht im Fenster unter **Einstellungen** und liegt in `~/.config/dot-voice-bridge/config.toml`. Die Felder sind dort erklärt; alle Werte der Datei beschreibt [configuration.md](../configuration.md) (Englisch).
 
 Im Claude-Modus nennt sich der Bot auf dem Server „Claude“ und zeigt das Symbol von Claude Desktop, sofern es installiert ist. Mit ChatGPT sieht er wieder aus wie sein Account. Für den Namen braucht seine Rolle das Recht „Nickname ändern“. Ohne das Recht läuft der Anruf trotzdem, es erscheint nur ein Hinweis.
 

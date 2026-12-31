@@ -6,12 +6,13 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ### Changed
 
+- All settings are only in `config.toml`. `.env` and `.env.claude` are no longer read or taken over. For use without the window there is `config.example.toml`.
 - Claude and ChatGPT are ordinary entries under `[mappings.apps]` in `config.toml`, with a default. Older files are still read. In manual mode, their apps use the same name and picture. Pictures are found through the installed app instead of a fixed path.
 - The automatic audio devices are named after the app, for example `chatgpt_bridge_out` and `firefox_bridge_in`. If you exclude them in an audio sharing app such as Nativecast, add the new names there.
 - The explanations of the audio settings appear at a question mark, and stay open after a click.
 - Shorter README with a language switch, also in German (`README.de.md`). The details moved to [usage](docs/usage.md), [MCP](docs/mcp.md), [Windows](docs/windows.md) and the [German guide](docs/de/guide.md).
 - Messages use the words of the window instead of the names from `.env`. A new [configuration guide](docs/configuration.md) explains all settings.
-- The shell variables are now called `AGENT_VOICE_BRIDGE_LANGUAGE`, `AGENT_VOICE_BRIDGE_DIR` and `AGENT_VOICE_BRIDGE_CONFIG`; the old names no longer count. `DOT_VAD_RMS` became `AGENT_VAD_RMS` (`agent_vad_rms` in `config.toml`); existing files with the old name still work.
+- The shell variables are now called `AGENT_VOICE_BRIDGE_LANGUAGE`, `AGENT_VOICE_BRIDGE_DIR` and `AGENT_VOICE_BRIDGE_CONFIG`; the old names no longer count. `dot_vad_rms` in `config.toml` became `agent_vad_rms`; existing files with the old name still work.
 - `PROMPT-WINDOWS.md` became [docs/ai-setup.md](docs/ai-setup.md), a setup guide for AI agents on Linux and Windows. The README has a prompt to copy into your agent.
 - The app is now called **Agent Voice Bridge**. Folders, settings, commands and audio stream names keep their former names, so existing setups go on working.
 - Choosing another mode during a call no longer switches at once. **Restart with …** applies the choice, and the card below already shows how it will look on Discord.
@@ -34,9 +35,9 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 - Linux/Windows CI, weekly dependency checks and reviewable source archive packaging with checksums.
 - MIT license with copyright notice and license metadata in the npm and Cargo packages.
 - Manual mode in the window bridges any running Linux audio app, chosen from a list.
-- All settings are in one `config.toml`, with several bot profiles. Existing `.env` and `.env.claude` files are taken over.
+- All settings are in one `config.toml`, with several bot profiles.
 - Bot profiles choose server and voice channel by name, or by one pasted ID, and find people by name or ID, with their picture and a preview before they are added.
-- `IGNORE_UNLISTED_USERS` keeps the bot in the channel when somebody who is not listed joins. They are never forwarded.
+- `ignore_unlisted_users` keeps the bot in the channel when somebody who is not listed joins. They are never forwarded.
 - App looks are edited by clicking the picture or the name, and new apps are added from a menu with a preview.
 - The language can be chosen in the settings window.
 - The pencil beside the bar at the top of the window chooses which modes and apps stand there and in which order. **Settings → App Mappings** gives each a name for the bar beside the one for Discord. Apps start directly from there, and many entries scroll.

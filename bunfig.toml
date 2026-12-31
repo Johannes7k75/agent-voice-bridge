@@ -1,5 +1,4 @@
-# Bun would load `.env` into every command by itself. Then settings and the token of one
-# bot could slip into the other one, so each command reads exactly its own settings file.
+# All settings are in config.toml. Bun would otherwise load a stray `.env` file by itself.
 env = false
 
 [test]

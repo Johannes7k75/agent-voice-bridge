@@ -62,4 +62,4 @@ Separate browser windows can share an audio process. Verify actual streams; do n
 - No audio on Windows: recheck numeric indices, stereo/48 kHz support and B1/B2 isolation. Never route a real microphone onto the bridge buses.
 - An unknown participant or moved bot ends the call. A disconnected voice session does not automatically reconnect.
 - GUI cannot find Bun or the project: install Bun on `PATH` or set `AGENT_VOICE_BRIDGE_DIR` to the project root.
-- Audio is sent to Discord and the chosen assistant service; local bridging does not make their processing offline. DM command output and MCP transcripts can contain private text. Redact bug reports and never attach `config.toml`, `.env*`, `.dm-state.json` or audio recordings.
+- Audio is sent to Discord and the chosen assistant service; local bridging does not make their processing offline. DM command output and MCP transcripts can contain private text. Redact bug reports and never attach `config.toml`, `.dm-state.json` or audio recordings.

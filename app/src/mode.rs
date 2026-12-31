@@ -63,8 +63,7 @@ impl Mode {
     }
 }
 
-/// The app whose audio the manual bridge forwards to Discord. Each assistant has its own bot and
-/// settings file, so the choice selects `.env` (ChatGPT) or `.env.claude` (Claude).
+/// The assistant of a call. It may have a bot profile of its own in `config.toml`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Assistant {
     #[default]

@@ -1,20 +1,12 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseEnv } from 'node:util';
 import { t } from '../i18n.ts';
-import { PROJECT_ROOT } from '../shared/project-files.ts';
 import { profileToSettings, readTomlConfig } from './config-file.ts';
 import { defaultConfigFilePath } from './config-path.ts';
 
 export type Assistant = 'chatgpt' | 'claude';
 export type Settings = Readonly<Record<string, string | undefined>>;
 
-/** Each assistant has its own legacy settings file when no unified config.toml is present. */
-const SETTINGS_FILES: Record<Assistant, string> = {
-  chatgpt: '.env',
-  claude: '.env.claude',
-};
-
+/** Reads the profile of an assistant from `config.toml`. */
 export function readSettings(
   assistant: Assistant,
   directory?: string,
@@ -23,44 +15,30 @@ export function readSettings(
   const configPath =
     directory !== undefined ? join(directory, 'config.toml') : defaultConfigFilePath();
   const toml = readTomlConfig(configPath);
-  if (toml) {
-    const requested = profileId?.trim();
-    if (requested) {
-      const selected = toml.profiles[requested];
-      if (!selected) {
-        throw new Error(t('config.unknownProfile', { name: requested }));
-      }
-      const isUnified = Object.keys(toml.profiles).length === 1 || requested !== assistant;
-      return profileToSettings(selected, assistant, isUnified);
-    }
-    const dedicated = toml.profiles[assistant];
-    if (dedicated) {
-      return profileToSettings(dedicated, assistant, false);
-    }
-    const defaultKey = toml.defaultProfile ?? 'default';
-    const selected = toml.profiles[defaultKey] ?? Object.values(toml.profiles)[0];
-    if (!selected) {
-      throw new Error(t('config.noProfile'));
-    }
-    return profileToSettings(selected, assistant, true);
+  if (!toml) {
+    throw new Error(t('config.noSettings'));
   }
 
   const requested = profileId?.trim();
-  if (requested && requested !== 'default' && requested !== 'chatgpt' && requested !== 'claude') {
-    throw new Error(t('config.unknownProfile', { name: requested }));
+  if (requested) {
+    const selected = toml.profiles[requested];
+    if (!selected) {
+      throw new Error(t('config.unknownProfile', { name: requested }));
+    }
+    const isUnified = Object.keys(toml.profiles).length === 1 || requested !== assistant;
+    return profileToSettings(selected, assistant, isUnified);
   }
 
-  const file = SETTINGS_FILES[assistant];
-  try {
-    return parseEnv(readFileSync(join(directory ?? PROJECT_ROOT, file), 'utf8'));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      throw error;
-    }
-    throw new Error(t('config.noSettings'), {
-      cause: error,
-    });
+  const dedicated = toml.profiles[assistant];
+  if (dedicated) {
+    return profileToSettings(dedicated, assistant, false);
   }
+
+  const usual = toml.profiles[toml.defaultProfile ?? 'default'] ?? Object.values(toml.profiles)[0];
+  if (!usual) {
+    throw new Error(t('config.noProfile'));
+  }
+  return profileToSettings(usual, assistant, true);
 }
 
 /** Splits a comma-separated setting such as `ALLOWED_USER_IDS`. */

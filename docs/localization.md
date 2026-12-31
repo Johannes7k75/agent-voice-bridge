@@ -4,7 +4,7 @@ English is the default language. German is the secondary supported language. Doc
 
 ## Choosing a language
 
-Choose the language in the window under **Settings → General**. It is stored as `language` in `config.toml` and also applies to commands and the MCP server from their next start. Without that entry, `AGENT_VOICE_BRIDGE_LANGUAGE=en` or `de` in the process environment decides. It is not read from `.env` or `.env.claude`. OS locale does not override the English default. German regional variants such as `de-DE` and `de_DE.UTF-8` are accepted; unsupported values fall back to English.
+Choose the language in the window under **Settings → General**. It is stored as `language` in `config.toml` and also applies to commands and the MCP server from their next start. Without that entry, `AGENT_VOICE_BRIDGE_LANGUAGE=en` or `de` in the process environment decides. OS locale does not override the English default. German regional variants such as `de-DE` and `de_DE.UTF-8` are accepted; unsupported values fall back to English.
 
 ```bash
 AGENT_VOICE_BRIDGE_LANGUAGE=de bun run app

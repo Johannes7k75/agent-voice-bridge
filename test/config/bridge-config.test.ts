@@ -46,14 +46,7 @@ test.each([
   ['BARGE_IN_RMS', '5'],
   ['AGENT_VAD_RMS', '0.5'],
 ])('%s=%s is refused', (key, value) => {
-  expect(() => parseBridgeConfig({ ...VALID, [key]: value })).toThrow(key);
-});
-
-test('the old name of the agent threshold still counts', () => {
-  const threshold = (more: Record<string, string>) =>
-    parseBridgeConfig({ ...VALID, ...more }).assistantThreshold;
-  expect(threshold({ DOT_VAD_RMS: '200' })).toBe(200);
-  expect(threshold({ DOT_VAD_RMS: '200', AGENT_VAD_RMS: '300' })).toBe(300);
+  expect(() => parseBridgeConfig({ ...VALID, [key]: value })).toThrow(key.toLowerCase());
 });
 
 test('speaker names belong to allowed people and are no arbitrary text', () => {
@@ -73,26 +66,33 @@ afterEach(() => {
   delete process.env.CLAUDE_CALL_CONSENT;
 });
 
-function writeSettings(file: string, settings: Record<string, string>): void {
-  const lines = Object.entries(settings).map(([key, value]) => `${key}=${value}`);
-  writeFileSync(join(directory, file), lines.join('\n'));
+interface Profile {
+  token?: string;
+  serverId?: string;
+  hasConsent?: boolean;
+  more?: string;
+}
+
+function writeProfiles(profiles: Record<string, Profile>): void {
+  const sections = Object.entries(profiles).map(
+    ([id, { token = 'test-only', serverId = VALID.DISCORD_GUILD_ID, hasConsent = true, more }]) =>
+      `[profiles.${id}]
+bot_token = "${token}"
+guild_id = "${serverId}"
+channel_id = "${VALID.DISCORD_CHANNEL_ID}"
+consent_confirmed = ${hasConsent}
+users = [{ id = "323456789012345678" }]
+${more ?? ''}`,
+  );
+  writeFileSync(join(directory, 'config.toml'), sections.join('\n'));
 }
 
 test('settings, token and consent of one assistant never reach the other one', () => {
-  const {
-    CONSENT_CONFIRMED: _,
-    BARGE_IN_MS: __,
-    ...withoutConsent
-  } = {
-    ...VALID,
-    BARGE_IN_MS: '700',
-    DISCORD_BOT_TOKEN: 'claude-token',
-  };
-  writeSettings('.env', { ...VALID, BARGE_IN_MS: '700' });
-  writeSettings('.env.claude', withoutConsent);
+  const chatgpt = { more: 'barge_in_ms = 700' };
+  writeProfiles({ chatgpt, claude: { token: 'claude-token', hasConsent: false } });
   expect(() => loadBridgeConfig('claude', directory)).toThrow('sent to Claude');
 
-  writeSettings('.env.claude', { ...withoutConsent, CONSENT_CONFIRMED: 'yes' });
+  writeProfiles({ chatgpt, claude: { token: 'claude-token' } });
   const claude = loadBridgeConfig('claude', directory);
   expect(claude.token).toBe('claude-token');
   expect(claude.bargeInMs).toBe(400);
@@ -100,7 +100,7 @@ test('settings, token and consent of one assistant never reach the other one', (
 });
 
 test('settings are never taken from the environment', () => {
-  writeSettings('.env', { ...VALID, CONSENT_CONFIRMED: 'no' });
+  writeProfiles({ default: { hasConsent: false } });
   process.env.CONSENT_CONFIRMED = 'yes';
   try {
     expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
@@ -110,8 +110,7 @@ test('settings are never taken from the environment', () => {
 });
 
 test('consent for a single call counts for Claude only', () => {
-  writeSettings('.env', { ...VALID, CONSENT_CONFIRMED: 'no' });
-  writeSettings('.env.claude', { ...VALID, CONSENT_CONFIRMED: 'no' });
+  writeProfiles({ default: { hasConsent: false } });
   process.env.CLAUDE_CALL_CONSENT = 'yes';
   expect(loadBridgeConfig('claude', directory).assistant).toBe('claude');
   expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
@@ -119,7 +118,7 @@ test('consent for a single call counts for Claude only', () => {
 
 test('a missing file is explained, and errors never contain the token', () => {
   expect(() => loadBridgeConfig('claude', directory)).toThrow('no settings yet');
-  writeSettings('.env', { ...VALID, DISCORD_GUILD_ID: 'x' });
+  writeProfiles({ default: { token: 'secret-token', serverId: 'x' } });
   let message = '';
   try {
     loadBridgeConfig('chatgpt', directory);
@@ -127,5 +126,5 @@ test('a missing file is explained, and errors never contain the token', () => {
     message = String(error);
   }
   expect(message).toContain('server ID');
-  expect(message).not.toContain(VALID.DISCORD_BOT_TOKEN);
+  expect(message).not.toContain('secret-token');
 });

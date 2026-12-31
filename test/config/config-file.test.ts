@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadBridgeConfig } from '../../src/config/bridge-config.ts';
 import { profileToSettings, readTomlConfig } from '../../src/config/config-file.ts';
 import { readProfileConfig } from '../../src/discord/profile-config.ts';
+import { projectFile } from '../../src/shared/project-files.ts';
 
 let directory = '';
 beforeEach(() => {
@@ -109,22 +110,28 @@ users = [{ id = "777777777777777777" }]
   expect(() => loadBridgeConfig('chatgpt', directory, 'missing')).toThrow('Unknown profile');
 });
 
-test('falls back to legacy .env when no config.toml exists', () => {
-  writeFileSync(
-    join(directory, '.env'),
-    [
-      'DISCORD_BOT_TOKEN=legacy-tok',
-      'DISCORD_GUILD_ID=111111111111111111',
-      'DISCORD_CHANNEL_ID=222222222222222222',
-      'ALLOWED_USER_IDS=333333333333333333',
-      'CONSENT_CONFIRMED=yes',
-      'AUDIO_BACKEND=pipewire',
-      'CAPTURE_DEVICE=dot_bridge_out.monitor',
-      'PLAYBACK_DEVICE=dot_bridge_in',
-    ].join('\n'),
-  );
+test('an old .env file is no longer read', () => {
+  writeFileSync(join(directory, '.env'), 'DISCORD_BOT_TOKEN=old\nCONSENT_CONFIRMED=yes\n');
+  expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('no settings yet');
+});
+
+test('the example file only needs its placeholders replaced', () => {
+  const example = readFileSync(projectFile('config.example.toml'), 'utf8');
+  const path = join(directory, 'config.toml');
+  writeFileSync(path, example);
+  expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('consent');
+  writeFileSync(path, example.replace('consent_confirmed = false', 'consent_confirmed = true'));
+  expect(() => loadBridgeConfig('chatgpt', directory)).toThrow('bot token');
+
+  const filled = example
+    .replace('REPLACE_ME', 'token')
+    .replace('SERVER ID', '111111111111111111')
+    .replace('VOICE CHANNEL ID', '222222222222222222')
+    .replace('USER ID', '333333333333333333')
+    .replace('consent_confirmed = false', 'consent_confirmed = true');
+  writeFileSync(path, filled);
   const config = loadBridgeConfig('chatgpt', directory);
-  expect(config.token).toBe('legacy-tok');
+  expect(config.speakerNames.get('333333333333333333')).toBe('Anna');
 });
 
 test('somebody who is switched off is treated like somebody who is not listed', () => {

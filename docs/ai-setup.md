@@ -4,7 +4,7 @@ These are instructions for an AI agent that sets up the app for its user. As a u
 
 ## Rules
 
-- **Secrets:** Never ask for the bot token or a password in chat, and never print or commit one. The user enters the token in the app. Do not read `config.toml`, `.env` or `.env.claude` aloud or into the chat; name missing entries only.
+- **Secrets:** Never ask for the bot token or a password in chat, and never print or commit one. The user enters the token in the app. Do not read `config.toml` aloud or into the chat; name missing entries only.
 - **Consent:** Only the user confirms that everybody in the channel agreed to their voice being sent to the assistant. Never switch this on yourself.
 - **Ask first** before installing system packages or audio drivers, changing audio devices, joining a voice channel, restarting the computer or enabling autostart. Use official sources only.
 - **Safety checks stay on.** Do not work around the list of allowed users or the checks of the audio routes, and do not record audio.

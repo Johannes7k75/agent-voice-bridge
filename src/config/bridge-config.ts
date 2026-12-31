@@ -104,17 +104,12 @@ export function parseBridgeConfig(
       min: 35,
       max: 10_000,
     }),
-    assistantThreshold: numberSetting(settings, agentThresholdKey(settings), {
+    assistantThreshold: numberSetting(settings, 'AGENT_VAD_RMS', {
       fallback: 80,
       min: 10,
       max: 5000,
     }),
   };
-}
-
-/** Files from before the app was renamed still have the old name. */
-function agentThresholdKey({ AGENT_VAD_RMS, DOT_VAD_RMS }: Settings): string {
-  return DOT_VAD_RMS && !AGENT_VAD_RMS ? 'DOT_VAD_RMS' : 'AGENT_VAD_RMS';
 }
 
 export function parseBotToken(settings: Settings): string {
@@ -177,7 +172,7 @@ function numberSetting(
 ): number {
   const value = Number(settings[key] || fallback);
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw new Error(t('config.outOfRange', { name: key, min, max }));
+    throw new Error(t('config.outOfRange', { name: key.toLowerCase(), min, max }));
   }
   return value;
 }

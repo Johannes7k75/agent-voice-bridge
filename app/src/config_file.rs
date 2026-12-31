@@ -5,7 +5,7 @@ use crate::i18n::t;
 use crate::profile_settings::{self, ProfileSettings};
 use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -184,9 +184,9 @@ pub fn default_config_path() -> Option<PathBuf> {
     Some(base.join("dot-voice-bridge").join("config.toml"))
 }
 
-/// Loads `config.toml` if present, otherwise seeds an in-memory config from legacy `.env*` and
-/// `profiles.json` files without touching the disk. Returns `(config, loaded_from_toml)`.
-pub fn load_or_import(config_path: Option<&Path>, project_dir: Option<&Path>) -> (AppConfig, bool) {
+/// Loads `config.toml`, or starts with an empty profile without touching the disk. Also tells
+/// whether the settings come from the file.
+pub fn load(config_path: Option<&Path>) -> (AppConfig, bool) {
     if let Some(path) = config_path
         && path.is_file()
         && let Ok(text) = fs::read_to_string(path)
@@ -202,33 +202,6 @@ pub fn load_or_import(config_path: Option<&Path>, project_dir: Option<&Path>) ->
         mappings: profile_settings::load_default(),
         ..AppConfig::default()
     };
-    if let Some(project) = project_dir {
-        let env_profile =
-            read_env_file(&project.join(".env")).map(|map| env_to_profile("Default", &map));
-        let claude_profile =
-            read_env_file(&project.join(".env.claude")).map(|map| env_to_profile("Claude", &map));
-        match (env_profile, claude_profile) {
-            (Some(primary), Some(claude)) => {
-                let same_bot = !primary.bot_token.is_empty()
-                    && primary.bot_token == claude.bot_token
-                    && primary.guild_id == claude.guild_id
-                    && primary.channel_id == claude.channel_id;
-                if same_bot {
-                    config.profiles.insert("default".into(), primary);
-                } else {
-                    config.profiles.insert("default".into(), primary);
-                    config.profiles.insert("claude".into(), claude);
-                }
-            }
-            (Some(primary), None) => {
-                config.profiles.insert("default".into(), primary);
-            }
-            (None, Some(claude)) => {
-                config.profiles.insert("default".into(), claude);
-            }
-            (None, None) => {}
-        }
-    }
     config.normalize();
     (config, false)
 }
@@ -312,106 +285,6 @@ fn default_agent_vad_rms() -> u32 {
     80
 }
 
-fn read_env_file(path: &Path) -> Option<BTreeMap<String, String>> {
-    let content = fs::read_to_string(path).ok()?;
-    let mut map = BTreeMap::new();
-    for raw in content.lines() {
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        let value = value.trim().trim_matches('"').trim_matches('\'');
-        if !key.is_empty() {
-            map.insert(key.to_string(), value.to_string());
-        }
-    }
-    Some(map)
-}
-
-fn env_to_profile(label: &str, env: &BTreeMap<String, String>) -> BotProfileConfig {
-    let get = |key: &str| env.get(key).map(|v| v.trim()).filter(|v| !v.is_empty());
-    let allowed: Vec<String> = get("ALLOWED_USER_IDS")
-        .map(|list| {
-            list.split(',')
-                .map(str::trim)
-                .filter(|id| !id.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-    let mut names = BTreeMap::new();
-    if let Some(labels) = get("SPEAKER_LABELS") {
-        for pair in labels.split(',') {
-            if let Some((id, name)) = pair.trim().split_once(':') {
-                let (id, name) = (id.trim(), name.trim());
-                if !id.is_empty() && !name.is_empty() {
-                    names.insert(id.to_string(), name.to_string());
-                }
-            }
-        }
-    }
-    let dm_tasks: BTreeSet<String> = get("DM_TASK_USER_IDS")
-        .map(|list| {
-            list.split(',')
-                .map(str::trim)
-                .filter(|id| !id.is_empty())
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let mut seen = BTreeSet::new();
-    let mut users = Vec::new();
-    for id in allowed.into_iter().chain(names.keys().cloned()) {
-        if !seen.insert(id.clone()) {
-            continue;
-        }
-        users.push(UserEntry {
-            name: names.get(&id).cloned(),
-            may_assign_work: dm_tasks.contains(&id),
-            disabled: false,
-            id,
-        });
-    }
-
-    BotProfileConfig {
-        label: label.into(),
-        bot_token: get("DISCORD_BOT_TOKEN").unwrap_or_default().into(),
-        guild_id: get("DISCORD_GUILD_ID").unwrap_or_default().into(),
-        channel_id: get("DISCORD_CHANNEL_ID").unwrap_or_default().into(),
-        consent_confirmed: get("CONSENT_CONFIRMED") == Some("yes"),
-        ignore_unlisted_users: get("IGNORE_UNLISTED_USERS") == Some("yes"),
-        audio_backend: get("AUDIO_BACKEND")
-            .map(str::to_string)
-            .unwrap_or_else(default_audio_backend),
-        capture_device: get("CAPTURE_DEVICE")
-            .map(str::to_string)
-            .unwrap_or_else(default_capture_device),
-        playback_device: get("PLAYBACK_DEVICE")
-            .map(str::to_string)
-            .unwrap_or_else(default_playback_device),
-        python: get("PYTHON").map(str::to_string),
-        speaker_tags: get("SPEAKER_TAGS") == Some("yes"),
-        floor_enabled: get("FLOOR_ENABLED").map(|v| v != "no"),
-        floor_hold_ms: get("FLOOR_HOLD_MS").and_then(|v| v.parse().ok()),
-        floor_max_wait_ms: get("FLOOR_MAX_WAIT_MS").and_then(|v| v.parse().ok()),
-        floor_turn_ms: get("FLOOR_TURN_MS").and_then(|v| v.parse().ok()),
-        barge_in_ms: get("BARGE_IN_MS").and_then(|v| v.parse().ok()),
-        barge_in_rms: get("BARGE_IN_RMS")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or_else(default_barge_in_rms),
-        agent_vad_rms: get("AGENT_VAD_RMS")
-            .or_else(|| get("DOT_VAD_RMS"))
-            .and_then(|v| v.parse().ok())
-            .unwrap_or_else(default_agent_vad_rms),
-        users,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -461,35 +334,18 @@ mod tests {
             let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode, 0o600);
         }
-        let (loaded, from_toml) = load_or_import(Some(&path), None);
+        let (loaded, from_toml) = load(Some(&path));
         assert!(from_toml);
         assert_eq!(loaded, config);
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn merges_identical_legacy_env_files_and_separates_distinct_ones() {
-        let dir = temp_dir("env-merge");
-        let common = "DISCORD_BOT_TOKEN=same\nDISCORD_GUILD_ID=111111111111111111\nDISCORD_CHANNEL_ID=222222222222222222\nALLOWED_USER_IDS=333333333333333333\nSPEAKER_LABELS=333333333333333333:Anna\nCONSENT_CONFIRMED=yes\n";
-        fs::write(dir.join(".env"), common).unwrap();
-        fs::write(dir.join(".env.claude"), common).unwrap();
-        let (merged, from_toml) = load_or_import(Some(&dir.join("missing.toml")), Some(&dir));
+    fn without_a_file_there_is_one_empty_profile() {
+        let (config, from_toml) = load(Some(Path::new("/does/not/exist/config.toml")));
         assert!(!from_toml);
-        assert_eq!(merged.profiles.len(), 1);
-        assert_eq!(
-            merged.profiles["default"].users[0].name.as_deref(),
-            Some("Anna")
-        );
-
-        fs::write(
-            dir.join(".env.claude"),
-            "DISCORD_BOT_TOKEN=other\nDISCORD_GUILD_ID=111111111111111111\nDISCORD_CHANNEL_ID=222222222222222222\nCONSENT_CONFIRMED=yes\n",
-        )
-        .unwrap();
-        let (split, _) = load_or_import(Some(&dir.join("missing.toml")), Some(&dir));
-        assert_eq!(split.profiles.len(), 2);
-        assert!(split.profiles.contains_key("default"));
-        assert!(split.profiles.contains_key("claude"));
-        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(config.profiles.len(), 1);
+        assert!(config.profiles["default"].users.is_empty());
+        assert!(!config.profiles["default"].consent_confirmed);
     }
 }

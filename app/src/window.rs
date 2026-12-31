@@ -82,8 +82,7 @@ pub enum SettingsTab {
 /// Where the settings are, what they say, and whether they come from `config.toml`.
 fn load_config() -> (Option<PathBuf>, AppConfig, bool) {
     let path = config_file::default_config_path();
-    let project = locations::project_folder().ok();
-    let (config, from_toml) = config_file::load_or_import(path.as_deref(), project.as_deref());
+    let (config, from_toml) = config_file::load(path.as_deref());
     (path, config, from_toml)
 }
 

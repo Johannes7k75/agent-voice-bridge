@@ -6,7 +6,6 @@ __pycache__/
 
 # Credentials and read state stay local.
 .env*
-!.env*.example
 .dm-state.json*
 
 config.toml

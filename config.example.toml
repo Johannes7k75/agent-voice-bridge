@@ -1,0 +1,21 @@
+# Settings for the bridge without the window, which creates this file by itself.
+# Copy it to ~/.config/dot-voice-bridge/config.toml and let only yourself read it (chmod 600).
+# docs/configuration.md explains every setting. Never share or commit the bot token.
+
+default_profile = "default"
+
+[profiles.default]
+bot_token = "REPLACE_ME"
+guild_id = "SERVER ID"
+channel_id = "VOICE CHANNEL ID"
+# Only true once everybody agreed to their voice being sent to the assistant.
+consent_confirmed = false
+# Tells the assistant who is speaking. Needs espeak-ng and ffmpeg.
+speaker_tags = false
+
+# Everybody who may take part, up to 16 people or bots.
+[[profiles.default.users]]
+id = "USER ID"
+name = "Anna"
+# Whether Claude may treat direct messages from this person as tasks.
+may_assign_work = false

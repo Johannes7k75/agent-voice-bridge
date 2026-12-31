@@ -98,7 +98,7 @@ Two optional permissions: **Change Nickname** lets the bot take the name of the 
 
 ## Privacy
 
-Sound goes to Discord and to the service of the assistant you chose; only the bridge itself runs locally. Never share `config.toml`, `.env*` or `.dm-state.json`.
+Sound goes to Discord and to the service of the assistant you chose; only the bridge itself runs locally. Never share `config.toml` or `.dm-state.json`.
 
 This is an independent project, not an official integration of Discord, OpenAI or Anthropic.
 

@@ -100,7 +100,7 @@ Das Handbuch gibt es auf Deutsch, die übrigen Anleitungen auf Englisch.
 
 ## Datenschutz
 
-Der Ton geht an Discord und an den Dienst des gewählten Assistenten; nur die Bridge selbst läuft lokal. Gib `config.toml`, `.env*` und `.dm-state.json` nie weiter.
+Der Ton geht an Discord und an den Dienst des gewählten Assistenten; nur die Bridge selbst läuft lokal. Gib `config.toml` und `.dm-state.json` nie weiter.
 
 Dies ist ein unabhängiges Projekt und keine offizielle Integration von Discord, OpenAI oder Anthropic.
 

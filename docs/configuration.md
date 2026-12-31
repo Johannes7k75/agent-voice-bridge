@@ -51,24 +51,15 @@ Without a name or picture, those of the installed app are taken. On Windows they
 
 ## Without the window
 
-The window needs Rust. Without it, create the file yourself:
+The window needs Rust. Without it, copy the example and fill it in:
 
-```toml
-default_profile = "default"
-
-[profiles.default]
-bot_token = "YOUR BOT TOKEN"
-guild_id = "SERVER ID"
-channel_id = "VOICE CHANNEL ID"
-# Only after everybody agreed to their voice being sent to the assistant.
-consent_confirmed = false
-
-[[profiles.default.users]]
-id = "USER ID"
-name = "Anna"
+```bash
+mkdir -p ~/.config/dot-voice-bridge
+cp -n config.example.toml ~/.config/dot-voice-bridge/config.toml
+chmod 600 ~/.config/dot-voice-bridge/config.toml
 ```
 
-Then restrict it with `chmod 600 ~/.config/dot-voice-bridge/config.toml` and check it with `bun run doctor`.
+Then check it with `bun run doctor`.
 
 ## Shell variables
 
@@ -80,7 +71,3 @@ They are only needed in special cases.
 | `AGENT_VOICE_BRIDGE_CONFIG`   | Another path for `config.toml`                                                 |
 | `AGENT_VOICE_BRIDGE_DIR`      | The project folder, if the window is started from elsewhere                    |
 | `CLAUDE_CALL_CONSENT`         | `yes` confirms the consent for a single Claude call. The MCP server ignores it |
-
-## Older `.env` files
-
-`.env` (ChatGPT) and `.env.claude` are only read while there is no `config.toml`. The window takes them over when settings are saved for the first time; after that they no longer count. They use capital names such as `DISCORD_BOT_TOKEN`; the templates `.env.example` and `.env.claude.example` show the most common ones.
