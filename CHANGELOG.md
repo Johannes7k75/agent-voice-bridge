@@ -1,0 +1,72 @@
+# Changelog
+
+All user-facing changes are recorded here. Unreleased changes have not been tagged or published.
+
+## Unreleased
+
+### Changed
+
+- The automatic audio devices are named after the app, for example `chatgpt_bridge_out` and `firefox_bridge_in`. If you exclude them in an audio sharing app such as Nativecast, add the new names there.
+- The explanations of the audio settings appear at a question mark, and stay open after a click.
+- Shorter README with a language switch, also in German (`README.de.md`). The details moved to [usage](docs/usage.md), [MCP](docs/mcp.md), [Windows](docs/windows.md) and the [German guide](docs/de/guide.md).
+- Messages use the words of the window instead of the names from `.env`. A new [configuration guide](docs/configuration.md) explains all settings.
+- The shell variables are now called `AGENT_VOICE_BRIDGE_LANGUAGE`, `AGENT_VOICE_BRIDGE_DIR` and `AGENT_VOICE_BRIDGE_CONFIG`; the old names no longer count. `DOT_VAD_RMS` became `AGENT_VAD_RMS` (`agent_vad_rms` in `config.toml`); existing files with the old name still work.
+- `PROMPT-WINDOWS.md` became [docs/ai-setup.md](docs/ai-setup.md), a setup guide for AI agents on Linux and Windows.
+- The app is now called **Agent Voice Bridge**. Folders, settings, commands and audio stream names keep their former names, so existing setups go on working.
+- Choosing another mode during a call no longer switches at once. **Restart with …** applies the choice, and the card below already shows how it will look on Discord.
+- Opening the audio settings of KDE Plasma no longer stops the bridge. Their level meters only get 25 peak values per second. Everything else that listens still stops it.
+- The audio settings explain every value and show which devices each mode uses. **Automatic** brings back the usual ones.
+- Servers, channels and pictures from Discord are kept in `~/.cache/dot-voice-bridge`, so the settings show them at once. Discord is asked again after an hour (pictures of people: a day) or with the reload button.
+- The list of apps in manual mode shows their pictures and names as on Discord.
+- Stopping no longer waits for a login, a join or a request to Discord that is still open.
+
+### Added
+
+- Custom audio devices may contain `{name}`, which stands for the app, for example `{name}_voice`. With `{name}` in both names they also work for Claude and ChatGPT.
+- The card of a chosen app has a button that leads to its name and picture in the settings, and adds the app there if needed.
+- A green dot in the bar marks what is running. After choosing something else during a call, **Back to …** returns to it.
+- The list **Add another app** shows the picture and name each app will have on Discord.
+- The entries of the bar can be dragged to another place, besides the arrows. A line separates them from those that can be added. **Cancel** undoes all changes since opening the editor.
+- A click on the heading **Agent** or **People** mutes or unmutes the whole group.
+- English as the default interface language, with a shared German translation catalog and locale checks.
+- English primary documentation, a German guide, Linux/Windows support matrix and release acceptance checklist.
+- Linux/Windows CI, weekly dependency checks and reviewable source archive packaging with checksums.
+- MIT license with copyright notice and license metadata in the npm and Cargo packages.
+- Manual mode in the desktop window lets you choose the app to bridge (ChatGPT reads `.env`, Claude reads `.env.claude`) instead of editing a settings file to switch.
+
+- Bot profiles choose server and voice channel by name, or by one pasted ID, and find people by name or ID, with their picture and a preview before they are added.
+- `IGNORE_UNLISTED_USERS` keeps the bot in the channel when somebody who is not listed joins. They are never forwarded.
+- App looks are edited by clicking the picture or the name, and new apps are added from a menu with a preview.
+- The language can be chosen in the settings window.
+- The pencil beside the bar at the top of the window chooses which modes and apps stand there and in which order. **Settings → App Mappings** gives each a name for the bar beside the one for Discord. Apps start directly from there, and many entries scroll.
+- The agent has its own place above the people in the window. A click on it mutes it, so nobody in the channel hears it.
+- Listed people can be switched off without removing them. They then count as not listed.
+- The voices show the Discord pictures with a ring around whoever speaks. More than five people can be unfolded, and history and last speakers have their own tabs.
+- A tray icon (Linux) shows whether a call is connected or muted. **Settings → General** chooses what a click and a double click do, whether X closes into the tray, and how the app starts at login.
+- Starting the app again shows the running window instead of opening a second one.
+- Audio devices and connections left behind by a killed session are found, undone before the next call, or restored with a button in the window.
+- The window draws its own title bar. **Settings → General** switches back to the one of the desktop.
+
+### Fixed
+
+- One app with two names, such as `antigravity` and `antigravity-app`, counts as one app and is not offered twice.
+- Windows no longer claims automatic audio-route verification.
+- A bridge stopped before startup cannot subsequently log in.
+- Manual bridge commands reject unknown assistant names instead of silently choosing ChatGPT.
+- Voice-message downloads enforce the size limit on actual bytes as well as metadata.
+- MCP subprocess diagnostic history is bounded.
+- Equal Discord IDs compare equally when sorting read state.
+- Diagnostics select one assistant, distinguish optional tools and fail for missing required prerequisites.
+- Tests wait for subprocess output to close and avoid assuming an operating-system pipe buffer size.
+- The audio turn-taking test drives a virtual clock, so it no longer flakes on slow or busy machines.
+
+### Dependencies
+
+- opusscript 0.0.8 → 0.1.1.
+- sounddevice 0.5.3 → 0.5.6.
+- Rust lockfile: syn 3.0.13 → 3.0.14.
+- Replaced the unmaintained direct chrono dependency with Jiff for local timestamps.
+
+## 0.3.0
+
+TypeScript/Bun rewrite of the former Node-based 0.2.0 bridge, with a Rust/GPUI desktop window, app-call routing, participant controls, direct messages and MCP tools. This version number already existed before the current release-readiness work; no release date or published tag is implied.
