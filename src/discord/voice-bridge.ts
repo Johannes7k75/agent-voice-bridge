@@ -263,6 +263,7 @@ export class VoiceBridge {
       this.#config.audio,
       (reason) => this.stop(reason, 1),
       listenerReporter(this.#report),
+      (text) => this.#report({ type: 'message', level: 'warning', text }),
     );
     this.#devices = devices;
     let verified = false;

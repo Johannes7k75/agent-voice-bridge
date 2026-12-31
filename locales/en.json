@@ -3,6 +3,7 @@
     "numericIdNeeded": "Use the explicit numeric audio-device ID from the device list.",
     "hostApiNotUsable": "Only WASAPI and MME devices work. Choose a number from the device list.",
     "stereoNeeded": "Selected device does not offer two channels.",
+    "voicemeeterClosed": "Voicemeeter is not running, so its devices only carry silence. Start it.",
     "captureOverflow": "Capture overflow",
     "libraryNotLoaded": "The audio library could not be loaded. Install requirements.txt in .venv, and keep the project in a folder with a short path.",
     "error": "Audio error"

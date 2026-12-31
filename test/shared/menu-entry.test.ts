@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { desktopEntry, menuEntry, quotedForPowerShell } from '../../src/shared/menu-entry.ts';
 import { projectFile } from '../../src/shared/project-files.ts';
 
@@ -37,13 +37,23 @@ test('the pictures exist, and other systems are refused', () => {
 });
 
 test.skipIf(process.platform !== 'win32')(
-  'Windows creates a shortcut that leads to the program',
+  'Windows creates a shortcut that leads to the program, whatever its folder is called',
   async () => {
-    const entry = menuEntry('win32', folder);
-    await entry.create(process.execPath);
-    const script = `(New-Object -ComObject WScript.Shell).CreateShortcut(${quotedForPowerShell(entry.path)}).TargetPath`;
+    const unusual = join(folder, "日本 O'Neil Jörg");
+    mkdirSync(unusual);
+    const program = join(unusual, 'app.exe');
+    writeFileSync(program, '');
+    const entry = menuEntry('win32', unusual);
+    await entry.create('C:\\old.exe');
+    await entry.create(program);
+    const script = [
+      '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+      `$folder = (New-Object -ComObject Shell.Application).NameSpace(${quotedForPowerShell(unusual)})`,
+      `$folder.ParseName(${quotedForPowerShell(basename(entry.path))}).GetLink.Path`,
+    ].join('; ');
     const { stdout } = Bun.spawnSync(['powershell.exe', '-NoProfile', '-Command', script]);
-    expect(stdout.toString().trim().toLowerCase()).toBe(process.execPath.toLowerCase());
+    // The temporary folder may be given in its short form, such as `RUNNER~1`.
+    expect(stdout.toString().trim()).toEndWith("日本 O'Neil Jörg\\app.exe");
     entry.remove();
     expect(existsSync(entry.path)).toBe(false);
   },

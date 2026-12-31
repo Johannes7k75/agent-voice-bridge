@@ -60,6 +60,9 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 - Windows: devices with another sample rate than 48 kHz, such as 44.1 kHz, work over WASAPI.
 - Windows: `bun run doctor` only lists devices that work. DirectSound is refused, as it flooded the bridge with silence.
 - Windows: the audio settings no longer start with device names from Linux, and wrong device numbers are reported before the bot joins the channel.
+- Windows: starting the app again shows the running window there as well.
+- Windows: `bun run install-app` works in folders with any characters, such as Japanese ones.
+- Windows: `bun run doctor` and the bridge warn if Voicemeeter is installed or chosen but not running.
 - Windows: umlauts in messages of the audio helper are readable, and a missing audio library is explained.
 - Interrupted playback is reported in the chosen language.
 - `bun run package-release` also works in Git Bash.

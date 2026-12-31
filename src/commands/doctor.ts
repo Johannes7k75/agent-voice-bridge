@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { generateDependencyReport } from '@discordjs/voice';
 import { loadBridgeConfig, pythonProgram, type BridgeConfig } from '../config/bridge-config.ts';
 import { readSettings, type Assistant } from '../config/settings-file.ts';
-import { WINDOWS_HELPER } from '../devices/windows-devices.ts';
+import { deviceWarnings, WINDOWS_HELPER } from '../devices/windows-devices.ts';
 import { t } from '../i18n.ts';
 import { describeClaudeAudio } from '../modes/claude-mode.ts';
 import { readAudioGraph } from '../pipewire/audio-graph.ts';
@@ -68,6 +68,10 @@ async function diagnose(assistant: Assistant, profileId?: string): Promise<void>
     }
     if (!runVisibly(python, [WINDOWS_HELPER, 'list'])) {
       process.exitCode = 1;
+    }
+    const chosen = config && [config.audio.captureDevice, config.audio.playbackDevice];
+    for (const text of await deviceWarnings(python, chosen)) {
+      printResult(false, text, chosen !== undefined);
     }
     console.log(t('doctor.checkRoutesManually'));
   } else {

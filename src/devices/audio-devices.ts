@@ -19,19 +19,23 @@ export type FailureHandler = (reason: string) => void;
 /** Told regularly which other programs hear the call. Only PipeWire can tell. */
 export type ListenersHandler = (names: string[]) => void;
 
+/** Told about a problem that does not end the call. */
+export type WarningHandler = (text: string) => void;
+
 export type OpenAudioDevices = (
   config: AudioConfig,
   onFailure: FailureHandler,
   onListeners?: ListenersHandler,
+  onWarning?: WarningHandler,
 ) => AudioDevices;
 
-export const openAudioDevices: OpenAudioDevices = (config, onFailure, onListeners) => {
+export const openAudioDevices: OpenAudioDevices = (config, onFailure, onListeners, onWarning) => {
   switch (config.backend) {
     case 'pulse':
       return openPulseDevices(config, onFailure);
     case 'pipewire':
       return openPipeWireDevices(config, onFailure, onListeners);
     case 'windows':
-      return openWindowsDevices(config, onFailure);
+      return openWindowsDevices(config, onFailure, onWarning);
   }
 };

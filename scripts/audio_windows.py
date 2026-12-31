@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,6 +59,20 @@ def stream_options(index):
         options['extra_settings'] = sd.WasapiSettings(auto_convert=True)
     return options
 
+def is_voicemeeter_running():
+    try:
+        tasks = subprocess.run(['tasklist', '/FO', 'CSV', '/NH'], capture_output=True, timeout=10,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=True)
+    except (OSError, subprocess.SubprocessError):
+        return True  # Unknown, and a wrong warning would only confuse.
+    return any(line.lower().startswith(b'"voicemeeter') for line in tasks.stdout.splitlines())
+
+def print_warnings(selectors):
+    """The devices of Voicemeeter also exist while it is closed, but then they only carry silence."""
+    devices = [sd.query_devices(int(selector)) for selector in selectors] or sd.query_devices()
+    if any('voicemeeter' in device['name'].lower() for device in devices) and not is_voicemeeter_running():
+        print(translate('windowsAudio.voicemeeterClosed'))
+
 def capture(index):
     with sd.RawInputStream(**stream_options(index)) as stream:
         while True:
@@ -77,15 +92,18 @@ def playback(index):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('mode', choices=['list','capture','playback'])
-    parser.add_argument('device', nargs='?')
+    parser.add_argument('mode', choices=['list', 'check', 'capture', 'playback'])
+    parser.add_argument('devices', nargs='*')
     args = parser.parse_args()
+    device = args.devices[0] if args.devices else ''
     if args.mode == 'list':
         list_devices()
+    elif args.mode == 'check':
+        print_warnings(args.devices)
     elif args.mode == 'capture':
-        capture(select_device(args.device or '', 'input'))
+        capture(select_device(device, 'input'))
     else:
-        playback(select_device(args.device or '', 'output'))
+        playback(select_device(device, 'output'))
 
 if __name__ == '__main__':
     try:

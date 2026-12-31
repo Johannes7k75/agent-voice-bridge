@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 import { t, translate } from '../i18n.ts';
 import { runProgram } from './programs.ts';
 import { PROJECT_ROOT, projectFile } from './project-files.ts';
@@ -77,13 +77,19 @@ function quotedForDesktop(program: string): string {
   return `"${escaped}"`;
 }
 
+/** `Shell.Application` also takes characters outside the code page of Windows, unlike `WScript.Shell`. */
 function shortcutScript(path: string, program: string): string {
+  const icon = projectFile('app/assets/icon/app.ico');
   return [
     "$ErrorActionPreference = 'Stop'",
-    `$link = (New-Object -ComObject WScript.Shell).CreateShortcut(${quotedForPowerShell(path)})`,
-    `$link.TargetPath = ${quotedForPowerShell(program)}`,
+    '[Console]::OutputEncoding = [Text.Encoding]::UTF8',
+    // It only changes existing shortcuts, and an empty file counts as one.
+    `[IO.File]::WriteAllBytes(${quotedForPowerShell(path)}, @())`,
+    `$folder = (New-Object -ComObject Shell.Application).NameSpace(${quotedForPowerShell(dirname(path))})`,
+    `$link = $folder.ParseName(${quotedForPowerShell(basename(path))}).GetLink`,
+    `$link.Path = ${quotedForPowerShell(program)}`,
     `$link.WorkingDirectory = ${quotedForPowerShell(PROJECT_ROOT)}`,
-    `$link.IconLocation = ${quotedForPowerShell(`${projectFile('app/assets/icon/app.ico')},0`)}`,
+    `$link.SetIconLocation(${quotedForPowerShell(icon)}, 0)`,
     `$link.Description = ${quotedForPowerShell(t('menuEntry.description'))}`,
     '$link.Save()',
   ].join('; ');

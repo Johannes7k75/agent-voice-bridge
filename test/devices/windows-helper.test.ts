@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { FRAME_BYTES } from '../../src/audio/pcm.ts';
 import { WINDOWS_HELPER } from '../../src/devices/windows-devices.ts';
 import { projectFile } from '../../src/shared/project-files.ts';
@@ -102,4 +102,31 @@ testWithPython.each([[], ['abc'], ['-1']])('refuses %p as a device', (...device)
   const { code, errors } = run(['capture', '--', ...device]);
   expect(code).toBe(1);
   expect(errors[0]).toContain('numeric audio-device ID');
+});
+
+testWithPython('a closed Voicemeeter is reported, but nothing about other devices', () => {
+  const check = (tasks: string, ...devices: string[]) => {
+    const script = `
+import subprocess, sys, types
+subprocess.run = lambda *_, **__: types.SimpleNamespace(stdout=${tasks})
+import audio_windows
+sys.argv = ['audio_windows.py', 'check', *${JSON.stringify(devices)}]
+audio_windows.main()`;
+    const { stdout, stderr } = spawnSync(python!, ['-c', script], {
+      env: {
+        ...process.env,
+        AGENT_VOICE_BRIDGE_LANGUAGE: 'en',
+        PYTHONPATH: [projectFile('scripts'), projectFile('test/support/fake-sounddevice')].join(
+          delimiter,
+        ),
+        PYTHONDONTWRITEBYTECODE: '1',
+      },
+    });
+    return (stdout.toString() + stderr.toString()).trim();
+  };
+  const closed = `b'"explorer.exe","1"'`;
+  expect(check(closed, '0', '1')).toContain('Voicemeeter is not running');
+  expect(check(closed)).toContain('Voicemeeter is not running');
+  expect(check(closed, '0')).toBe('');
+  expect(check(`b'"explorer.exe","1"\\r\\n"voicemeeterpro_x64.exe","2"'`, '1')).toBe('');
 });
