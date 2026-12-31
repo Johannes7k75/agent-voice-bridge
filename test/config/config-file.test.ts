@@ -135,6 +135,10 @@ test('the example file only needs its placeholders replaced', () => {
   writeFileSync(path, filled);
   const config = loadBridgeConfig('chatgpt', directory);
   expect(config.speakerNames.get('333333333333333333')).toBe('Anna');
+  expect(readProfileConfig(path).apps).toEqual({
+    'claude-desktop': { useDefault: false },
+    chatgpt: { useDefault: true },
+  });
 });
 
 test('somebody who is switched off is treated like somebody who is not listed', () => {

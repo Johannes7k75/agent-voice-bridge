@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Guild } from 'discord.js';
 import { showAssistant } from '../../src/discord/server-profile.ts';
+import { projectFile } from '../../src/shared/project-files.ts';
 import { FakeClient } from '../support/discord.ts';
+
+/** Says that the bot looks like its own account with ChatGPT. */
+const EXAMPLE_CONFIG = projectFile('config.example.toml');
 
 function withTempIcons(
   run: (dir: string, iconA: string, iconB: string, stateFile: string) => Promise<void>,
@@ -24,7 +28,7 @@ function withTempIcons(
 function installed(dir?: string) {
   return {
     stateFile: null,
-    configFile: null,
+    configFile: EXAMPLE_CONFIG,
     searchPaths: { applicationDirs: [], iconDirs: dir ? [dir] : [] },
   };
 }
@@ -100,12 +104,12 @@ test('switching custom apps updates name and icon, avoids duplicate uploads, and
     expect(member).toEqual({ nickname: 'Terminal', avatar: null });
 
     // Switching back to default ChatGPT resets managed nick/avatar.
-    await showAssistant(guild, 'chatgpt', { stateFile, configFile: null });
+    await showAssistant(guild, 'chatgpt', { stateFile, configFile: EXAMPLE_CONFIG });
     expect(member).toEqual({ nickname: null, avatar: null });
 
     // A manually assigned nickname stays untouched.
     member.nickname = 'Eigener Name';
-    await showAssistant(guild, 'chatgpt', { stateFile, configFile: null });
+    await showAssistant(guild, 'chatgpt', { stateFile, configFile: EXAMPLE_CONFIG });
     expect(member).toEqual({ nickname: 'Eigener Name', avatar: null });
   });
 });

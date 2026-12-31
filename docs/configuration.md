@@ -35,7 +35,7 @@ These are only in the file:
 
 A bot that is allowed in the voice channel may not assign work: that is a separate switch for each person.
 
-The name and picture of each app are under its ID. Claude (`claude-desktop`) and ChatGPT (`chatgpt`) are always there:
+The name and picture of each app are under its ID. The window and the example file write entries for Claude (`claude-desktop`) and ChatGPT (`chatgpt`):
 
 ```toml
 [mappings.apps.claude-desktop]
@@ -47,7 +47,7 @@ icon = "/path/to/picture.png"
 use_default = true
 ```
 
-Without a name or picture, those of the installed app are taken. On Windows they are not looked up, so enter a picture if you want one.
+Without an entry, a name or a picture, those of the installed app are taken. On Windows they are not looked up, so enter a picture if you want one.
 
 ## Without the window
 

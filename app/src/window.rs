@@ -82,6 +82,10 @@ pub enum SettingsTab {
 /// Where the settings are, what they say, and whether they come from `config.toml`.
 fn load_config() -> (Option<PathBuf>, AppConfig, bool) {
     let path = config_file::default_config_path();
+    if let Some(path) = &path {
+        // Nothing is lost if it fails: the entries are written again with the next change.
+        let _ = config_file::add_missing_assistants(path);
+    }
     let (config, from_toml) = config_file::load(path.as_deref());
     (path, config, from_toml)
 }

@@ -4,6 +4,7 @@ import { ChannelType } from 'discord.js';
 import { parseBridgeConfig } from '../../src/config/bridge-config.ts';
 import type { Assistant } from '../../src/config/settings-file.ts';
 import { VoiceBridge } from '../../src/discord/voice-bridge.ts';
+import { projectFile } from '../../src/shared/project-files.ts';
 import { sleep } from '../../src/shared/sleep.ts';
 import { FakeClient, FakeDevices, FakeVoiceLink, toOpus } from '../support/discord.ts';
 import { EventLog } from '../support/events.ts';
@@ -308,7 +309,17 @@ test.each([
 ] as const)('with %s the nickname %p becomes %p', async (assistant, before, after) => {
   const parts = setup(['anna'], assistant);
   parts.client.member.nickname = before;
-  await connect(parts);
+  const usualConfig = process.env.AGENT_VOICE_BRIDGE_CONFIG;
+  process.env.AGENT_VOICE_BRIDGE_CONFIG = projectFile('config.example.toml');
+  try {
+    await connect(parts);
+  } finally {
+    if (usualConfig === undefined) {
+      delete process.env.AGENT_VOICE_BRIDGE_CONFIG;
+    } else {
+      process.env.AGENT_VOICE_BRIDGE_CONFIG = usualConfig;
+    }
+  }
   expect(parts.client.member.nickname).toBe(after);
   expect(parts.log.texts('message')).toEqual([]);
 });

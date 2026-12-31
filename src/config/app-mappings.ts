@@ -15,7 +15,7 @@ export interface ProfileConfig {
   apps: Record<string, ProfileOverride>;
 }
 
-/** The desktop apps of the assistants. They are in the settings like every other app. */
+/** The desktop apps of the assistants. How they look is in the settings, like for every other app. */
 export const ASSISTANT_APPS: Record<Assistant, { id: string; name: string }> = {
   claude: { id: 'claude-desktop', name: 'Claude' },
   chatgpt: { id: 'chatgpt', name: 'ChatGPT' },
@@ -36,7 +36,10 @@ const mappingsSchema = z
   .object({ claude: z.unknown(), chatgpt: z.unknown(), apps: overridesSchema })
   .partial();
 
-/** Reads the names and pictures of the apps. Anything unusable is left out. */
+/**
+ * Reads the names and pictures of the apps. Anything unusable is left out. How the assistants
+ * usually look is in `config.toml` as well: the window and the example file write it there.
+ */
 export function parseMappings(raw: unknown): ProfileConfig {
   const { claude, chatgpt, apps } = mappingsSchema.safeParse(raw).data ?? {};
   // Older files keep the assistants beside the apps.
@@ -49,12 +52,5 @@ export function parseMappings(raw: unknown): ProfileConfig {
   if (olderChatGpt && !olderChatGpt.name && !olderChatGpt.icon) {
     olderChatGpt.useDefault = true;
   }
-  return {
-    apps: {
-      [ASSISTANT_APPS.claude.id]: {},
-      [ASSISTANT_APPS.chatgpt.id]: { useDefault: true },
-      ...older,
-      ...apps,
-    },
-  };
+  return { apps: { ...older, ...apps } };
 }

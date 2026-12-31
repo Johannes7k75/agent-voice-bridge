@@ -22,3 +22,11 @@ id = "USER ID"
 name = "Anna"
 # Whether Claude may treat direct messages from this person as tasks.
 may_assign_work = false
+
+# How the bot looks during a call: with Claude like the installed app, with ChatGPT like its own
+# account. `name` and `icon` choose something else.
+[mappings.apps.claude-desktop]
+use_default = false
+
+[mappings.apps.chatgpt]
+use_default = true

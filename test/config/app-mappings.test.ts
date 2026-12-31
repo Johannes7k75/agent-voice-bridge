@@ -1,14 +1,13 @@
 import { expect, test } from 'bun:test';
 import { parseMappings } from '../../src/config/app-mappings.ts';
 
-test('the assistants are ordinary apps with a default', () => {
-  const usual = { 'claude-desktop': {}, chatgpt: { useDefault: true } };
+test('only what the file says counts, also for the assistants', () => {
   for (const raw of [undefined, 'text', {}, { apps: [] }]) {
-    expect(parseMappings(raw)).toEqual({ apps: usual });
+    expect(parseMappings(raw)).toEqual({ apps: {} });
   }
   const apps = { chatgpt: { use_default: false }, firefox: { name: ' Fox ', icon: 3 } };
   expect(parseMappings({ apps })).toEqual({
-    apps: { ...usual, chatgpt: { useDefault: false }, firefox: { name: 'Fox' } },
+    apps: { chatgpt: { useDefault: false }, firefox: { name: 'Fox' } },
   });
 });
 
