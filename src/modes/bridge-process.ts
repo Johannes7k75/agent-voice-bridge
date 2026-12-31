@@ -72,7 +72,7 @@ export class BridgeProcess implements RunningBridge {
     });
     this.#child.on('message', (message) => this.#forward(message as BridgeEvent, report));
     const reportOutput = (output: Buffer) => {
-      const text = output.toString().trim();
+      const text = Bun.stripANSI(output.toString()).trim();
       if (text) {
         report({ type: 'message', level: 'warning', text });
       }

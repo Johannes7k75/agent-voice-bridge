@@ -131,11 +131,13 @@ export class VoiceCall {
     this.#onChange();
   }
 
-  readonly #addProblem = (text: string): void => {
-    if (!text.trim()) {
+  readonly #addProblem = (output: string): void => {
+    // Programs color their errors if the environment asks for it.
+    const text = Bun.stripANSI(output).trim();
+    if (!text) {
       return;
     }
-    const problems = [...this.#status.problems, text.trim()].slice(-KEPT_PROBLEMS);
+    const problems = [...this.#status.problems, text].slice(-KEPT_PROBLEMS);
     this.#status = { ...this.#status, problems };
   };
 }

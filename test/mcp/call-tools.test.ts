@@ -113,7 +113,9 @@ test('cancelling before the call is connected stops the bridge', async () => {
 
 test('error output counts only if the program crashes', async () => {
   await using harmless = await McpSetup.start(script('console.error("Graphics notice");'));
-  await using crash = await McpSetup.start(script('console.error("kaputt"); process.exit(3);'));
+  await using crash = await McpSetup.start(
+    script(String.raw`console.error("\x1b[31mkaputt\x1b[0m"); process.exit(3);`),
+  );
   await using missing = await McpSetup.start({ chooseCommand: () => ['/gibt/es/nicht'] });
   for (const { call } of [harmless, crash, missing]) {
     call.start('claude', true);
