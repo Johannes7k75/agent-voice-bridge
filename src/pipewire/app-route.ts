@@ -1,4 +1,5 @@
 import { t } from '../i18n.ts';
+import { textOf } from '../shared/values.ts';
 import {
   type AudioGraph,
   type AudioLink,
@@ -199,10 +200,7 @@ function appIdOf(graph: AudioGraph, node: AudioNode): string | undefined {
 }
 
 function programString(graph: AudioGraph, node: AudioNode): string | undefined {
-  const value = graph.programOf(node);
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed || undefined;
+  return textOf(graph.programOf(node));
 }
 
 function chooseDisplayName(graph: AudioGraph, id: string, nodes: readonly AudioNode[]): string {

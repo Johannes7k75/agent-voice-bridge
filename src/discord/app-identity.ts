@@ -1,11 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, join } from 'node:path';
+import type { ProfileConfig } from '../config/app-mappings.ts';
 import {
   type BotProfile,
   clampNickname,
   findAppOverride,
-  type ProfileConfig,
   readProfileConfig,
 } from './profile-config.ts';
 

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import type { ProfileConfig, ProfileOverride } from '../discord/profile-config.ts';
 import { t } from '../i18n.ts';
+import { booleanOf, isRecord, numberOf, textOf, withoutUndefined } from '../shared/values.ts';
+import { parseMappings, type ProfileConfig } from './app-mappings.ts';
 import { defaultConfigFilePath } from './config-path.ts';
 import type { Assistant, Settings } from './settings-file.ts';
 
@@ -62,7 +63,7 @@ export function readTomlConfig(
   }
   if (!isRecord(parsed)) return { profiles: {}, mappings: {} };
 
-  const defaultProfile = nonEmptyString(parsed.default_profile);
+  const defaultProfile = textOf(parsed.default_profile);
   const profiles: Record<string, BotProfileEntry> = {};
   if (isRecord(parsed.profiles)) {
     for (const [id, raw] of Object.entries(parsed.profiles)) {
@@ -71,7 +72,7 @@ export function readTomlConfig(
     }
   }
 
-  const mappings = isRecord(parsed.mappings) ? parseMappings(parsed.mappings) : {};
+  const mappings = parseMappings(parsed.mappings);
   return {
     ...(defaultProfile ? { defaultProfile } : {}),
     profiles,
@@ -136,110 +137,43 @@ export function profileToSettings(
 }
 
 function parseBotProfile(raw: Record<string, unknown>): BotProfileEntry {
-  const users: UserConfigEntry[] = [];
-  if (Array.isArray(raw.users)) {
-    for (const item of raw.users) {
-      if (!isRecord(item)) continue;
-      const id = nonEmptyString(item.id);
-      if (!id) continue;
-      const name = nonEmptyString(item.name);
-      const mayAssignWork =
-        typeof item.may_assign_work === 'boolean' ? item.may_assign_work : undefined;
-      users.push({
-        id,
-        ...(name ? { name } : {}),
-        ...(mayAssignWork !== undefined ? { mayAssignWork } : {}),
-        // Anything unclear keeps the person out.
-        ...((item.disabled ?? false) !== false ? { disabled: true } : {}),
-      });
-    }
-  }
-
-  const label = nonEmptyString(raw.label);
-  const botToken = nonEmptyString(raw.bot_token);
-  const guildId = nonEmptyString(raw.guild_id);
-  const channelId = nonEmptyString(raw.channel_id);
-  const audioBackend = nonEmptyString(raw.audio_backend);
-  const captureDevice = nonEmptyString(raw.capture_device);
-  const playbackDevice = nonEmptyString(raw.playback_device);
-  const python = nonEmptyString(raw.python);
-  const floorHoldMs = finiteNumber(raw.floor_hold_ms);
-  const floorMaxWaitMs = finiteNumber(raw.floor_max_wait_ms);
-  const floorTurnMs = finiteNumber(raw.floor_turn_ms);
-  const bargeInMs = finiteNumber(raw.barge_in_ms);
-  const bargeInRms = finiteNumber(raw.barge_in_rms);
-  const agentVadRms = finiteNumber(raw.agent_vad_rms ?? raw.dot_vad_rms);
-
-  return {
-    ...(label ? { label } : {}),
-    ...(botToken ? { botToken } : {}),
-    ...(guildId ? { guildId } : {}),
-    ...(channelId ? { channelId } : {}),
-    ...(typeof raw.consent_confirmed === 'boolean'
-      ? { consentConfirmed: raw.consent_confirmed }
-      : {}),
-    ...(typeof raw.ignore_unlisted_users === 'boolean'
-      ? { ignoreUnlistedUsers: raw.ignore_unlisted_users }
-      : {}),
-    ...(audioBackend ? { audioBackend } : {}),
-    ...(captureDevice ? { captureDevice } : {}),
-    ...(playbackDevice ? { playbackDevice } : {}),
-    ...(python ? { python } : {}),
-    ...(typeof raw.speaker_tags === 'boolean' ? { speakerTags: raw.speaker_tags } : {}),
-    ...(typeof raw.floor_enabled === 'boolean' ? { floorEnabled: raw.floor_enabled } : {}),
-    ...(floorHoldMs !== undefined ? { floorHoldMs } : {}),
-    ...(floorMaxWaitMs !== undefined ? { floorMaxWaitMs } : {}),
-    ...(floorTurnMs !== undefined ? { floorTurnMs } : {}),
-    ...(bargeInMs !== undefined ? { bargeInMs } : {}),
-    ...(bargeInRms !== undefined ? { bargeInRms } : {}),
-    ...(agentVadRms !== undefined ? { agentVadRms } : {}),
-    ...(users.length ? { users } : {}),
-  };
+  const users = Array.isArray(raw.users) ? raw.users.flatMap(parseUser) : [];
+  return withoutUndefined({
+    label: textOf(raw.label),
+    botToken: textOf(raw.bot_token),
+    guildId: textOf(raw.guild_id),
+    channelId: textOf(raw.channel_id),
+    consentConfirmed: booleanOf(raw.consent_confirmed),
+    ignoreUnlistedUsers: booleanOf(raw.ignore_unlisted_users),
+    audioBackend: textOf(raw.audio_backend),
+    captureDevice: textOf(raw.capture_device),
+    playbackDevice: textOf(raw.playback_device),
+    python: textOf(raw.python),
+    speakerTags: booleanOf(raw.speaker_tags),
+    floorEnabled: booleanOf(raw.floor_enabled),
+    floorHoldMs: numberOf(raw.floor_hold_ms),
+    floorMaxWaitMs: numberOf(raw.floor_max_wait_ms),
+    floorTurnMs: numberOf(raw.floor_turn_ms),
+    bargeInMs: numberOf(raw.barge_in_ms),
+    bargeInRms: numberOf(raw.barge_in_rms),
+    agentVadRms: numberOf(raw.agent_vad_rms ?? raw.dot_vad_rms),
+    users: users.length ? users : undefined,
+  });
 }
 
-function parseMappings(raw: Record<string, unknown>): ProfileConfig {
-  const claude = isRecord(raw.claude) ? parseMappingOverride(raw.claude) : undefined;
-  const chatgpt = isRecord(raw.chatgpt) ? parseMappingOverride(raw.chatgpt) : undefined;
-  const apps: Record<string, ProfileOverride> = {};
-  if (isRecord(raw.apps)) {
-    for (const [id, entry] of Object.entries(raw.apps)) {
-      if (!id.trim() || !isRecord(entry)) continue;
-      apps[id.trim()] = parseMappingOverride(entry);
-    }
-  }
-  return {
-    ...(claude ? { claude } : {}),
-    ...(chatgpt ? { chatgpt } : {}),
-    ...(Object.keys(apps).length ? { apps } : {}),
-  };
-}
-
-function parseMappingOverride(raw: Record<string, unknown>): ProfileOverride {
-  const name = nonEmptyString(raw.name);
-  const icon = nonEmptyString(raw.icon);
-  const useDefault =
-    typeof raw.use_default === 'boolean'
-      ? raw.use_default
-      : typeof raw.useDefault === 'boolean'
-        ? raw.useDefault
-        : undefined;
-  return {
-    ...(name ? { name } : {}),
-    ...(icon ? { icon } : {}),
-    ...(useDefault !== undefined ? { useDefault } : {}),
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function nonEmptyString(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed || undefined;
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+/** Returns nothing for an entry without an ID. */
+function parseUser(raw: unknown): UserConfigEntry[] {
+  if (!isRecord(raw)) return [];
+  const id = textOf(raw.id);
+  if (!id) return [];
+  // Anything unclear keeps the person out.
+  const isDisabled = (raw.disabled ?? false) !== false;
+  return [
+    withoutUndefined({
+      id,
+      name: textOf(raw.name),
+      mayAssignWork: booleanOf(raw.may_assign_work),
+      disabled: isDisabled || undefined,
+    }),
+  ];
 }

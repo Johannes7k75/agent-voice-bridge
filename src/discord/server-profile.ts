@@ -3,13 +3,10 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Guild } from 'discord.js';
 import type { Assistant } from '../config/settings-file.ts';
+import { isRecord, textOf } from '../shared/values.ts';
 import { isValidAvatarFile } from './app-identity.ts';
-import {
-  type BotProfile,
-  clampNickname,
-  type ProfileConfig,
-  readProfileConfig,
-} from './profile-config.ts';
+import type { ProfileConfig } from '../config/app-mappings.ts';
+import { type BotProfile, clampNickname, readProfileConfig } from './profile-config.ts';
 
 const CLAUDE = 'Claude';
 /** Comes with Claude Desktop on Linux. Without it the bot keeps its own picture. */
@@ -120,17 +117,12 @@ function defaultStateFile(guild: Guild): string | null {
 
 function readStateMap(stateFile: string): Record<string, ManagedProfile> {
   try {
-    const parsed = JSON.parse(readFileSync(stateFile, 'utf8')) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const parsed: unknown = JSON.parse(readFileSync(stateFile, 'utf8'));
+    if (!isRecord(parsed)) return {};
     const map: Record<string, ManagedProfile> = {};
-    for (const [guildId, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!value || typeof value !== 'object') continue;
-      const entry = value as Record<string, unknown>;
-      if (typeof entry.nick !== 'string') continue;
-      map[guildId] = {
-        nick: entry.nick,
-        icon: typeof entry.icon === 'string' ? entry.icon : null,
-      };
+    for (const [guildId, entry] of Object.entries(parsed)) {
+      if (!isRecord(entry) || typeof entry.nick !== 'string') continue;
+      map[guildId] = { nick: entry.nick, icon: textOf(entry.icon) ?? null };
     }
     return map;
   } catch {

@@ -1,4 +1,5 @@
 import type { Readable } from 'node:stream';
+import { isRecord } from './values.ts';
 
 /** What the window and the modes send to mute somebody, as one JSON line or message. */
 export interface MuteRequest {
@@ -12,11 +13,8 @@ export interface MuteRequest {
 
 export function isMuteRequest(message: unknown): message is MuteRequest {
   return (
-    typeof message === 'object' &&
-    message !== null &&
-    'type' in message &&
+    isRecord(message) &&
     message.type === 'mute' &&
-    'muted' in message &&
     typeof message.muted === 'boolean' &&
     (!('name' in message) || typeof message.name === 'string') &&
     (!('target' in message) || message.target === 'assistant')

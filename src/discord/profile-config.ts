@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { parseMappings, type ProfileConfig, type ProfileOverride } from '../config/app-mappings.ts';
 import { readTomlConfig } from '../config/config-file.ts';
 import { defaultConfigFilePath } from '../config/config-path.ts';
 
@@ -8,18 +9,6 @@ export interface BotProfile {
   name?: string;
   icon?: string;
   useDefault?: boolean;
-}
-
-export interface ProfileOverride {
-  name?: string | null;
-  icon?: string | null;
-  useDefault?: boolean;
-}
-
-export interface ProfileConfig {
-  claude?: ProfileOverride;
-  chatgpt?: ProfileOverride;
-  apps?: Record<string, ProfileOverride>;
 }
 
 /** Clamps a Discord server nickname to Discord's 32-character limit. */
@@ -59,23 +48,7 @@ export function readProfileConfig(configFile?: string | null): ProfileConfig {
 function readJsonProfileConfig(configFile: string | null): ProfileConfig {
   if (!configFile) return {};
   try {
-    const raw = JSON.parse(readFileSync(configFile, 'utf8')) as unknown;
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
-    const record = raw as Record<string, unknown>;
-    const apps: Record<string, ProfileOverride> = {};
-    if (record.apps && typeof record.apps === 'object' && !Array.isArray(record.apps)) {
-      for (const [id, value] of Object.entries(record.apps as Record<string, unknown>)) {
-        const parsed = parseOverride(value);
-        if (parsed && id.trim()) apps[id.trim()] = parsed;
-      }
-    }
-    const claude = parseOverride(record.claude);
-    const chatgpt = parseOverride(record.chatgpt);
-    return {
-      ...(claude ? { claude } : {}),
-      ...(chatgpt ? { chatgpt } : {}),
-      ...(Object.keys(apps).length ? { apps } : {}),
-    };
+    return parseMappings(JSON.parse(readFileSync(configFile, 'utf8')));
   } catch {
     return {};
   }
@@ -91,17 +64,4 @@ export function findAppOverride(config: ProfileConfig, appId: string): ProfileOv
     if (key.toLowerCase() === needle) return value;
   }
   return undefined;
-}
-
-function parseOverride(value: unknown): ProfileOverride | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const record = value as Record<string, unknown>;
-  const name = typeof record.name === 'string' && record.name.trim() ? record.name.trim() : null;
-  const icon = typeof record.icon === 'string' && record.icon.trim() ? record.icon.trim() : null;
-  const useDefault = typeof record.useDefault === 'boolean' ? record.useDefault : undefined;
-  const result: ProfileOverride = {};
-  if (name !== null) result.name = name;
-  if (icon !== null) result.icon = icon;
-  if (useDefault !== undefined) result.useDefault = useDefault;
-  return result;
 }
