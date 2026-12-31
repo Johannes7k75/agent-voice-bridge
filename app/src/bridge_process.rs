@@ -84,8 +84,8 @@ impl BridgeProcess {
     }
 }
 
-/// Builds the command for a mode. Only the manual bridge chooses an assistant and optional active
-/// app; the other modes are dedicated to one app already.
+/// Builds the command for a mode. Only the manual mode chooses an assistant and an active app; the
+/// others follow the app of their assistant.
 fn command_for(
     bun: &Path,
     project: &Path,
@@ -95,21 +95,18 @@ fn command_for(
     profile_id: Option<&str>,
 ) -> Command {
     let mut command = Command::new(bun);
-    if mode == Mode::Manual
-        && let Some(app_id) = target_app
-    {
-        command
-            .arg(project.join("src/commands/app-mode.ts"))
-            .arg("--events")
-            .arg("--assistant")
-            .arg(assistant.argument())
-            .arg("--app")
-            .arg(app_id);
-    } else {
-        command.arg(project.join(mode.command())).arg("--events");
-        if mode == Mode::Manual {
+    command
+        .arg(project.join("src/commands/bridge.ts"))
+        .arg("--events");
+    let app_id = match mode.assistant() {
+        Some(own) => Some(own.app_id()),
+        None => {
             command.arg("--assistant").arg(assistant.argument());
+            target_app
         }
+    };
+    if let Some(app_id) = app_id {
+        command.arg("--app").arg(app_id);
     }
     if let Some(profile_id) = profile_id {
         command.arg("--profile").arg(profile_id);
@@ -274,7 +271,7 @@ mod tests {
                 Some("main")
             ),
             [
-                "/project/src/commands/app-mode.ts",
+                "/project/src/commands/bridge.ts",
                 "--events",
                 "--assistant",
                 "chatgpt",
@@ -292,19 +289,22 @@ mod tests {
                 Some("main")
             ),
             [
-                "/project/src/commands/claude-mode.ts",
+                "/project/src/commands/bridge.ts",
                 "--events",
+                "--app",
+                "claude-desktop",
                 "--profile",
                 "main"
             ]
         );
-        for mode in [Mode::Claude, Mode::ChatGpt] {
-            let arguments = args(mode, Assistant::Claude, Some("antigravity"), None);
-            assert!(
-                !arguments
-                    .iter()
-                    .any(|arg| arg == "--assistant" || arg == "--app")
-            );
-        }
+        assert_eq!(
+            args(Mode::ChatGpt, Assistant::Claude, Some("antigravity"), None),
+            [
+                "/project/src/commands/bridge.ts",
+                "--events",
+                "--app",
+                "chatgpt"
+            ]
+        );
     }
 }

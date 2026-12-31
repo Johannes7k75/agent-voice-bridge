@@ -53,12 +53,12 @@ impl Mode {
         .filter(|mode| Self::AVAILABLE.contains(mode))
     }
 
-    /// Path of the command inside the project.
-    pub fn command(self) -> &'static str {
+    /// The assistant whose calls the mode follows.
+    pub fn assistant(self) -> Option<Assistant> {
         match self {
-            Mode::Claude => "src/commands/claude-mode.ts",
-            Mode::ChatGpt => "src/commands/discord-mode.ts",
-            Mode::Manual => "src/commands/bridge.ts",
+            Mode::Claude => Some(Assistant::Claude),
+            Mode::ChatGpt => Some(Assistant::ChatGpt),
+            Mode::Manual => None,
         }
     }
 }

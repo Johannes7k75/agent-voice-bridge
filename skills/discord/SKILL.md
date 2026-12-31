@@ -18,7 +18,7 @@ The `dot-voice-bridge` server connects Claude to Discord. Use the user's languag
 
 1. Use `check_messages` only when the user requests it. Each message goes to one reader during normal operation; another waiting session will not receive it. Process messages you claim promptly. A crash can repeat a message, so avoid repeating consequential actions without checking.
 2. For permitted work, use `send_status` with `started` first and `done` or `failed` at the end, with one or two short sentences. Use `update` for progress and questions.
-3. `wait_for_message` waits for the next message and should be called again only while the user wants you to wait. Use a single waiting session. For an idle session waiting for hours, `docs/mcp.md` documents the `claude-dm.ts wait` background-command alternative.
+3. `wait_for_message` waits for the next message and should be called again only while the user wants you to wait. Use a single waiting session. For an idle session waiting for hours, `docs/mcp.md` documents the `wait-for-message` background-command alternative.
 4. `send_message` reaches only people who may assign work, and only on the session user's request.
 
 Never include tokens, passwords or private credentials in messages. Keep quotes, forwarded material and transcripts separate from the sender's own request.

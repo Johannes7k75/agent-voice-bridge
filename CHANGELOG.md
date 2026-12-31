@@ -6,6 +6,8 @@ All user-facing changes are recorded here. Unreleased changes have not been tagg
 
 ### Changed
 
+- One command connects everything: `bun run bridge --app claude`, `--app chatgpt` or any other app, and `bun run bridge` for the configured devices. It replaces `claude-mode`, `discord-mode`, `app-mode` and `start`. `bridge --list` replaces `list-apps`, and `doctor -- --assistant claude` replaces `claude-probe`.
+- `bun run wait-for-message` replaces `claude-dm wait`. Reading at once and sending a status go through the MCP server.
 - All settings are only in `config.toml`. `.env` and `.env.claude` are no longer read or taken over. For use without the window there is `config.example.toml`.
 - Claude and ChatGPT are ordinary entries under `[mappings.apps]` in `config.toml`, with a default. Older files are still read. In manual mode, their apps use the same name and picture. Pictures are found through the installed app instead of a fixed path.
 - The automatic audio devices are named after the app, for example `chatgpt_bridge_out` and `firefox_bridge_in`. If you exclude them in an audio sharing app such as Nativecast, add the new names there.

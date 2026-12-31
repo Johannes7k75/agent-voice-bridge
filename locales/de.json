@@ -14,7 +14,8 @@
     "settingsComplete": "Die Einstellungen sind vollständig",
     "capture": "Aufnahme (sources)",
     "playback": "Wiedergabe (sinks)",
-    "usage": "Aufruf: bun run doctor -- --assistant chatgpt|claude [--profile PROFIL]"
+    "usage": "Aufruf: bun run doctor -- --assistant chatgpt|claude [--profile PROFIL]",
+    "claudeCall": "Claude-Sprachanruf"
   },
   "transcription": {
     "invalidSize": "Die Audiodatei ist größer als 25 MB oder hat eine ungültige Größe.",
@@ -30,9 +31,8 @@
     "dm": {
       "none": "Keine neuen Direktnachrichten.",
       "heading": "Direktnachrichten:",
-      "sent": "An {name} gesendet: {text}",
       "invalidTimeout": "--timeout muss zwischen 0 und 1440 Minuten liegen.",
-      "usage": "Aufruf: bun src/commands/claude-dm.ts BEFEHL\n  check                          neue Direktnachrichten ausgeben, eine JSON-Zeile je Nachricht\n  wait [--timeout MINUTEN]       warten, bis eine neue Nachricht da ist (Standard: 60)\n  status ID started [TEXT]       dem Absender „Ich arbeite jetzt dran.“ antworten\n  status ID update TEXT          Zwischenstand oder Rückfrage senden\n  status ID done [TEXT]          „Fertig.“ antworten\n  status ID failed [TEXT]        „Hat nicht geklappt.“ antworten"
+      "usage": "Aufruf: bun run wait-for-message [--timeout MINUTEN]\nWartet auf eine neue Direktnachricht an den Bot und gibt sie als JSON aus, eine Zeile je Nachricht. Wartet sonst 60 Minuten."
     }
   },
   "bridge": {
@@ -66,7 +66,8 @@
     "bunNotFound": "Bun wurde nicht gefunden. Installation: https://bun.com",
     "notStarted": "Die Bridge konnte nicht gestartet werden",
     "notRunning": "Die Bridge läuft nicht",
-    "muteFailed": "Stummschalten hat nicht funktioniert"
+    "muteFailed": "Stummschalten hat nicht funktioniert",
+    "usage": "Aufruf: bun run bridge [--app APP] [--profile PROFIL]\n  --app APP          eine laufende App verbinden, zum Beispiel claude, chatgpt oder firefox\n  (ohne --app)       die eingestellten Audiogeräte verbinden\n  --list [--json]    die laufenden Apps und ihre IDs zeigen\n  --assistant NAME   wessen Einstellungen gelten, wenn die App nicht Claude oder ChatGPT ist: chatgpt (Standard) oder claude"
   },
   "mode": {
     "claude": {

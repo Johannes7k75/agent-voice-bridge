@@ -424,31 +424,27 @@ impl BridgeWindow {
     }
 
     fn refresh_apps(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        #[cfg(target_os = "linux")]
-        {
-            let list_apps = self.list_apps;
-            self.loading_apps = true;
-            let (sender, receiver) = async_channel::bounded(1);
-            std::thread::spawn(move || {
-                let _ = sender.send_blocking(list_apps());
-            });
-            self._refresh_apps = cx.spawn_in(window, async move |view, cx| {
-                let result = receiver.recv().await.ok();
-                let _ = view.update_in(cx, |view, window, cx| {
-                    let apps = match result {
-                        Some(Ok(apps)) => apps,
-                        _ => Vec::new(),
-                    };
-                    view.loading_apps = false;
-                    view.set_active_apps(apps, window, cx);
-                });
-            });
-            cx.notify();
+        if !cfg!(target_os = "linux") {
+            return;
         }
-        #[cfg(not(target_os = "linux"))]
-        {
-            let _ = (window, cx);
-        }
+        let list_apps = self.list_apps;
+        self.loading_apps = true;
+        let (sender, receiver) = async_channel::bounded(1);
+        std::thread::spawn(move || {
+            let _ = sender.send_blocking(list_apps());
+        });
+        self._refresh_apps = cx.spawn_in(window, async move |view, cx| {
+            let result = receiver.recv().await.ok();
+            let _ = view.update_in(cx, |view, window, cx| {
+                let apps = match result {
+                    Some(Ok(apps)) => apps,
+                    _ => Vec::new(),
+                };
+                view.loading_apps = false;
+                view.set_active_apps(apps, window, cx);
+            });
+        });
+        cx.notify();
     }
 
     /// The window then belongs to this one call: both end together.

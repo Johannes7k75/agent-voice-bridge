@@ -5,6 +5,8 @@ import { loadBridgeConfig, pythonProgram, type BridgeConfig } from '../config/br
 import { readSettings, type Assistant } from '../config/settings-file.ts';
 import { WINDOWS_HELPER } from '../devices/windows-devices.ts';
 import { t } from '../i18n.ts';
+import { describeClaudeAudio } from '../modes/claude-mode.ts';
+import { readAudioGraph } from '../pipewire/audio-graph.ts';
 import { errorMessage } from '../shared/errors.ts';
 
 const { values } = parseArgs({
@@ -21,10 +23,10 @@ if (values.help) {
   console.error(t('command.unknownAssistant'));
   process.exitCode = 1;
 } else {
-  diagnose(values.assistant, values.profile?.trim() || undefined);
+  await diagnose(values.assistant, values.profile?.trim() || undefined);
 }
 
-function diagnose(assistant: Assistant, profileId?: string): void {
+async function diagnose(assistant: Assistant, profileId?: string): Promise<void> {
   printHeading(t('common.settings'));
   let config: BridgeConfig | undefined;
   try {
@@ -75,6 +77,19 @@ function diagnose(assistant: Assistant, profileId?: string): void {
         process.exitCode = 1;
       }
     }
+  }
+  if (assistant === 'claude' && process.platform === 'linux') {
+    await describeClaudeCall();
+  }
+}
+
+/** Shows what Claude Desktop is playing and recording, without touching or reading any audio. */
+async function describeClaudeCall(): Promise<void> {
+  printHeading(t('doctor.claudeCall'));
+  try {
+    console.log(describeClaudeAudio(await readAudioGraph()).join('\n'));
+  } catch (error) {
+    printResult(false, errorMessage(error));
   }
 }
 

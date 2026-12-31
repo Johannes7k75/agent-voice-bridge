@@ -1,4 +1,4 @@
-// Lets Claude read direct messages to its bot and answer their author with a status.
+// Waits for the next direct message to the bot, so that an idle Claude session is woken up by it.
 // Standard output holds nothing but the messages, one JSON line each.
 import { parseArgs } from 'node:util';
 import { loadDirectMessageConfig } from '../direct-messages/config.ts';
@@ -7,8 +7,6 @@ import { listenForMessages, waitForMessages } from '../direct-messages/listener.
 import { openDirectMessages } from '../direct-messages/open.ts';
 import { t } from '../i18n.ts';
 import { errorMessage } from '../shared/errors.ts';
-
-const USAGE = t('command.dm.usage');
 
 const NOTHING_NEW = t('command.dm.none');
 const MAX_TIMEOUT_MINUTES = 1440;
@@ -24,37 +22,16 @@ try {
 }
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({
-    allowPositionals: true,
+  const { values } = parseArgs({
     options: {
       timeout: { type: 'string', default: '60' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
   if (values.help) {
-    return console.log(USAGE);
+    return console.log(t('command.dm.usage'));
   }
-
-  const [command, ...rest] = positionals;
-  if (command === 'check' && !rest.length) {
-    return check();
-  }
-  if (command === 'wait' && !rest.length) {
-    return wait(parseTimeout(values.timeout));
-  }
-  const [messageId, status, ...note] = rest;
-  if (command === 'status' && messageId && status) {
-    return sendStatus(messageId, status, note.join(' '));
-  }
-  console.error(USAGE);
-  process.exitCode = 2;
-}
-
-async function check(): Promise<void> {
-  const messages = openDirectMessages(loadDirectMessageConfig());
-  if (!(await messages.check(print))) {
-    console.error(NOTHING_NEW);
-  }
+  return wait(parseTimeout(values.timeout));
 }
 
 async function wait(timeoutMinutes: number): Promise<void> {
@@ -84,12 +61,6 @@ async function checkOnce(messages: DirectMessages): Promise<boolean> {
     }
   }
   return printed > 0;
-}
-
-async function sendStatus(messageId: string, status: string, note: string): Promise<void> {
-  const messages = openDirectMessages(loadDirectMessageConfig());
-  const { to, content } = await messages.sendStatus(messageId, status, note);
-  console.log(t('command.dm.sent', { name: to, text: content }));
 }
 
 function parseTimeout(value: string): number {

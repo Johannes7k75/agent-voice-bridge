@@ -6,6 +6,7 @@ import german from '../locales/de.json';
 import english from '../locales/en.json';
 import { flattenMessages, resolveLanguage, translate } from '../src/i18n.ts';
 import { PROJECT_ROOT, projectFile } from '../src/shared/project-files.ts';
+import { isolatedEnvironment } from './support/run-command.ts';
 
 const ENGLISH = flattenMessages(english);
 const GERMAN = flattenMessages(german);
@@ -58,9 +59,9 @@ test('every message is used, and every use names an existing message and its val
 
 test.each(['en', 'de'])('CLI help follows the selected language: %s', (language) => {
   const result = Bun.spawnSync(
-    [process.execPath, projectFile('src/commands/claude-dm.ts'), '--help'],
+    [process.execPath, projectFile('src/commands/bridge.ts'), '--help'],
     {
-      env: { ...process.env, AGENT_VOICE_BRIDGE_LANGUAGE: language },
+      env: isolatedEnvironment({ AGENT_VOICE_BRIDGE_LANGUAGE: language }),
     },
   );
   expect(result.exitCode).toBe(0);
@@ -72,7 +73,7 @@ test('the language chosen in the settings wins over the environment', () => {
   const config = join(folder, 'config.toml');
   writeFileSync(config, 'language = "de"\n');
   const result = Bun.spawnSync(
-    [process.execPath, projectFile('src/commands/claude-dm.ts'), '--help'],
+    [process.execPath, projectFile('src/commands/bridge.ts'), '--help'],
     { env: { ...process.env, AGENT_VOICE_BRIDGE_CONFIG: config } },
   );
   rmSync(folder, { recursive: true });

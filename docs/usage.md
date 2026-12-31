@@ -7,16 +7,14 @@ Everything beyond the [quick start](../README.md#quick-start). See also [configu
 | Command                                | Purpose                                                     |
 | -------------------------------------- | ----------------------------------------------------------- |
 | `bun run app`                          | Build and open the desktop window                           |
-| `bun run claude-mode`                  | Follow one Claude Desktop call on Linux                     |
-| `bun run discord-mode`                 | Follow one ChatGPT desktop call on Linux                    |
-| `bun run app-mode -- --app APP`        | Route any active Linux audio app through the bridge         |
-| `bun run list-apps -- --json`          | List active Linux audio apps recognized by PipeWire         |
-| `bun run start`                        | Manually bridge the configured devices, ChatGPT profile     |
-| `bun run start -- --assistant claude`  | Manually bridge the configured devices, Claude profile      |
-| `bun run claude-probe`                 | Inspect Claude audio streams without connecting a call      |
-| `bun run doctor -- --assistant claude` | Check Claude configuration, required programs and devices   |
+| `bun run bridge --app claude`          | Follow one Claude Desktop call on Linux                     |
+| `bun run bridge --app chatgpt`         | Follow one ChatGPT desktop call on Linux                    |
+| `bun run bridge --app APP`             | Route any other active Linux audio app through the bridge   |
+| `bun run bridge --list`                | List active Linux audio apps with their IDs                 |
+| `bun run bridge`                       | Manually bridge the configured devices                      |
+| `bun run doctor -- --assistant claude` | Check Claude configuration, programs, devices and its call  |
 | `bun run doctor`                       | Check ChatGPT configuration, required programs and devices  |
-| `bun run claude-dm -- --help`          | Show direct-message usage                                   |
+| `bun run wait-for-message`             | Wait for a [direct message](mcp.md#direct-messages)         |
 | `bun run mcp-server`                   | Start the stdio MCP server; normally launched by the client |
 | `bun run verify`                       | Check TypeScript, lint, formatting and tests                |
 
@@ -34,7 +32,7 @@ The bridge creates its own audio devices for the call and removes them afterward
 
 **Settings.** **Bot Profiles** holds the bot token, the voice channel, the allowed users, the consent and the audio devices. **App Mappings** holds the name and picture for each app. Nothing counts before **Save**. With several bot profiles, manual mode lets you choose one.
 
-In the terminal, `bun run list-apps` shows the app IDs and `bun run app-mode -- --app <id> [--profile <id>]` bridges one.
+In the terminal, `bun run bridge --list` shows the app IDs and `bun run bridge --app <id> [--profile <id>]` bridges one. For Claude and ChatGPT, the command applies the stricter rules of their modes by itself. Without an app, `--assistant claude` uses the Claude profile.
 
 ## Muting and interrupting
 
@@ -49,7 +47,7 @@ For two assistants, use one bridge and bot per computer and allow the other bot'
 1. Run `bash scripts/linux-audio.sh setup` once per login. It creates `Dot_Output` and `Dot_Microphone` without changing defaults.
 2. Open the assistant in a dedicated browser instance. In `pavucontrol`, route its playback to `Dot_Output` and its recording input to the monitor of `Dot_Microphone`.
 3. Keep the normal Discord client on your real microphone and headphones.
-4. Under **Settings → Bot Profiles → Audio**, choose **Automatic** devices. Without an app, these are the two from step 1. Run `bun run doctor`, then `bun run start`.
+4. Under **Settings → Bot Profiles → Audio**, choose **Automatic** devices. Without an app, these are the two from step 1. Run `bun run doctor`, then `bun run bridge`.
 5. Stop the bridge before running `bash scripts/linux-audio.sh cleanup` to remove those devices.
 
 Separate browser windows can share an audio process. Verify actual streams; do not assume that a separate window isolates unrelated tabs.
@@ -57,7 +55,7 @@ Separate browser windows can share an audio process. Verify actual streams; do n
 ## Troubleshooting
 
 - Start with `bun run doctor -- --assistant claude` or `bun run doctor`. It checks local prerequisites without logging into Discord or showing setting values. Optional tools are labeled separately.
-- No call detected: use `bun run claude-probe`, confirm the desktop app and microphone are active, then let the assistant speak briefly.
+- No call detected: run `bun run doctor -- --assistant claude`, which shows the audio streams of Claude, confirm the desktop app and microphone are active, then let the assistant speak briefly.
 - Route changed or tapped: remove unwanted audio sharing and restart. In OpenXLR set only the assistant to **Not Managed** if necessary. In Nativecast exclude Discord, the assistant, the bridge and its virtual devices. Do not disable route guards.
 - No audio on Windows: recheck numeric indices, stereo/48 kHz support and B1/B2 isolation. Never route a real microphone onto the bridge buses.
 - An unknown participant or moved bot ends the call. A disconnected voice session does not automatically reconnect.

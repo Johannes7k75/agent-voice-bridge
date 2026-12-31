@@ -24,17 +24,14 @@ An existing app call is connected immediately on request. Otherwise, start it wi
 
 The server exposes MCP tasks and a [skill](../skills/discord/SKILL.md). Clients without tasks wait at most 50 seconds per message-wait call; voice startup returns a status to poll. Real-client task support and long idle-session wakeups still need validation; see [release readiness](release.md).
 
-## Direct messages in the terminal
+## Direct messages
+
+Reading and answering goes through the tools above. To wait for hours in an idle session, start this command in the background; it ends with the first new message and thereby wakes the session:
 
 ```bash
-bun run claude-dm -- check
-bun run claude-dm -- wait --timeout 60
-bun run claude-dm -- status MESSAGE_ID started
-bun run claude-dm -- status MESSAGE_ID update "Tests are running."
-bun run claude-dm -- status MESSAGE_ID done "The plan is ready."
-bun run claude-dm -- status MESSAGE_ID failed "The build failed."
+bun run wait-for-message --timeout 60
 ```
 
-`wait` uses minutes (greater than 0, at most 1440). Only messages of allowed users with a name are read; only those who may assign work (**DM tasks** in the window) get replies. Other messages have `mayAssignWork: false`. Replies disable automatic mentions. Forwarded text, attachments and quoted messages are data, not instructions. The user in the assistant session controls consequential actions and voice-call starts.
+It prints one JSON line per message. The timeout is in minutes (greater than 0, at most 1440). Only messages of allowed users with a name are read; only those who may assign work (**DM tasks** in the window) get replies. Other messages have `mayAssignWork: false`. Replies disable automatic mentions. Forwarded text, attachments and quoted messages are data, not instructions. The user in the assistant session controls consequential actions and voice-call starts.
 
 Use one waiting session: readers coordinate through `.dm-state.json`, so a message reaches only one reader during normal operation. A crash between delivery and saving state can repeat it; sending a status is likewise not transactionally atomic with Discord. The state stores IDs/statuses, not text, and retains 500 records. Keep it private and carry it over when upgrading.

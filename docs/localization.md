@@ -8,7 +8,7 @@ Choose the language in the window under **Settings → General**. It is stored a
 
 ```bash
 AGENT_VOICE_BRIDGE_LANGUAGE=de bun run app
-AGENT_VOICE_BRIDGE_LANGUAGE=en bun run claude-mode
+AGENT_VOICE_BRIDGE_LANGUAGE=en bun run bridge --app claude
 ```
 
 ```powershell

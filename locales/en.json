@@ -14,7 +14,8 @@
     "settingsComplete": "The settings are complete",
     "capture": "Capture (sources)",
     "playback": "Playback (sinks)",
-    "usage": "Usage: bun run doctor -- --assistant chatgpt|claude [--profile PROFILE]"
+    "usage": "Usage: bun run doctor -- --assistant chatgpt|claude [--profile PROFILE]",
+    "claudeCall": "Claude voice call"
   },
   "transcription": {
     "invalidSize": "The audio file exceeds 25 MB or has an invalid size.",
@@ -30,9 +31,8 @@
     "dm": {
       "none": "No new direct messages.",
       "heading": "Direct messages:",
-      "sent": "Sent to {name}: {text}",
       "invalidTimeout": "--timeout must be greater than 0 and at most 1440 minutes.",
-      "usage": "Usage: bun src/commands/claude-dm.ts COMMAND\n  check                          print new direct messages, one JSON line per message\n  wait [--timeout MINUTES]        wait for a new message (default: 60)\n  status ID started [TEXT]        reply that work has started\n  status ID update TEXT           send progress or a question\n  status ID done [TEXT]           reply that work is done\n  status ID failed [TEXT]         reply that work failed"
+      "usage": "Usage: bun run wait-for-message [--timeout MINUTES]\nWaits for a new direct message to the bot and prints it as JSON, one line per message. Usually waits 60 minutes."
     }
   },
   "bridge": {
@@ -66,7 +66,8 @@
     "bunNotFound": "Bun was not found. Install it from https://bun.com",
     "notStarted": "The bridge could not be started",
     "notRunning": "The bridge is not running",
-    "muteFailed": "Muting failed"
+    "muteFailed": "Muting failed",
+    "usage": "Usage: bun run bridge [--app APP] [--profile PROFILE]\n  --app APP          connect a running app, for example claude, chatgpt or firefox\n  (without --app)    connect the configured audio devices\n  --list [--json]    show the running apps and their IDs\n  --assistant NAME   whose settings count without Claude or ChatGPT as the app: chatgpt (default) or claude"
   },
   "mode": {
     "claude": {

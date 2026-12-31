@@ -4,18 +4,17 @@ Alles, was über den [Schnellstart](../../README.de.md#schnellstart) hinausgeht.
 
 ## Befehle
 
-| Befehl                          | Was er tut                                                                        |
-| ------------------------------- | --------------------------------------------------------------------------------- |
-| `bun run app`                   | Öffnet das Fenster zum Starten, Stoppen und Zusehen                               |
-| `bun run claude-mode`           | Begleitet einen Sprachanruf in Claude Desktop (Linux)                             |
-| `bun run discord-mode`          | Begleitet einen Sprachanruf in der ChatGPT-App (Linux)                            |
-| `bun run app-mode -- --app APP` | Leitet eine beliebige aktive Linux-Audio-App durch die Bridge                     |
-| `bun run list-apps`             | Listet aktive Linux-Audio-Apps aus PipeWire auf                                   |
-| `bun run start`                 | Verbindet die eingestellten Audiogeräte, bis man stoppt                           |
-| `bun run claude-probe`          | Zeigt nur, ob ein Claude-Anruf erkannt wird                                       |
-| `bun run claude-dm …`           | [Direktnachrichten an Claude](#direktnachrichten-an-claude) lesen und beantworten |
-| `bun run mcp-server`            | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet       |
-| `bun run doctor`                | Prüft Einstellungen, Programme und Audiogeräte                                    |
+| Befehl                         | Was er tut                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------- |
+| `bun run app`                  | Öffnet das Fenster zum Starten, Stoppen und Zusehen                         |
+| `bun run bridge --app claude`  | Begleitet einen Sprachanruf in Claude Desktop (Linux)                       |
+| `bun run bridge --app chatgpt` | Begleitet einen Sprachanruf in der ChatGPT-App (Linux)                      |
+| `bun run bridge --app APP`     | Leitet jede andere aktive Linux-Audio-App durch die Bridge                  |
+| `bun run bridge --list`        | Zeigt die aktiven Linux-Audio-Apps mit ihren IDs                            |
+| `bun run bridge`               | Verbindet die eingestellten Audiogeräte, bis man stoppt                     |
+| `bun run wait-for-message`     | Wartet auf eine [Direktnachricht an Claude](#direktnachrichten-an-claude)   |
+| `bun run mcp-server`           | [MCP-Server für Claude](#claude-über-mcp), wird von Claude selbst gestartet |
+| `bun run doctor`               | Prüft Einstellungen, Programme und Audiogeräte                              |
 
 Strg+C beendet jeden Befehl sauber. Es darf immer nur eine Bridge laufen. Die automatische Erkennung anderer Bridges gilt für die Linux-Anrufmodi; manuelle Bridges müssen selbst koordiniert werden.
 
@@ -28,7 +27,7 @@ Strg+C beendet jeden Befehl sauber. Es darf immer nur eine Bridge laufen. Die au
 - **Wechseln:** Wählst du während eines Anrufs etwas anderes aus, läuft er weiter. Erst **Neu starten mit …** beendet ihn sauber und startet die neue Auswahl. Die Karte darunter zeigt die App und wie der Bot in Discord aussehen wird.
 - **Einstellungen:** Unter **Profile** stehen Token, Sprachkanal, erlaubte Nutzer, Zustimmung und Audiogeräte, unter **Apps** Name und Bild je App. Erst **Speichern** übernimmt etwas. Bei mehreren Bot-Profilen lässt sich im manuellen Modus eines auswählen.
 
-Im Terminal zeigt `bun run list-apps` die App-IDs, und `bun run app-mode -- --app <id> [--profile <id>]` verbindet eine davon.
+Im Terminal zeigt `bun run bridge --list` die App-IDs, und `bun run bridge --app <id> [--profile <id>]` verbindet eine davon. Bei Claude und ChatGPT gelten dabei von selbst die strengeren Regeln für deren Anrufe. Ob ein Claude-Anruf erkannt wird, zeigt `bun run doctor -- --assistant claude`.
 
 Wird das Fenster geschlossen oder stürzt es ab, beendet sich die Bridge und räumt auf. Unter Linux kann es stattdessen in den Tray schließen (**Einstellungen → Allgemein**), dann läuft ein Anruf weiter. Das Symbol im Tray ist rot, solange der Anruf stumm ist. Voreingestellt schaltet ein Klick stumm und ein Doppelklick öffnet oder schließt das Fenster. Dort lässt sich auch der Autostart einstellen. Wurde eine Sitzung hart abgebrochen, bietet das Fenster an, die Audioverbindungen wiederherzustellen; der nächste Anruf macht das von selbst.
 
@@ -62,13 +61,13 @@ Im Claude-Modus nennt sich der Bot auf dem Server „Claude“ und zeigt das Sym
 
 Nur für die App `claude-desktop`, nicht für den Browser. Die Audiogeräte `Claude_Output` und `Claude_Microphone` entstehen beim Start und verschwinden am Ende.
 
-1. `bun run claude-mode` oder im Fenster „Claude“ starten.
+1. `bun run bridge --app claude` oder im Fenster „Claude“ starten.
 2. In Claude Desktop einen Sprachanruf beginnen und Claude gegebenenfalls kurz antworten lassen, damit seine Stimme erkannt wird.
 
 ### ChatGPT-App unter Linux
 
 1. In den Einstellungen als Tonsystem **PipeWire** wählen.
-2. `bun run discord-mode` oder im Fenster „ChatGPT“ starten und den Sprachanruf beginnen.
+2. `bun run bridge --app chatgpt` oder im Fenster „ChatGPT“ starten und den Sprachanruf beginnen.
 
 Die Geräte `ChatGPT_Output` und `ChatGPT_Microphone` legt die Bridge für den Anruf selbst an. Bei anderen Apps heißen sie genauso nach der App, zum Beispiel `Firefox_Output`. Unter „Eigene“ kann man auch andere Namen wählen, `{name}` steht dabei für die App. Findet sie keinen Anruf, obwohl ChatGPT Ton abspielt, steht im Verlauf, was fehlt.
 
@@ -112,7 +111,7 @@ In Voicemeeter Banana zwei getrennte Wege einrichten und auf beiden Strips alle 
 1. Im Windows-Lautstärkemixer den Browser mit ChatGPT auf `Voicemeeter Input` ausgeben lassen und dort als Mikrofon `Voicemeeter Out B2` wählen. Am besten einen eigenen Browser nur dafür nehmen.
 2. `bun run doctor` zeigt die Audiogeräte mit Nummern. In den Audio-Einstellungen eintragen: bei **Vom Agenten** die Nummer von Out B1 und bei **Zum Agenten** die Nummer von AUX Input, möglichst die WASAPI-Variante mit zwei Kanälen und 48 kHz. Die Nummern können sich nach einem Neustart ändern.
 3. Den normalen Discord-Client auf dem echten Mikrofon und Kopfhörer lassen.
-4. `bun run start` ausführen. Für das Fenster (`bun run app`) zusätzlich [Rust](https://rustup.rs) mit den Visual Studio Build Tools installieren.
+4. `bun run bridge` ausführen. Für das Fenster (`bun run app`) zusätzlich [Rust](https://rustup.rs) mit den Visual Studio Build Tools installieren.
 
 Die Prüfung der Audiowege während des Anrufs gibt es nur unter Linux. Unter Windows bitte vorher selbst kontrollieren, dass nur ChatGPT über B1 läuft.
 
@@ -160,20 +159,14 @@ Der Server nutzt zwei Erweiterungen von MCP: Lange Aufgaben laufen als [Task](ht
 
 ## Direktnachrichten an Claude
 
-Claude kann Direktnachrichten an seinen Bot lesen und dem Absender einen Status schicken. Das braucht keinen Sprachanruf und stört keinen laufenden. Das geht über [MCP](#claude-über-mcp) oder mit einem Befehl aus jedem Ordner:
+Claude kann Direktnachrichten an seinen Bot lesen und dem Absender einen Status schicken. Das braucht keinen Sprachanruf und stört keinen laufenden. Gelesen und geantwortet wird über [MCP](#claude-über-mcp). Zum stundenlangen Warten gibt es zusätzlich einen Befehl:
 
 ```bash
-DM=~/Projects/dot-voice-bridge-bun/src/commands/claude-dm.ts
-bun $DM check                                # neue Nachrichten ausgeben
-bun $DM wait --timeout 60                    # höchstens 60 Minuten auf eine warten
-bun $DM status ID started                    # „Ich arbeite jetzt dran.“
-bun $DM status ID update "Die Tests laufen." # Zwischenstand oder Rückfrage
-bun $DM status ID done "Der Plan steht."     # „Fertig. Der Plan steht.“
-bun $DM status ID failed "Der Build bricht." # „Hat nicht geklappt. Der Build bricht.“
+bun ~/Projects/dot-voice-bridge-bun/src/commands/wait-for-message.ts --timeout 60
 ```
 
 - Gelesen werden nur Nachrichten der erlaubten Nutzer mit einem Namen. Jede kommt genau einmal als JSON-Zeile, auch wenn mehrere Claude-Sitzungen warten. Am besten wartet deshalb nur eine. Beim allerersten Abruf gilt alles vor der letzten Nachricht des Bots als erledigt.
-- `wait` endet mit der ersten neuen Nachricht. Claude startet es im Hintergrund und wird dadurch geweckt. Für stundenlanges Warten ist das der erprobte Weg.
+- Der Befehl endet mit der ersten neuen Nachricht. Claude startet ihn im Hintergrund, wird dadurch geweckt und antwortet mit `send_status`.
 - Sprachnachrichten stehen als `transcript` dabei. Das macht `handy` zusammen mit `ffmpeg` auf dem eigenen Rechner, die Audiodatei wird danach gelöscht. Andere Anhänge erscheinen nur mit Name, Typ, Größe und Link.
 - `started` sowie `done` oder `failed` gehen je Nachricht nur einmal hinaus.
 

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { projectFile } from '../../src/shared/project-files.ts';
 import { McpSetup } from '../support/mcp.ts';
+import { isolatedEnvironment } from '../support/run-command.ts';
 
 test('the server offers its tools, tasks and the skill', async () => {
   await using mcp = await McpSetup.start();
@@ -33,7 +34,13 @@ test('the server offers its tools, tasks and the skill', async () => {
 
 test('the command speaks only MCP and ends with the program that started it', async () => {
   const command = [process.execPath, projectFile('src/commands/mcp-server.ts')];
-  const server = Bun.spawn(command, { cwd: '/', stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' });
+  const server = Bun.spawn(command, {
+    cwd: '/',
+    env: isolatedEnvironment(),
+    stdin: 'pipe',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
   const opening = {
     jsonrpc: '2.0',
     id: 1,

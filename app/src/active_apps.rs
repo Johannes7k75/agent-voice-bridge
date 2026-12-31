@@ -211,11 +211,11 @@ fn directions(app: &ActiveApp) -> Option<&'static str> {
     }
 }
 
-/// Lists active PipeWire audio apps using the project's `list-apps` command.
-#[cfg(target_os = "linux")]
+/// Lists active PipeWire audio apps using the project's `bridge --list` command.
 pub fn list_active_apps(bun: &Path, project: &Path) -> Result<Vec<ActiveApp>> {
     let output = Command::new(bun)
-        .arg(project.join("src/commands/list-apps.ts"))
+        .arg(project.join("src/commands/bridge.ts"))
+        .arg("--list")
         .arg("--json")
         .current_dir(project)
         .output()
@@ -229,11 +229,6 @@ pub fn list_active_apps(bun: &Path, project: &Path) -> Result<Vec<ActiveApp>> {
         anyhow::bail!("{reason}");
     }
     serde_json::from_slice(&output.stdout).context(t("apps.notReadable"))
-}
-
-#[cfg(not(target_os = "linux"))]
-pub fn list_active_apps(_bun: &Path, _project: &Path) -> Result<Vec<ActiveApp>> {
-    Ok(Vec::new())
 }
 
 #[cfg(test)]

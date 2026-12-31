@@ -8,10 +8,7 @@ import type { BridgeEvent, Phase } from '../reporting/events.ts';
 import { IN_OWN_GROUP } from '../shared/programs.ts';
 import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
 
-const MODES: Record<Assistant, string> = {
-  claude: 'src/commands/claude-mode.ts',
-  chatgpt: 'src/commands/discord-mode.ts',
-};
+const BRIDGE = 'src/commands/bridge.ts';
 const WINDOW = `app/target/release/dot-voice-bridge-app${process.platform === 'win32' ? '.exe' : ''}`;
 const KEPT_PROBLEMS = 10;
 
@@ -149,7 +146,7 @@ function chooseCommand(assistant: Assistant, showWindow: boolean): string[] {
   if (showWindow && hasScreen() && existsSync(window)) {
     return [window, '--remote', assistant];
   }
-  return [process.execPath, projectFile(MODES[assistant]), '--events'];
+  return [process.execPath, projectFile(BRIDGE), '--events', '--app', assistant];
 }
 
 function hasScreen(): boolean {
