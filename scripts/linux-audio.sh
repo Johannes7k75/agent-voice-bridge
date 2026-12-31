@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Creates or removes the two virtual audio devices for ChatGPT. They exist until the next login.
-# Default devices are never changed.
+# Linux only: creates or removes the two virtual audio devices for ChatGPT. They exist until the next
+# login. Default devices are never changed.
 set -euo pipefail
 
 message() {

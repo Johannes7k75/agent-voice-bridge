@@ -1,3 +1,4 @@
+// Linux only: the Windows helper cannot see where the audio goes.
 import { sleep } from '../shared/sleep.ts';
 import type { AudioProcesses } from './audio-processes.ts';
 

@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import type { BridgeConfig } from '../config/bridge-config.ts';
 import type { Assistant } from '../config/settings-file.ts';
 import { resolveAppIdentity } from '../discord/app-identity.ts';

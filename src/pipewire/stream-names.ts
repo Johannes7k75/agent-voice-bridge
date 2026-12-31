@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 /** Names of the bridge's own PipeWire streams. Route checks and audio sharing apps rely on them. */
 export const BRIDGE_CAPTURE_NODE = 'dot_voice_bridge_capture';
 export const BRIDGE_PLAYBACK_NODE = 'dot_voice_bridge_playback';

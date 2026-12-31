@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
 import { sleep } from '../shared/sleep.ts';

@@ -105,7 +105,7 @@ function chosenProfile(): BotProfile | undefined {
   return name ? withoutUndefined({ name, icon: textOf(values['profile-icon']) }) : undefined;
 }
 
-/** Shows the running apps whose sound can be connected. */
+/** Shows the running apps whose sound can be connected. Linux only: none on other systems. */
 async function listApps(): Promise<void> {
   const apps = process.platform === 'linux' ? listActiveApps(await readAudioGraph(2000)) : [];
   if (values.json) {

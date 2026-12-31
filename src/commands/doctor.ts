@@ -87,7 +87,10 @@ async function diagnose(assistant: Assistant, profileId?: string): Promise<void>
   }
 }
 
-/** Shows what Claude Desktop is playing and recording, without touching or reading any audio. */
+/**
+ * Shows what Claude Desktop is playing and recording, without touching or reading any audio.
+ * Linux only.
+ */
 async function describeClaudeCall(): Promise<void> {
   printHeading(t('doctor.claudeCall'));
   try {

@@ -1,3 +1,4 @@
+// Linux only: on other systems, the modes only explain that they are not possible.
 import type { CommandContext } from '../commands/command.ts';
 import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import { loadBridgeConfig } from '../config/bridge-config.ts';

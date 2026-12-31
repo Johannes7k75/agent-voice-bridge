@@ -1,5 +1,5 @@
 //! Offers to undo the audio changes of a session that could not clean up, for example because it
-//! was killed. Starting a call does the same without asking.
+//! was killed. Starting a call does the same without asking. Linux only.
 
 use super::*;
 use serde::Deserialize;

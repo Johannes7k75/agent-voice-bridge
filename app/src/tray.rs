@@ -1,5 +1,5 @@
 //! The icon in the system tray. It shows whether voices are passed on, and reports what was clicked.
-//! Only Linux has one so far.
+//! Linux only so far.
 
 use async_channel::{Receiver, Sender, unbounded};
 

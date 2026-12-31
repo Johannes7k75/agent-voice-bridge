@@ -1,4 +1,4 @@
-//! Active PipeWire audio apps that can be routed through the manual bridge.
+//! Active PipeWire audio apps that can be routed through the manual bridge. Linux only.
 
 use crate::i18n::t;
 use anyhow::{Context as _, Result};

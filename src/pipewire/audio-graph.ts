@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import { z } from 'zod';
 import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';

@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import { t } from '../i18n.ts';
 import { textOf } from '../shared/values.ts';
 import {

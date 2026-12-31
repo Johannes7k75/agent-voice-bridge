@@ -1,4 +1,4 @@
-"""PortAudio helper. Binary PCM only on stdout/stdin. No recordings or network."""
+"""Windows only: PortAudio helper. Binary PCM only on stdout/stdin. No recordings or network."""
 import argparse
 import json
 import os

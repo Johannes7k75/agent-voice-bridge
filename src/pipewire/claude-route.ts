@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import { ASSISTANT_APPS } from '../config/app-mappings.ts';
 import { t } from '../i18n.ts';
 import {

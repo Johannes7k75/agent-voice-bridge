@@ -1,3 +1,4 @@
+// Linux only: needs PulseAudio or its replacement in PipeWire.
 import { z } from 'zod';
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { t } from '../i18n.ts';

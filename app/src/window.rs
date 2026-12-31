@@ -423,6 +423,7 @@ impl BridgeWindow {
         self.sync_new_apps(window, cx);
     }
 
+    /// Linux only: other systems have no list of apps.
     fn refresh_apps(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !cfg!(target_os = "linux") {
             return;

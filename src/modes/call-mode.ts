@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import type { Assistant } from '../config/settings-file.ts';
 import { t } from '../i18n.ts';
 import type { AudioGraph } from '../pipewire/audio-graph.ts';

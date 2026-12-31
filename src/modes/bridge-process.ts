@@ -1,3 +1,4 @@
+// Linux only: started by the modes that follow an app.
 import { type ChildProcess, spawn } from 'node:child_process';
 import type { Assistant } from '../config/settings-file.ts';
 import type { BotProfile } from '../discord/profile-config.ts';

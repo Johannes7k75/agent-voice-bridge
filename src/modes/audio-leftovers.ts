@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import { createHash } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';

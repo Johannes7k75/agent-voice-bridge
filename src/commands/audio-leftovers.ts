@@ -1,5 +1,6 @@
 // Tells the settings window whether an interrupted session left audio devices or connections
 // behind. Only with --repair it undoes them. Always prints exactly one line of JSON.
+// Linux only: on other systems there is never anything left behind.
 import { parseArgs } from 'node:util';
 import {
   describeLeftovers,

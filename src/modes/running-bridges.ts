@@ -1,3 +1,4 @@
+// Linux only: needs `pgrep` and `systemctl`.
 import { t } from '../i18n.ts';
 import { runProgram } from '../shared/programs.ts';
 

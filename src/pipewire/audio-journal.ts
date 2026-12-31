@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import {
   chmodSync,
   mkdirSync,

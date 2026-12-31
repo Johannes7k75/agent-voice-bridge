@@ -82,6 +82,7 @@ export function isValidAvatarFile(filePath: string): boolean {
   }
 }
 
+/** Linux only: none on other systems. */
 function defaultApplicationDirs(): string[] {
   if (process.platform !== 'linux') {
     return [];
@@ -97,6 +98,7 @@ function defaultApplicationDirs(): string[] {
   ]);
 }
 
+/** Linux only: none on other systems. */
 function defaultIconDirs(): string[] {
   if (process.platform !== 'linux') {
     return [];
@@ -120,6 +122,7 @@ function defaultIconDirs(): string[] {
   return dirs;
 }
 
+/** Linux only: other systems have no `.desktop` files. */
 function loadDesktopEntries(dirs: readonly string[]): DesktopEntry[] {
   const entries: DesktopEntry[] = [];
   for (const dir of dirs) {
@@ -145,6 +148,7 @@ function loadDesktopEntries(dirs: readonly string[]): DesktopEntry[] {
   return entries;
 }
 
+/** Linux only. */
 function parseDesktopFile(filePath: string, fileName: string): DesktopEntry | null {
   let content: string;
   try {
@@ -200,6 +204,7 @@ function parseDesktopFile(filePath: string, fileName: string): DesktopEntry | nu
   return entry;
 }
 
+/** Linux only: the program behind the `Exec` line of a `.desktop` file. */
 function extractExecBase(execValue: string): string | undefined {
   const tokens = tokenizeCommand(execValue);
   let index = 0;
@@ -254,6 +259,7 @@ function tokenizeCommand(value: string): string[] {
   return tokens;
 }
 
+/** Linux only. */
 function findBestDesktopEntry(
   entries: readonly DesktopEntry[],
   appId: string,

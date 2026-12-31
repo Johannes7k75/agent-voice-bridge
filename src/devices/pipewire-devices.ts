@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { t } from '../i18n.ts';
 import {

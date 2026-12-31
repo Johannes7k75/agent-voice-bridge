@@ -51,6 +51,7 @@ function menuFolder(platform: NodeJS.Platform): string {
   return join(data, 'applications');
 }
 
+/** Linux only. */
 export function desktopEntry(program: string): string {
   const icon = projectFile('app/assets/icon/app.svg').replaceAll('\\', '\\\\');
   return [
@@ -69,7 +70,7 @@ export function desktopEntry(program: string): string {
   ].join('\n');
 }
 
-/** As the rules for desktop entries ask for. Backslashes are read twice. */
+/** Linux only. As the rules for desktop entries ask for. Backslashes are read twice. */
 function quotedForDesktop(program: string): string {
   const escaped = program
     .replace(/["`$\\]/g, (letter) => (letter === '\\' ? '\\\\\\\\' : `\\\\${letter}`))
@@ -77,7 +78,10 @@ function quotedForDesktop(program: string): string {
   return `"${escaped}"`;
 }
 
-/** `Shell.Application` also takes characters outside the code page of Windows, unlike `WScript.Shell`. */
+/**
+ * Windows only. `Shell.Application` also takes characters outside the code page of Windows, unlike
+ * `WScript.Shell`.
+ */
 function shortcutScript(path: string, program: string): string {
   const icon = projectFile('app/assets/icon/app.ico');
   return [
@@ -95,11 +99,12 @@ function shortcutScript(path: string, program: string): string {
   ].join('; ');
 }
 
-/** PowerShell also ends a text at curly quotes. */
+/** Windows only. PowerShell also ends a text at curly quotes. */
 export function quotedForPowerShell(text: string): string {
   return `'${text.replace(/['‘’‚‛]/g, '$&$&')}'`;
 }
 
+/** Windows only. */
 async function runPowerShell(script: string): Promise<void> {
   await runProgram(
     'powershell.exe',

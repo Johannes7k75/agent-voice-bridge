@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire.
 import type { Report } from '../reporting/events.ts';
 import { displayNameOf, isBridgeCapture, isBridgePlayback } from './app-route.ts';
 import { type AudioGraph, isListener } from './audio-graph.ts';

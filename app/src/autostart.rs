@@ -1,5 +1,5 @@
 //! Starts the window at login. The desktop's own autostart file is the only place that knows about
-//! it, so a change in the system settings counts as well.
+//! it, so a change in the system settings counts as well. Linux only.
 
 use crate::i18n::t;
 use anyhow::{Context as _, Result};

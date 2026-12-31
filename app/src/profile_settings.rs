@@ -277,6 +277,7 @@ struct DesktopEntry {
     no_display: bool,
 }
 
+/// Linux only: none on other systems.
 fn default_application_dirs() -> Vec<PathBuf> {
     if !cfg!(target_os = "linux") {
         return Vec::new();
@@ -299,6 +300,7 @@ fn default_application_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Linux only: none on other systems.
 fn default_icon_dirs() -> Vec<PathBuf> {
     if !cfg!(target_os = "linux") {
         return Vec::new();

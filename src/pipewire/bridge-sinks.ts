@@ -1,3 +1,4 @@
+// Linux only: needs PipeWire. Only `devicesWithoutApp` is also used on Windows.
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { t } from '../i18n.ts';
 import type { VirtualSink } from './virtual-sinks.ts';

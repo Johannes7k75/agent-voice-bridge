@@ -1,3 +1,4 @@
+// Windows only: uses PortAudio, usually with Voicemeeter.
 import type { AudioConfig } from '../config/bridge-config.ts';
 import { runProgram } from '../shared/programs.ts';
 import { projectFile } from '../shared/project-files.ts';
