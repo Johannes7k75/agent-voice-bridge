@@ -11,14 +11,11 @@ import { createAnnouncements } from '../audio/speaker-announcements.ts';
 import { SpeechFloor } from '../audio/speech-floor.ts';
 import type { BridgeConfig } from '../config/bridge-config.ts';
 import { speakerName } from '../config/speaker-names.ts';
-import {
-  type AudioDevices,
-  type OpenAudioDevices,
-  openAudioDevices,
-} from '../devices/audio-devices.ts';
 import { t } from '../i18n.ts';
-import { listenerReporter } from '../pipewire/listeners.ts';
+import { currentPlatform } from '../platform/index.ts';
+import type { AudioDevices, OpenAudioDevices } from '../platform/types.ts';
 import type { Report } from '../reporting/events.ts';
+import { listenerReporter } from '../reporting/listeners.ts';
 import { errorMessage } from '../shared/errors.ts';
 import type { MuteRequest } from '../shared/mute-request.ts';
 import { AssistantVoice } from './assistant-voice.ts';
@@ -90,7 +87,7 @@ export class VoiceBridge {
       options.client ??
       new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
     this.#voiceLink = options.voiceLink ?? discordVoiceLink;
-    this.#openDevices = options.openDevices ?? openAudioDevices;
+    this.#openDevices = options.openDevices ?? currentPlatform().audio.openDevices;
     this.#floor = new SpeechFloor(options.config.floor);
     this.stopped = new Promise((resolve) => {
       this.#resolveStopped = resolve;
@@ -271,7 +268,7 @@ export class VoiceBridge {
     devices.capture.on('error', () => this.stop(t('bridge.captureInterrupted'), 1));
     await devices.ready;
     verified = true;
-    if (!this.#isStopped && this.#config.audio.backend !== 'windows') {
+    if (!this.#isStopped && devices.verifiesRoutes) {
       this.#report({ type: 'check', check: 'routes', text: t('bridge.routesVerified') });
     }
     return devices;

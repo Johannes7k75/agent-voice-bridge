@@ -2,27 +2,23 @@
 
 use super::*;
 use crate::assets::HELP;
-use config_file::{DEFAULT_CAPTURE_DEVICE, DEFAULT_PLAYBACK_DEVICE};
 use gpui_kit::Anchor;
 use gpui_kit::component::popover::Popover;
 
-/// On Windows, the numbers of the devices always have to be entered.
+/// On platforms requiring manual device IDs, custom device fields are always shown.
 pub(super) fn has_own_devices(capture: &str, playback: &str) -> bool {
-    cfg!(windows) || (capture, playback) != (DEFAULT_CAPTURE_DEVICE, DEFAULT_PLAYBACK_DEVICE)
+    let caps = platform::current().capabilities();
+    caps.requires_manual_devices
+        || (capture, playback) != (caps.default_capture_device, caps.default_playback_device)
 }
 
-const BACKENDS: &[(&str, &str)] = if cfg!(windows) {
-    &[("windows", "Windows")]
-} else {
-    &[("pipewire", "PipeWire"), ("pulse", "Pulse")]
-};
-
-/// `{name}` stands for the app, see `src/pipewire/bridge-sinks.ts`.
+/// `{name}` stands for the app, see `src/platform/linux/pipewire/bridge-sinks.ts`.
 const CUSTOM_DEVICES: [&str; 2] = ["{name}_bridge_out", "{name}_bridge_in"];
 
 impl BridgeWindow {
     pub(super) fn render_audio_card(&self, cx: &mut Context<Self>) -> Div {
-        let backend = BACKENDS
+        let backends = self.platform.capabilities().audio_backends;
+        let backend = backends
             .iter()
             .position(|(value, _)| *value == self.profile_backend)
             .unwrap_or(0);
@@ -32,7 +28,7 @@ impl BridgeWindow {
                     .font_weight(FontWeight::MEDIUM)
                     .child(t("audio.heading")),
             )
-            .when(BACKENDS.len() > 1, |card| {
+            .when(backends.len() > 1, |card| {
                 card.child(
                     self.explained(
                         "help-sound-system",
@@ -43,10 +39,11 @@ impl BridgeWindow {
                                     .segmented()
                                     .selected_index(backend)
                                     .children(
-                                        BACKENDS.iter().map(|(_, label)| Tab::new().label(*label)),
+                                        backends.iter().map(|(_, label)| Tab::new().label(*label)),
                                     )
                                     .on_click(cx.listener(|view, index: &usize, _, cx| {
-                                        if let Some((value, _)) = BACKENDS.get(*index) {
+                                        let backends = view.platform.capabilities().audio_backends;
+                                        if let Some((value, _)) = backends.get(*index) {
                                             view.profile_backend = (*value).to_string();
                                             cx.notify();
                                         }
@@ -177,11 +174,12 @@ impl BridgeWindow {
             return;
         }
         self.own_devices = own;
+        let caps = self.platform.capabilities();
         // Custom names start as a template of the automatic ones.
         let names = if own {
             CUSTOM_DEVICES
         } else {
-            [DEFAULT_CAPTURE_DEVICE, DEFAULT_PLAYBACK_DEVICE]
+            [caps.default_capture_device, caps.default_playback_device]
         };
         let inputs = [&self.profile_capture_input, &self.profile_playback_input];
         for (input, name) in inputs.into_iter().zip(names) {
@@ -191,7 +189,11 @@ impl BridgeWindow {
     }
 
     fn render_own_devices(&self, cx: &App) -> Div {
-        let text = cfg!(windows).then(|| t("audio.deviceNumbersHint"));
+        let text = self
+            .platform
+            .capabilities()
+            .requires_manual_devices
+            .then(|| t("audio.deviceNumbersHint"));
         v_flex()
             .gap_2()
             .child(profile_field(
@@ -204,10 +206,10 @@ impl BridgeWindow {
                 Input::new(&self.profile_playback_input).small(),
                 cx,
             ))
-            .children(text.map(|text| hint(text, cx)))
+            .children(text.map(|text| hint(text, cx).id("device-numbers-hint").test_support()))
     }
 
-    /// `src/pipewire/bridge-sinks.ts` makes the real names.
+    /// `src/platform/linux/pipewire/bridge-sinks.ts` makes the real names.
     fn render_automatic_devices(&self, cx: &App) -> Div {
         let devices = |who: &'static str, app: &str| {
             let names = format!("{app}_bridge_out → Discord → {app}_bridge_in");

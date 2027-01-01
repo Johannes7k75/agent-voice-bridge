@@ -1,4 +1,6 @@
 import { t } from '../i18n.ts';
+import { currentPlatform, validateAudioDevices } from '../platform/index.ts';
+import type { Platform } from '../platform/types.ts';
 import { projectFile } from '../shared/project-files.ts';
 import { listSetting, readSettings, type Settings } from './settings-file.ts';
 import { parseSpeakerNames, type SpeakerNames } from './speaker-names.ts';
@@ -49,11 +51,18 @@ const MAX_PARTICIPANTS = 16;
 const PLACEHOLDER_TOKEN = 'REPLACE_ME';
 
 /** Reads and checks the settings of one profile. Throws a readable message without any values. */
-export function loadBridgeConfig(directory?: string, profileId?: string): BridgeConfig {
-  return parseBridgeConfig(readSettings(directory, profileId));
+export function loadBridgeConfig(
+  directory?: string,
+  profileId?: string,
+  platform: Platform = currentPlatform(),
+): BridgeConfig {
+  return parseBridgeConfig(readSettings(directory, profileId, platform), platform);
 }
 
-export function parseBridgeConfig(settings: Settings): BridgeConfig {
+export function parseBridgeConfig(
+  settings: Settings,
+  platform: Platform = currentPlatform(),
+): BridgeConfig {
   if (settings.CONSENT_CONFIRMED !== 'yes') {
     throw new Error(t('config.consentMissing'));
   }
@@ -67,7 +76,7 @@ export function parseBridgeConfig(settings: Settings): BridgeConfig {
     ignoresStrangers: settings.IGNORE_UNLISTED_USERS === 'yes',
     speakerNames: parseSpeakerNames(settings.SPEAKER_LABELS ?? '', allowedUserIds),
     announceSpeakers: settings.SPEAKER_TAGS === 'yes',
-    audio: parseAudioConfig(settings),
+    audio: parseAudioConfig(settings, platform),
     floor: {
       enabled: settings.FLOOR_ENABLED !== 'no',
       holdMs: numberSetting(settings, 'FLOOR_HOLD_MS', { fallback: 350, min: 100, max: 2000 }),
@@ -101,14 +110,12 @@ export function parseBotToken(settings: Settings): string {
 }
 
 /** A relative path belongs to the project, a bare name such as `python3` is looked up in PATH. */
-export function pythonProgram(settings: Settings): string {
+export function pythonProgram(settings: Settings, platform: Platform = currentPlatform()): string {
   const configured = settings.PYTHON?.trim();
   if (configured) {
     return /[\\/]/.test(configured) ? projectFile(configured) : configured;
   }
-  return projectFile(
-    process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : '.venv/bin/python',
-  );
+  return projectFile(platform.process.defaultVenvPython);
 }
 
 function parseAllowedUserIds(settings: Settings): ReadonlySet<string> {
@@ -120,8 +127,8 @@ function parseAllowedUserIds(settings: Settings): ReadonlySet<string> {
   return ids;
 }
 
-function parseAudioConfig(settings: Settings): AudioConfig {
-  const backend = settings.AUDIO_BACKEND || (process.platform === 'win32' ? 'windows' : 'pulse');
+function parseAudioConfig(settings: Settings, platform: Platform): AudioConfig {
+  const backend = settings.AUDIO_BACKEND || platform.audio.defaultFallbackBackend;
   if (!isAudioBackend(backend)) {
     throw new Error(t('config.unknownSoundSystem'));
   }
@@ -130,11 +137,8 @@ function parseAudioConfig(settings: Settings): AudioConfig {
   if (!captureDevice || !playbackDevice) {
     throw new Error(t('config.devicesMissing'));
   }
-  // Found out here, before the bot joins the channel.
-  if (backend === 'windows' && ![captureDevice, playbackDevice].every((id) => /^\d+$/.test(id))) {
-    throw new Error(t('windowsAudio.numericIdNeeded'));
-  }
-  return { backend, captureDevice, playbackDevice, python: pythonProgram(settings) };
+  validateAudioDevices(backend, captureDevice, playbackDevice);
+  return { backend, captureDevice, playbackDevice, python: pythonProgram(settings, platform) };
 }
 
 function isAudioBackend(value: string): value is AudioBackend {

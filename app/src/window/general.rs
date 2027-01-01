@@ -28,12 +28,21 @@ impl BridgeWindow {
             .child(language)
             .child(self.render_title_bar_choice(cx));
         let content = v_flex().gap_4().child(window);
-        if !crate::tray::IS_SUPPORTED {
-            return content;
+        let caps = self.platform.capabilities();
+        let content = if caps.autostart_supported {
+            content.child(
+                self.render_autostart_card(cx)
+                    .id("autostart-card")
+                    .test_support(),
+            )
+        } else {
+            content
+        };
+        if caps.tray_supported {
+            content.child(self.render_tray_card(cx).id("tray-card").test_support())
+        } else {
+            content
         }
-        content
-            .child(self.render_autostart_card(cx))
-            .child(self.render_tray_card(cx))
     }
 
     fn render_autostart_card(&self, cx: &mut Context<Self>) -> Div {

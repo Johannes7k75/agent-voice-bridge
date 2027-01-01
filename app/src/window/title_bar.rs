@@ -21,11 +21,10 @@ pub(super) fn window_options(is_own: bool) -> WindowOptions {
     }
 }
 
-/// With its own title bar, the window also draws its shadow on Linux, 20 pixels on each side. They
-/// count as part of its size.
-pub(super) fn shadow(is_own: bool) -> Pixels {
-    px(if is_own && cfg!(target_os = "linux") {
-        40.
+/// With its own title bar, some desktops expect the window to draw its shadow inside its size.
+pub(super) fn shadow(is_own: bool, capabilities: platform::PlatformCapabilities) -> Pixels {
+    px(if is_own {
+        capabilities.client_title_bar_shadow_px
     } else {
         0.
     })
@@ -45,9 +44,9 @@ impl BridgeWindow {
         window.request_decorations(decorations(!self.config.system_title_bar));
     }
 
-    /// The desktop has the last word on Linux, so there are never two title bars or none.
+    /// The desktop has the last word where title bars switch live, so there are never two or none.
     fn draws_title_bar(&self, window: &Window) -> bool {
-        if cfg!(target_os = "linux") {
+        if self.platform.capabilities().title_bar_switches_live {
             matches!(window.window_decorations(), Decorations::Client { .. })
         } else {
             self.has_own_title_bar
@@ -100,12 +99,19 @@ impl BridgeWindow {
             cx,
         );
         let muted = cx.theme().muted_foreground;
-        v_flex()
-            .gap_1p5()
-            .child(field)
-            .when(!cfg!(target_os = "linux"), |fields| {
+        v_flex().gap_1p5().child(field).when(
+            !self.platform.capabilities().title_bar_switches_live,
+            |fields| {
                 let text = t("titleBar.hint");
-                fields.child(div().text_xs().text_color(muted).child(text))
-            })
+                fields.child(
+                    div()
+                        .id("title-bar-hint")
+                        .test_support()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(text),
+                )
+            },
+        )
     }
 }

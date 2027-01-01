@@ -3,9 +3,9 @@ import { PassThrough, Readable, Writable } from 'node:stream';
 import type { AudioPlayer, VoiceConnection } from '@discordjs/voice';
 import { ChannelType, type Client } from 'discord.js';
 import prism from 'prism-media';
-import type { AudioDevices, FailureHandler } from '../../src/devices/audio-devices.ts';
 import type { SpeechSource } from '../../src/discord/participant-listener.ts';
 import type { VoiceLink } from '../../src/discord/voice-link.ts';
+import type { AudioDevices, FailureHandler } from '../../src/platform/types.ts';
 
 /** Encodes one frame as Opus, like the packets that arrive from Discord. */
 export async function toOpus(frame: Buffer): Promise<Buffer> {
@@ -138,11 +138,13 @@ export class FakeDevices implements AudioDevices {
   });
   readonly verified = Promise.withResolvers<void>();
   readonly ready = this.verified.promise;
+  verifiesRoutes = true;
   isOpen = false;
   isClosed = false;
   fail: FailureHandler = () => {};
 
-  open = (_: unknown, onFailure: FailureHandler): AudioDevices => {
+  open = (config: { backend?: string }, onFailure: FailureHandler): AudioDevices => {
+    this.verifiesRoutes = config.backend !== 'windows';
     this.isOpen = true;
     this.fail = onFailure;
     return this;

@@ -213,13 +213,14 @@ fn directions(app: &ActiveApp) -> Option<&'static str> {
 
 /// Lists active PipeWire audio apps using the project's `bridge --list` command.
 pub fn list_active_apps(bun: &Path, project: &Path) -> Result<Vec<ActiveApp>> {
-    let output = Command::new(bun)
+    let mut command = Command::new(bun);
+    command
         .arg(project.join("src/commands/bridge.ts"))
         .arg("--list")
         .arg("--json")
-        .current_dir(project)
-        .output()
-        .context(t("apps.notListed"))?;
+        .current_dir(project);
+    crate::platform::current().configure_background_command(&mut command);
+    let output = command.output().context(t("apps.notListed"))?;
     if !output.status.success() {
         let reason = String::from_utf8_lossy(&output.stderr);
         let reason = reason.trim();

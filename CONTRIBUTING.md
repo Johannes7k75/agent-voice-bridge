@@ -31,23 +31,25 @@ Python helper syntax can be checked with `python -m py_compile scripts/audio_win
 
 ## Architecture
 
-| Directory                        | Responsibility                                            |
-| -------------------------------- | --------------------------------------------------------- |
-| `src/commands`                   | Terminal entry points and diagnostics                     |
-| `src/modes`                      | Detect, route, monitor and clean up one app call          |
-| `src/discord`                    | Bot, participant checks, voice receive/send               |
-| `src/audio`                      | PCM frames, mixing, gates, announcements and backpressure |
-| `src/devices`, `src/pipewire`    | Audio processes, device routing and route guards          |
-| `src/direct-messages`, `src/mcp` | DM state, transcription and MCP protocol                  |
-| `src/reporting`                  | Shared events, terminal output and GUI JSON lines         |
-| `app`                            | Rust/GPUI frontend; starts the same Bun commands          |
-| `locales`                        | English and German user-facing texts                      |
-| `scripts`                        | Audio helpers and source-release packaging                |
-| `test`                           | Tests corresponding to the TypeScript modules             |
+| Directory                        | Responsibility                                                   |
+| -------------------------------- | ---------------------------------------------------------------- |
+| `src/commands`                   | Terminal entry points and diagnostics                            |
+| `src/platform`                   | Composition root and interfaces (`shared`, `linux`, `windows`)   |
+| `src/platform/linux`             | PipeWire routing, Linux audio, XDG catalog, `.desktop` menu      |
+| `src/platform/windows`           | PortAudio/Voicemeeter audio, `.lnk` menu, diagnostics            |
+| `src/discord`                    | Bot, participant checks, voice receive/send                      |
+| `src/audio`                      | PCM frames, mixing, gates, announcements and backpressure        |
+| `src/direct-messages`, `src/mcp` | DM state, transcription and MCP protocol                         |
+| `src/reporting`                  | Shared events, listener reporter, terminal and GUI JSON          |
+| `app/src/platform`               | Rust OS dispatch (`linux`, `windows`, `unsupported`)             |
+| `app`                            | Rust/GPUI frontend; starts the same Bun commands                 |
+| `locales`                        | English and German user-facing texts                             |
+| `scripts`                        | Audio helpers and source-release packaging                       |
+| `test`                           | Tests mirrored to `src`, plus `test/platform/boundaries.test.ts` |
 
-Code for a single system says `Linux only` or `Windows only`: in the first lines of the file, or at the function if the rest of the file runs everywhere. In Rust, `#[cfg(...)]` is enough. `rg "(Linux|Windows) only"` lists all of it.
+OS-specific code lives strictly under `src/platform/{linux,windows}/` (with `src/platform/index.ts` as the only reader of `process.platform`) and `app/src/platform/{linux,windows}/` (with `app/src/platform/mod.rs` as the only OS `#[cfg(...)]` dispatch). `test/platform/boundaries.test.ts` enforces both boundaries automatically.
 
-Start with `src/discord/voice-bridge.ts` and `src/modes/app-mode.ts`. The GUI consumes `src/reporting/events.ts` and keeps no audio or Discord implementation of its own.
+Start with `src/discord/voice-bridge.ts` and `src/platform/linux/modes/app-mode.ts`. The GUI consumes `src/reporting/events.ts` and keeps no audio or Discord implementation of its own.
 
 ## Dependency maintenance
 

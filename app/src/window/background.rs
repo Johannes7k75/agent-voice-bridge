@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::autostart::OpenAs;
-use crate::tray::{self, Look, TrayIcon, TrayMessage, TrayState};
+use crate::tray::{Look, TrayIcon, TrayMessage, TrayState};
 use gpui_kit::{AnyWindowHandle, Global, QuitMode, WeakEntity};
 
 /// A second click within this time makes it a double click.
@@ -136,7 +136,7 @@ pub(super) fn apply_tray(config: &AppConfig, cx: &mut App) {
     background.closes_to_tray = config.close_to_tray;
     background.click = TrayAction::for_click(config);
     background.double_click = TrayAction::for_double_click(config);
-    if config.hide_tray_icon || !tray::IS_SUPPORTED {
+    if config.hide_tray_icon || !platform::current().capabilities().tray_supported {
         background.tray = None;
         background.is_shown = false;
         background._messages = Task::ready(());
@@ -297,7 +297,7 @@ fn open_window(requested: Option<BarItem>, minimized: bool, cx: &mut App) {
         return;
     }
     let is_own = !load_config().1.system_title_bar;
-    let shadow = title_bar::shadow(is_own);
+    let shadow = title_bar::shadow(is_own, platform::current().capabilities());
     let usual = Bounds::centered(None, size(px(500.) + shadow, px(830.) + shadow), cx);
     let bounds = cx.global::<Background>().bounds;
     let options = WindowOptions {

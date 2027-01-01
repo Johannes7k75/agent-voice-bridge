@@ -4,13 +4,12 @@ import { type BridgeConfig, loadBridgeConfig } from '../config/bridge-config.ts'
 import type { BotProfile } from '../discord/profile-config.ts';
 import { VoiceBridge } from '../discord/voice-bridge.ts';
 import { t } from '../i18n.ts';
-import { followApp } from '../modes/follow-app.ts';
-import { listActiveApps } from '../pipewire/app-route.ts';
-import { readAudioGraph } from '../pipewire/audio-graph.ts';
-import { devicesWithoutApp } from '../pipewire/bridge-sinks.ts';
+import { createPlatform } from '../platform/index.ts';
 import { isMuteRequest } from '../shared/mute-request.ts';
 import { textOf, withoutUndefined } from '../shared/values.ts';
 import { type CommandContext, runCommand } from './command.ts';
+
+const platform = createPlatform();
 
 const { values } = parseArgs({
   options: {
@@ -47,7 +46,7 @@ async function connect(appId: string | undefined, context: CommandContext): Prom
   if (!appId) {
     throw new Error(t('mode.app.appMissing'));
   }
-  await followApp({ appId, ...(profileId ? { profileId } : {}) }, context);
+  await platform.appRouting.followApp({ appId, ...(profileId ? { profileId } : {}) }, context);
   return 0;
 }
 
@@ -55,20 +54,25 @@ async function connectDevices(
   profileId: string | undefined,
   { report, signal, onMute }: CommandContext,
 ): Promise<number> {
-  const settings = loadBridgeConfig(undefined, profileId);
+  const settings = loadBridgeConfig(undefined, profileId, platform);
   const captureDevice = values['capture-device'];
   const playbackDevice = values['playback-device'];
   const devices =
     captureDevice && playbackDevice
       ? { captureDevice, playbackDevice }
-      : devicesWithoutApp(settings.audio);
+      : platform.audio.resolveManualDevices(settings.audio);
   const config: BridgeConfig = { ...settings, audio: { ...settings.audio, ...devices } };
   const isStartedByMode = process.send !== undefined;
   if (!isStartedByMode) {
     report({ type: 'check', check: 'consent', text: t('bridge.consentConfirmed') });
   }
   const profile = chosenProfile();
-  const bridge = new VoiceBridge({ config, report, ...(profile ? { profile } : {}) });
+  const bridge = new VoiceBridge({
+    config,
+    report,
+    openDevices: platform.audio.openDevices,
+    ...(profile ? { profile } : {}),
+  });
   signal.addEventListener('abort', () => bridge.stop(t('bridge.stopReason.onRequest')));
   if (signal.aborted) {
     bridge.stop(t('bridge.stopReason.onRequest'));
@@ -100,7 +104,7 @@ function chosenProfile(): BotProfile | undefined {
 
 /** Shows the running apps whose sound can be connected. Linux only: none on other systems. */
 async function listApps(): Promise<void> {
-  const apps = process.platform === 'linux' ? listActiveApps(await readAudioGraph(2000)) : [];
+  const apps = await platform.appRouting.listActiveApps();
   if (values.json) {
     return console.log(JSON.stringify(apps));
   }

@@ -1,0 +1,101 @@
+use crate::autostart::OpenAs;
+use crate::i18n::t;
+use anyhow::{Context as _, Result};
+use std::path::{Path, PathBuf};
+use std::{env, fs};
+
+const FILE: &str = "dot-voice-bridge.desktop";
+
+pub fn folder() -> Option<PathBuf> {
+    let configured = env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
+    let base = configured
+        .filter(|path| path.is_absolute())
+        .or_else(|| Some(env::home_dir()?.join(".config")))?;
+    Some(base.join("autostart"))
+}
+
+/// Nothing if the window does not start at login.
+pub fn read(folder: &Path) -> Option<OpenAs> {
+    let text = fs::read_to_string(folder.join(FILE)).ok()?;
+    let value = |key: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(key)?.trim_start().strip_prefix('='))
+            .map(str::trim)
+    };
+    if value("Hidden") == Some("true") || value("X-GNOME-Autostart-enabled") == Some("false") {
+        return None;
+    }
+    let argument = value("Exec")?.rsplit(' ').next()?;
+    Some(OpenAs::from_argument(argument).unwrap_or_default())
+}
+
+pub fn write(folder: &Path, program: &Path, choice: Option<OpenAs>) -> Result<()> {
+    let path = folder.join(FILE);
+    let failed = || t("autostart.notChanged");
+    let Some(way) = choice else {
+        return match fs::remove_file(&path) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                Err(error).with_context(failed)
+            }
+            _ => Ok(()),
+        };
+    };
+    let entry = format!(
+        "[Desktop Entry]\nType=Application\nName={}\nExec={} --start {}\nTerminal=false\n",
+        crate::window::TITLE,
+        quoted(program),
+        way.argument(),
+    );
+    fs::create_dir_all(folder).with_context(failed)?;
+    fs::write(&path, entry).with_context(failed)
+}
+
+/// This program. Linux marks its file as deleted once a new version has replaced it.
+pub fn program() -> Result<PathBuf> {
+    let current = env::current_exe()?;
+    let text = current.to_string_lossy();
+    let path = PathBuf::from(text.strip_suffix(" (deleted)").unwrap_or(&text));
+    anyhow::ensure!(path.is_file(), "{}", t("autostart.programNotFound"));
+    Ok(path)
+}
+
+/// As the rules for desktop entries ask for. Backslashes are read twice.
+fn quoted(program: &Path) -> String {
+    let mut text = String::from('"');
+    for letter in program.to_string_lossy().chars() {
+        match letter {
+            '\\' => text.push_str(r"\\\\"),
+            '"' | '`' | '$' => text.extend(['\\', '\\', letter]),
+            '%' => text.push_str("%%"),
+            _ => text.push(letter),
+        }
+    }
+    text + "\""
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_choice_is_kept_in_the_file_and_can_be_taken_back() {
+        let folder = env::temp_dir().join(format!("dvb-autostart-{}", std::process::id()));
+        let program = Path::new("/a folder/100%/app");
+        assert_eq!(read(&folder), None);
+        write(&folder, program, None).unwrap();
+        for way in OpenAs::ALL {
+            write(&folder, program, Some(way)).unwrap();
+            assert_eq!(read(&folder), Some(way));
+        }
+        let path = folder.join(FILE);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("Exec=\"/a folder/100%%/app\" --start tray\n"));
+
+        // This is how KDE and others switch it off.
+        fs::write(&path, format!("{text}Hidden=true\n")).unwrap();
+        assert_eq!(read(&folder), None);
+        write(&folder, program, None).unwrap();
+        assert!(!path.exists());
+        fs::remove_dir(&folder).unwrap();
+    }
+}

@@ -1539,3 +1539,46 @@ async fn a_window_opened_by_another_program_ends_with_its_input(cx: &mut TestApp
 fn durations_are_readable() {
     assert_eq!(format_duration(3723), "01:02:03");
 }
+
+#[gpui_kit::test]
+async fn windows_capabilities_hide_linux_only_controls_and_show_device_hint(
+    cx: &mut TestAppContext,
+) {
+    static WINDOWS_FAKE: platform::FakePlatform = platform::FakePlatform::windows();
+    let (window, view) = open_window(start_stand_in, cx).await;
+    window
+        .update(cx, |_, window, cx| {
+            view.update(cx, |view, cx| {
+                view.platform = &WINDOWS_FAKE;
+                view.config
+                    .mappings
+                    .apps
+                    .insert("firefox".into(), ProfileOverride::default());
+                view.selection = BarItem::Manual;
+                view.own_devices = true;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            assert!(window.try_find("edit-bar").is_none());
+            assert!(window.try_find("app-choice").is_none());
+            assert!(window.try_find("active-summary").is_some());
+
+            view.update(cx, |view, cx| {
+                view.open_settings(window, cx);
+                view.settings_tab = SettingsTab::Profiles;
+                view.own_devices = true;
+            });
+            window.render_frame(cx);
+            assert!(window.try_find("device-numbers-hint").is_some());
+
+            view.update(cx, |view, cx| {
+                view.settings_tab = SettingsTab::General;
+                cx.notify();
+            });
+            window.render_frame(cx);
+            assert!(window.try_find("autostart-card").is_none());
+            assert!(window.try_find("tray-card").is_none());
+            assert!(window.try_find("title-bar-hint").is_some());
+        })
+        .unwrap();
+}

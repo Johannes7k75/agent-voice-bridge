@@ -48,7 +48,7 @@ impl BridgeProcess {
     }
 
     pub(crate) fn spawn(mut command: Command) -> Result<(Self, Receiver<Update>)> {
-        hide_console(&mut command);
+        crate::platform::current().configure_background_command(&mut command);
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -134,26 +134,10 @@ fn forward_lines(
     }
 }
 
-/// Windows would otherwise open a black console window next to this one.
-#[cfg(windows)]
-fn hide_console(command: &mut Command) {
-    use std::os::windows::process::CommandExt as _;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn hide_console(_: &mut Command) {}
-
-/// Runs the stand-ins of the tests. Windows has a shell from Git, which is not in the search path.
+/// Runs the stand-ins of the tests.
 #[cfg(test)]
 pub(crate) fn shell() -> Command {
-    let from_git = Path::new(r"C:\Program Files\Git\bin\sh.exe");
-    Command::new(if cfg!(windows) && from_git.is_file() {
-        from_git
-    } else {
-        Path::new("sh")
-    })
+    crate::platform::test_shell()
 }
 
 #[cfg(test)]

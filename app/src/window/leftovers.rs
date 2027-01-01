@@ -20,7 +20,8 @@ pub struct Leftovers {
 pub type CheckLeftovers = fn(bool) -> Result<Leftovers>;
 
 pub(super) fn check_leftovers(repair: bool) -> Result<Leftovers> {
-    if !cfg!(target_os = "linux") {
+    let platform = platform::current();
+    if !platform.capabilities().app_routing_supported {
         return Ok(Leftovers::default());
     }
     let project = locations::project_folder()?;
@@ -29,7 +30,9 @@ pub(super) fn check_leftovers(repair: bool) -> Result<Leftovers> {
     if repair {
         command.arg("--repair");
     }
-    let output = command.current_dir(&project).output()?;
+    command.current_dir(&project);
+    platform.configure_background_command(&mut command);
+    let output = command.output()?;
     // A failed repair says why in the same form.
     Ok(serde_json::from_slice(&output.stdout)?)
 }

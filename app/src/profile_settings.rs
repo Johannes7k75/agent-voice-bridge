@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 const RASTER_EXTENSIONS: &[&str] = &["png", "webp", "jpg", "jpeg", "gif"];
 const DESKTOP_ENTRIES_AGE: Duration = Duration::from_secs(5);
 const MAX_AVATAR_BYTES: u64 = 8 * 1024 * 1024;
-const HICOLOR_SIZES: &[&str] = &["512x512/apps", "256x256/apps", "128x128/apps", "64x64/apps"];
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProfileOverride {
@@ -227,59 +226,12 @@ struct DesktopEntry {
     no_display: bool,
 }
 
-/// Linux only: none on other systems.
 fn default_application_dirs() -> Vec<PathBuf> {
-    if !cfg!(target_os = "linux") {
-        return Vec::new();
-    }
-    let home = std::env::home_dir();
-    let xdg = std::env::var_os("XDG_DATA_HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| home.as_ref().map(|h| h.join(".local/share")));
-    let mut dirs = Vec::new();
-    if let Some(xdg) = xdg {
-        dirs.push(xdg.join("applications"));
-    }
-    dirs.push(PathBuf::from("/usr/local/share/applications"));
-    dirs.push(PathBuf::from("/usr/share/applications"));
-    dirs.push(PathBuf::from("/var/lib/flatpak/exports/share/applications"));
-    if let Some(home) = home {
-        dirs.push(home.join(".local/share/flatpak/exports/share/applications"));
-    }
-    dirs
+    crate::platform::current().application_dirs()
 }
 
-/// Linux only: none on other systems.
 fn default_icon_dirs() -> Vec<PathBuf> {
-    if !cfg!(target_os = "linux") {
-        return Vec::new();
-    }
-    let home = std::env::home_dir();
-    let xdg = std::env::var_os("XDG_DATA_HOME")
-        .filter(|value| !value.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| home.as_ref().map(|h| h.join(".local/share")));
-    let mut bases = Vec::new();
-    if let Some(xdg) = xdg {
-        bases.push(xdg.join("icons/hicolor"));
-    }
-    bases.push(PathBuf::from("/usr/local/share/icons/hicolor"));
-    bases.push(PathBuf::from("/usr/share/icons/hicolor"));
-    bases.push(PathBuf::from(
-        "/var/lib/flatpak/exports/share/icons/hicolor",
-    ));
-    if let Some(home) = home {
-        bases.push(home.join(".local/share/flatpak/exports/share/icons/hicolor"));
-    }
-    let mut dirs = Vec::new();
-    for base in bases {
-        for size in HICOLOR_SIZES {
-            dirs.push(base.join(size));
-        }
-    }
-    dirs.push(PathBuf::from("/usr/share/pixmaps"));
-    dirs
+    crate::platform::current().icon_dirs()
 }
 
 fn resolve_icon_candidate(candidate: &str, icon_dirs: &[PathBuf]) -> Option<PathBuf> {

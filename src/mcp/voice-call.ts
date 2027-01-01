@@ -3,9 +3,10 @@ import { existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { loadBridgeConfig } from '../config/bridge-config.ts';
 import { t } from '../i18n.ts';
+import { currentPlatform } from '../platform/index.ts';
+import type { Platform } from '../platform/types.ts';
 import { bridgeEventSchema, type Phase } from '../reporting/events.ts';
-import { IN_OWN_GROUP } from '../shared/programs.ts';
-import { PROJECT_ROOT, projectFile, WINDOW_PROGRAM } from '../shared/project-files.ts';
+import { PROJECT_ROOT, projectFile } from '../shared/project-files.ts';
 import { parseJson } from '../shared/values.ts';
 
 const BRIDGE = 'src/commands/bridge.ts';
@@ -26,10 +27,12 @@ export interface VoiceCallOptions {
   chooseCommand?: (app: string, showWindow: boolean) => string[];
   /** Throws if something is missing, above all the consent of all participants. */
   checkSettings?: () => void;
+  platform?: Platform;
 }
 
 /** The one voice call that this server can start. It never outlives the server. */
 export class VoiceCall {
+  readonly #platform: Platform;
   readonly #chooseCommand: NonNullable<VoiceCallOptions['chooseCommand']>;
   readonly #checkSettings: NonNullable<VoiceCallOptions['checkSettings']>;
   #status: VoiceCallStatus = idle(t('call.notRunning'));
@@ -38,11 +41,14 @@ export class VoiceCall {
   #onChange = () => {};
 
   constructor(options: VoiceCallOptions = {}) {
-    this.#chooseCommand = options.chooseCommand ?? chooseCommand;
+    this.#platform = options.platform ?? currentPlatform();
+    this.#chooseCommand =
+      options.chooseCommand ??
+      ((app, showWindow) => chooseCommand(app, showWindow, this.#platform));
     this.#checkSettings =
       options.checkSettings ??
       (() => {
-        loadBridgeConfig();
+        loadBridgeConfig(undefined, undefined, this.#platform);
       });
   }
 
@@ -62,7 +68,7 @@ export class VoiceCall {
       cwd: PROJECT_ROOT,
       env: process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
-      ...IN_OWN_GROUP,
+      ...this.#platform.process.spawnOptions,
     });
     this.#program = child;
     child.stdin.on('error', () => {}); // The program may end before its input does.
@@ -153,14 +159,10 @@ function idle(text: string): VoiceCallStatus {
 }
 
 /** The window shows the call to the user. Without a built window or a screen it runs unseen. */
-function chooseCommand(app: string, showWindow: boolean): string[] {
-  if (showWindow && hasScreen() && existsSync(WINDOW_PROGRAM)) {
-    return [WINDOW_PROGRAM, '--remote', app];
+function chooseCommand(app: string, showWindow: boolean, platform: Platform): string[] {
+  const windowProgram = platform.process.windowExecutable;
+  if (showWindow && platform.process.hasGraphicalSession() && existsSync(windowProgram)) {
+    return [windowProgram, '--remote', app];
   }
   return [process.execPath, projectFile(BRIDGE), '--events', '--app', app];
-}
-
-function hasScreen(): boolean {
-  const { DISPLAY, WAYLAND_DISPLAY } = process.env;
-  return process.platform !== 'linux' || Boolean(DISPLAY || WAYLAND_DISPLAY);
 }

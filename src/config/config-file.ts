@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { t } from '../i18n.ts';
+import { currentPlatform, defaultManualDevicesFor } from '../platform/index.ts';
+import type { Platform } from '../platform/types.ts';
 import { booleanOf, isRecord, numberOf, textOf, withoutUndefined } from '../shared/values.ts';
 import { parseMappings, type ProfileConfig } from './app-mappings.ts';
+import type { AudioBackend } from './bridge-config.ts';
 import { defaultConfigFilePath } from './config-path.ts';
 import type { Settings } from './settings-file.ts';
 
@@ -89,7 +92,10 @@ export function readTomlConfig(
 }
 
 /** Converts a structured TOML bot profile into the flat settings map used by validation. */
-export function profileToSettings(entry: BotProfileEntry): Settings {
+export function profileToSettings(
+  entry: BotProfileEntry,
+  platform: Platform = currentPlatform(),
+): Settings {
   const users = (entry.users ?? []).filter((user) => !user.disabled);
   const allowedIds = users.map((user) => user.id.trim()).filter(Boolean);
   const speakerLabels = users
@@ -99,11 +105,10 @@ export function profileToSettings(entry: BotProfileEntry): Settings {
     .filter((user) => user.id.trim() && user.mayAssignWork === true)
     .map((user) => user.id.trim());
 
-  const defaultBackend = process.platform === 'win32' ? 'windows' : 'pipewire';
-  const audioBackend = entry.audioBackend?.trim() || defaultBackend;
-  // Windows has numbers instead of names, which only the user can choose.
-  const [usualCapture, usualPlayback] =
-    audioBackend === 'windows' ? ['', ''] : ['dot_bridge_out.monitor', 'dot_bridge_in'];
+  const audioBackend = entry.audioBackend?.trim() || platform.audio.defaultBackend;
+  const { captureDevice: usualCapture, playbackDevice: usualPlayback } = defaultManualDevicesFor(
+    audioBackend as AudioBackend,
+  );
   const captureDevice = entry.captureDevice?.trim() || usualCapture;
   const playbackDevice = entry.playbackDevice?.trim() || usualPlayback;
 

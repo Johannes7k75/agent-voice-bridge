@@ -7,7 +7,6 @@ use std::path::{Path, PathBuf};
 
 const PROJECT_VARIABLE: &str = "AGENT_VOICE_BRIDGE_DIR";
 const PROJECT_MARKER: &str = "src/commands/bridge.ts";
-const BUN: &str = if cfg!(windows) { "bun.exe" } else { "bun" };
 
 /// The folder from `AGENT_VOICE_BRIDGE_DIR`, or the first one above this program or the current
 /// folder that contains the bridge.
@@ -25,9 +24,10 @@ pub fn project_folder() -> Result<PathBuf> {
 pub fn bun() -> Result<PathBuf> {
     let search_path = env::var_os("PATH").unwrap_or_default();
     let home = env::home_dir().unwrap_or_default();
+    let bun_name = crate::platform::current().bun_executable_name();
     env::split_paths(&search_path)
         .chain([home.join(".bun/bin"), home.join(".local/share/mise/shims")])
-        .map(|folder| folder.join(BUN))
+        .map(|folder| folder.join(bun_name))
         .find(|candidate| candidate.is_file())
         .context(t("bridge.bunNotFound"))
 }

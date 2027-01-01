@@ -14,17 +14,7 @@ pub const USERS_STAY_FRESH: Duration = HOUR.saturating_mul(24);
 const FORGOTTEN: Duration = HOUR.saturating_mul(24 * 30);
 
 pub fn default_folder() -> Option<PathBuf> {
-    let from = |name| std::env::var_os(name).map(PathBuf::from);
-    let folder = if cfg!(windows) {
-        from("LOCALAPPDATA")
-    } else {
-        from("XDG_CACHE_HOME").or_else(|| Some(from("HOME")?.join(".cache")))
-    };
-    Some(
-        folder
-            .filter(|path| path.is_absolute())?
-            .join("dot-voice-bridge"),
-    )
+    crate::platform::current().cache_folder()
 }
 
 /// Each token has its own list. The token itself must not be readable from the name.
@@ -60,11 +50,7 @@ pub fn write<T: Serialize>(folder: &Path, key: &str, answer: &T) {
 
 fn try_write<T: Serialize>(folder: &Path, key: &str, answer: &T) -> Option<()> {
     let path = file(folder, key)?;
-    let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(folder).ok()?;
+    crate::platform::current().create_private_dir(folder).ok()?;
     remove_forgotten(folder);
     // Another window never reads half a file.
     let unfinished = path.with_extension(format!("{}.tmp", std::process::id()));

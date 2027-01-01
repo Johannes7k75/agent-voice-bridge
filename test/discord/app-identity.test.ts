@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isValidAvatarFile, resolveAppIdentity } from '../../src/discord/app-identity.ts';
+import { createLinuxAppCatalog } from '../../src/platform/linux/app-catalog.ts';
 
 function withTempDirs(run: (appDir: string, iconDir: string) => void) {
   const root = mkdtempSync(join(tmpdir(), 'dot-voice-bridge-id-'));
@@ -49,7 +50,7 @@ Exec=/usr/bin/antigravity --new-window
     const profile = resolveAppIdentity(
       'antigravity',
       'Fallback',
-      { applicationDirs: [appDir], iconDirs: [iconDir] },
+      createLinuxAppCatalog({ applicationDirs: [appDir], iconDirs: [iconDir] }),
       { apps: {} },
     );
     expect(profile).toEqual({ name: 'Antigravity', icon: pngPath });
@@ -68,7 +69,7 @@ test('ignores SVG-only icons, respects custom overrides and useDefault, and clam
       resolveAppIdentity(
         'vector-only',
         'A very long application display name exceeding thirty two chars',
-        { applicationDirs: [appDir], iconDirs: [iconDir] },
+        createLinuxAppCatalog({ applicationDirs: [appDir], iconDirs: [iconDir] }),
         { apps: {} },
       ),
     ).toEqual({ name: 'A very long application display' });
@@ -77,7 +78,7 @@ test('ignores SVG-only icons, respects custom overrides and useDefault, and clam
       resolveAppIdentity(
         'antigravity',
         'Antigravity',
-        { applicationDirs: [appDir], iconDirs: [iconDir] },
+        createLinuxAppCatalog({ applicationDirs: [appDir], iconDirs: [iconDir] }),
         { apps: { Antigravity: { name: 'AGY Bot', icon: customPng } } },
       ),
     ).toEqual({ name: 'AGY Bot', icon: customPng });
@@ -86,7 +87,7 @@ test('ignores SVG-only icons, respects custom overrides and useDefault, and clam
       resolveAppIdentity(
         'antigravity',
         'Antigravity',
-        { applicationDirs: [appDir], iconDirs: [iconDir] },
+        createLinuxAppCatalog({ applicationDirs: [appDir], iconDirs: [iconDir] }),
         { apps: { antigravity: { useDefault: true, name: 'Ignored' } } },
       ),
     ).toEqual({ useDefault: true, name: 'Antigravity' });
@@ -99,9 +100,10 @@ test('a look saved for the installed app also counts for the name of its running
       join(appDir, 'antigravity.desktop'),
       '[Desktop Entry]\nName=Antigravity\nExec=/usr/bin/antigravity %U\n',
     );
-    const paths = { applicationDirs: [appDir], iconDirs: [iconDir] };
+    const catalog = createLinuxAppCatalog({ applicationDirs: [appDir], iconDirs: [iconDir] });
     const nameOf = (saved: string, running: string, runningName?: string) =>
-      resolveAppIdentity(running, runningName, paths, { apps: { [saved]: { name: 'Mine' } } }).name;
+      resolveAppIdentity(running, runningName, catalog, { apps: { [saved]: { name: 'Mine' } } })
+        .name;
     expect(nameOf('antigravity', 'antigravity-app', 'Antigravity')).toBe('Mine');
     expect(nameOf('antigravity-app', 'antigravity')).toBe('Mine');
     expect(nameOf('firefox', 'antigravity')).toBe('Antigravity');

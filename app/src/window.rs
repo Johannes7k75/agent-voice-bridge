@@ -13,6 +13,7 @@ use crate::discord_directory::{self, Directory};
 use crate::i18n::{self, Language, t};
 use crate::locations;
 use crate::mode_bar::{self, BarItem};
+use crate::platform::{self, Platform};
 use crate::profile_settings::{
     ProfileOverride, ProfileSettings, ResolvedProfilePreview, find_same_app, resolve_app_preview,
 };
@@ -109,6 +110,7 @@ pub type ListApps = fn() -> Result<Vec<ActiveApp>>;
 pub struct BridgeWindow {
     /// Nothing while the program only runs in the tray.
     window: Option<AnyWindowHandle>,
+    platform: &'static dyn Platform,
     pub session: Session,
     /// What runs or starts next. Public for the example pictures, like `session`.
     pub selection: BarItem,
@@ -288,12 +290,12 @@ impl BridgeWindow {
         });
         let profile_capture_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(config_file::DEFAULT_CAPTURE_DEVICE)
+                .placeholder(config_file::default_capture_device())
                 .default_value(draft.capture_device.clone())
         });
         let profile_playback_input = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(config_file::DEFAULT_PLAYBACK_DEVICE)
+                .placeholder(config_file::default_playback_device())
                 .default_value(draft.playback_device.clone())
         });
         let profile_barge_in_rms_input = cx.new(|cx| {
@@ -324,6 +326,7 @@ impl BridgeWindow {
 
         Self {
             window: Some(window.window_handle()),
+            platform: platform::current(),
             session: Session::default(),
             selection,
             pending: None,
@@ -413,9 +416,8 @@ impl BridgeWindow {
         self.sync_new_apps(window, cx);
     }
 
-    /// Linux only: other systems have no list of apps.
     fn refresh_apps(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !cfg!(target_os = "linux") {
+        if !self.platform.capabilities().app_routing_supported {
             return;
         }
         let list_apps = self.list_apps;
@@ -905,12 +907,9 @@ impl BridgeWindow {
         match &self.selection {
             BarItem::App(_) => t("window.waitsForApp"),
             BarItem::Manual => {
-                #[cfg(target_os = "linux")]
-                {
+                if self.platform.capabilities().app_routing_supported {
                     t("mode.app.description")
-                }
-                #[cfg(not(target_os = "linux"))]
-                {
+                } else {
                     t("mode.manualDescription")
                 }
             }
@@ -1092,8 +1091,7 @@ impl BridgeWindow {
                     view.select(item.clone(), window, cx);
                 }
             }));
-        // Elsewhere there is only the manual mode.
-        let can_edit_bar = cfg!(target_os = "linux") && !self.is_remote;
+        let can_edit_bar = self.platform.capabilities().app_routing_supported && !self.is_remote;
         let choose_app = *chosen == BarItem::Manual
             && (!is_running || self.pending.is_some())
             && !self.is_remote;
@@ -1170,11 +1168,10 @@ impl BridgeWindow {
             .when_some(self.pending.as_ref(), |controls, item| {
                 controls.child(self.render_restart(item, cx))
             })
-            .when(choose_app, |controls| {
-                #[cfg(target_os = "linux")]
-                let controls = controls.child(self.render_app_choice(cx));
-                controls
-            })
+            .when(
+                choose_app && self.platform.capabilities().app_routing_supported,
+                |controls| controls.child(self.render_app_choice(cx)),
+            )
             .when(choose_profile, |controls| {
                 controls.child(self.render_profile_choice(cx))
             })
@@ -1234,7 +1231,6 @@ impl BridgeWindow {
             )
     }
 
-    #[cfg(target_os = "linux")]
     fn render_app_choice(&self, cx: &mut Context<Self>) -> impl IntoElement {
         choice_row("app-choice", t("window.app"), cx)
             .child(

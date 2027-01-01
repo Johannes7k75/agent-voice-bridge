@@ -179,23 +179,23 @@ bun ~/Projects/dot-voice-bridge-bun/src/commands/wait-for-message.ts --timeout 6
 ```text
 src/
   commands/         die Befehle aus der Tabelle oben
-  modes/            Ablauf eines Anrufs: warten, verbinden, überwachen, zurückstellen
+  platform/         Plattform-Schnittstellen, Auswahl (index.ts) und shared/
+    linux/          PipeWire-Routing, Linux-Audio, Anruf-Ablauf, .desktop-Menü & App-Katalog
+    windows/        PortAudio/Voicemeeter-Audio, .lnk-Menü, Diagnose
   discord/          Bot, Teilnehmerprüfung, Empfang und Senden im Sprachkanal
   audio/            Ton mischen, Sprache erkennen, Regeln fürs Dazwischensprechen
-  devices/          Aufnahme und Wiedergabe über PipeWire, PulseAudio oder Windows
-  pipewire/         Audiowege von ChatGPT und Claude finden, planen und prüfen
   direct-messages/  Direktnachrichten lesen und beantworten
   mcp/              dasselbe und der Sprachanruf als Werkzeuge für Claude
   reporting/        Meldungen für Terminal und Fenster
   config/           Einstellungen lesen und prüfen
 locales/            Texte auf Englisch und Deutsch
 skills/             Anleitung für Claude, wird vom MCP-Server mitgeschickt
-app/                das Fenster (Rust mit GPUI)
+app/                das Fenster (Rust mit GPUI), Plattformschicht unter app/src/platform/
 scripts/            Audiogeräte unter Linux, Audiohelfer für Windows
-test/               Tests, gleich aufgeteilt wie src/
+test/               Tests, gleich aufgeteilt wie src/ (inkl. Grenztest test/platform/boundaries.test.ts)
 ```
 
-Guter Einstieg: [`voice-bridge.ts`](../../src/discord/voice-bridge.ts) verbindet Ton und Discord, [`app-mode.ts`](../../src/modes/app-mode.ts) beschreibt den Ablauf eines Anrufs.
+Guter Einstieg: [`voice-bridge.ts`](../../src/discord/voice-bridge.ts) verbindet Ton und Discord, [`app-mode.ts`](../../src/platform/linux/modes/app-mode.ts) beschreibt den Ablauf eines Anrufs.
 
 Alle Teile melden sich über dieselben Ereignisse ([`events.ts`](../../src/reporting/events.ts)). Das Terminal zeigt sie als Text, das Fenster liest sie mit `--events` als JSON-Zeilen. Es enthält selbst keinen Audio- oder Discord-Code.
 

@@ -225,11 +225,7 @@ pub fn save_to(path: &Path, config: &AppConfig) -> Result<()> {
     }
     let text = toml::to_string_pretty(config).context(t("config.notSerializable"))?;
     fs::write(path, text).context(t("config.notSaved"))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
-    }
+    crate::platform::current().set_private_file_permissions(path);
     Ok(())
 }
 
@@ -257,29 +253,24 @@ fn default_profile_label() -> String {
 }
 
 fn default_audio_backend() -> String {
-    if cfg!(windows) {
-        "windows".into()
-    } else {
-        "pipewire".into()
-    }
+    crate::platform::current()
+        .capabilities()
+        .default_audio_backend
+        .into()
 }
 
-/// What the agent says when no app is chosen. With an app, the bridge names the devices after it.
-/// Windows has numbers instead of names, which only the user can choose.
-pub const DEFAULT_CAPTURE_DEVICE: &str = if cfg!(windows) {
-    ""
-} else {
-    "dot_bridge_out.monitor"
-};
-/// What the agent hears.
-pub const DEFAULT_PLAYBACK_DEVICE: &str = if cfg!(windows) { "" } else { "dot_bridge_in" };
-
-fn default_capture_device() -> String {
-    DEFAULT_CAPTURE_DEVICE.into()
+pub fn default_capture_device() -> String {
+    crate::platform::current()
+        .capabilities()
+        .default_capture_device
+        .into()
 }
 
-fn default_playback_device() -> String {
-    DEFAULT_PLAYBACK_DEVICE.into()
+pub fn default_playback_device() -> String {
+    crate::platform::current()
+        .capabilities()
+        .default_playback_device
+        .into()
 }
 
 fn default_barge_in_rms() -> u32 {

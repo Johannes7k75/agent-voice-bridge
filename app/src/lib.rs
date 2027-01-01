@@ -12,6 +12,7 @@ pub mod discord_directory;
 pub mod i18n;
 pub mod locations;
 pub mod mode_bar;
+pub mod platform;
 pub mod profile_settings;
 pub mod remote;
 pub mod session;

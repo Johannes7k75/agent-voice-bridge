@@ -1,4 +1,4 @@
-import { AudioGraph, type PipeWireObject } from '../../src/pipewire/audio-graph.ts';
+import { AudioGraph, type PipeWireObject } from '../../src/platform/linux/pipewire/audio-graph.ts';
 
 const type = (name: string) => `PipeWire:Interface:${name}`;
 

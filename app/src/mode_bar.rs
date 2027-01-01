@@ -26,6 +26,15 @@ impl BarItem {
 
     /// Parses the value passed to `--remote`.
     pub fn from_remote_argument(name: &str) -> Option<Self> {
+        Self::from_remote_argument_for(
+            name,
+            crate::platform::current()
+                .capabilities()
+                .app_routing_supported,
+        )
+    }
+
+    pub fn from_remote_argument_for(name: &str, app_routing: bool) -> Option<Self> {
         let trimmed = name.trim();
         if trimmed == "manual" {
             return Some(BarItem::Manual);
@@ -33,7 +42,7 @@ impl BarItem {
         if trimmed.is_empty() || trimmed.starts_with('-') {
             return None;
         }
-        cfg!(target_os = "linux").then(|| BarItem::App(trimmed.into()))
+        app_routing.then(|| BarItem::App(trimmed.into()))
     }
 
     /// How the settings file calls it.
@@ -54,18 +63,24 @@ impl BarItem {
         }
     }
 
-    /// Following an app relies on PipeWire.
-    fn is_available(&self) -> bool {
+    /// Following an app relies on platform app routing (PipeWire on Linux).
+    fn is_available(&self, app_routing: bool) -> bool {
         match self {
             BarItem::Manual => true,
-            BarItem::App(_) => cfg!(target_os = "linux"),
+            BarItem::App(_) => app_routing,
         }
     }
 }
 
-fn usual(config: &AppConfig) -> Vec<BarItem> {
+fn app_routing() -> bool {
+    crate::platform::current()
+        .capabilities()
+        .app_routing_supported
+}
+
+fn usual(config: &AppConfig, app_routing: bool) -> Vec<BarItem> {
     let mut all = Vec::new();
-    if cfg!(target_os = "linux") {
+    if app_routing {
         all.extend(config.mappings.apps.keys().cloned().map(BarItem::App));
     }
     all.push(BarItem::Manual);
@@ -74,17 +89,21 @@ fn usual(config: &AppConfig) -> Vec<BarItem> {
 
 /// Never empty: without a usable choice, the configured apps and manual mode are shown.
 pub fn items(config: &AppConfig) -> Vec<BarItem> {
+    items_for(config, app_routing())
+}
+
+pub fn items_for(config: &AppConfig, app_routing: bool) -> Vec<BarItem> {
     let mut items = Vec::new();
     for key in config.mode_bar.iter().flatten() {
         if let Some(item) = BarItem::from_key(key)
-            && item.is_available()
+            && item.is_available(app_routing)
             && !items.contains(&item)
         {
             items.push(item);
         }
     }
     if items.is_empty() {
-        usual(config)
+        usual(config, app_routing)
     } else {
         items
     }
@@ -92,8 +111,12 @@ pub fn items(config: &AppConfig) -> Vec<BarItem> {
 
 /// Everything that can be shown: the configured apps, manual mode, and whatever is shown already.
 pub fn candidates(config: &AppConfig) -> Vec<BarItem> {
-    let mut all = usual(config);
-    for item in items(config) {
+    candidates_for(config, app_routing())
+}
+
+pub fn candidates_for(config: &AppConfig, app_routing: bool) -> Vec<BarItem> {
+    let mut all = usual(config, app_routing);
+    for item in items_for(config, app_routing) {
         if !all.contains(&item) {
             all.push(item);
         }
@@ -151,7 +174,8 @@ pub fn move_to(config: &mut AppConfig, item: &BarItem, target: &BarItem) {
 }
 
 fn save(config: &mut AppConfig, items: &[BarItem]) {
-    config.mode_bar = (items != usual(config)).then(|| items.iter().map(BarItem::key).collect());
+    let usual = usual(config, app_routing());
+    config.mode_bar = (items != usual).then(|| items.iter().map(BarItem::key).collect());
 }
 
 #[cfg(test)]
@@ -176,9 +200,11 @@ mod tests {
     #[test]
     fn without_a_choice_the_configured_apps_and_manual_are_shown() {
         let mut config = config_with_apps(&["chatgpt", "claude-desktop"]);
-        assert_eq!(items(&config), usual(&config));
+        assert_eq!(items(&config), usual(&config, app_routing()));
         config.mode_bar = Some(vec!["unknown".into(), "app:".into()]);
-        assert_eq!(items(&config), usual(&config));
+        assert_eq!(items(&config), usual(&config, app_routing()));
+        assert_eq!(items_for(&config, false), [BarItem::Manual]);
+        assert_eq!(BarItem::from_remote_argument_for("firefox", false), None);
     }
 
     #[cfg(target_os = "linux")]
@@ -215,7 +241,7 @@ mod tests {
         shift(&mut config, &chatgpt, true);
         assert_eq!(items(&config), [claude, chatgpt.clone(), BarItem::Manual]);
         shift(&mut config, &chatgpt, false);
-        assert_eq!(items(&config), usual(&config));
+        assert_eq!(items(&config), usual(&config, true));
     }
 
     #[cfg(target_os = "linux")]
@@ -230,7 +256,7 @@ mod tests {
         move_to(&mut config, &chatgpt, &manual);
         assert_eq!(items(&config), [claude, manual, chatgpt.clone()]);
         move_to(&mut config, &chatgpt, &app("claude-desktop"));
-        assert_eq!(items(&config), usual(&config));
+        assert_eq!(items(&config), usual(&config, true));
     }
 
     #[cfg(target_os = "linux")]
@@ -252,7 +278,7 @@ mod tests {
         let apps = &mut config.mappings.apps;
         apps.insert("firefox".into(), Default::default());
         assert_eq!(items(&config), [app("gone")]);
-        let mut expected = usual(&config);
+        let mut expected = usual(&config, true);
         expected.push(app("gone"));
         assert_eq!(candidates(&config), expected);
     }

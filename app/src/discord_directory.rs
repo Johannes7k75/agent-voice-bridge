@@ -135,12 +135,7 @@ fn run<T: DeserializeOwned>(bun: &Path, project: &Path, request: &serde_json::Va
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
+    crate::platform::current().configure_background_command(&mut command);
     let mut child = command.spawn().with_context(failed)?;
     if let Some(mut input) = child.stdin.take() {
         write!(input, "{request}").with_context(failed)?;

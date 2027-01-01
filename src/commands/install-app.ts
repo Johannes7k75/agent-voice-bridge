@@ -2,9 +2,10 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { t } from '../i18n.ts';
+import { createPlatform } from '../platform/index.ts';
 import { errorMessage } from '../shared/errors.ts';
-import { menuEntry } from '../shared/menu-entry.ts';
-import { WINDOW_PROGRAM } from '../shared/project-files.ts';
+
+const platform = createPlatform();
 
 try {
   await main();
@@ -23,14 +24,15 @@ async function main(): Promise<void> {
   if (values.help) {
     return console.log(t('menuEntry.usage'));
   }
-  const entry = menuEntry();
+  const entry = platform.menuEntry.create();
   if (values.remove) {
     entry.remove();
     return console.log(t('menuEntry.removed', { path: entry.path }));
   }
-  if (!existsSync(WINDOW_PROGRAM)) {
+  const windowProgram = platform.process.windowExecutable;
+  if (!existsSync(windowProgram)) {
     throw new Error(t('menuEntry.notBuilt'));
   }
-  await entry.create(WINDOW_PROGRAM);
+  await entry.create(windowProgram);
   console.log(t('menuEntry.created', { path: entry.path }));
 }

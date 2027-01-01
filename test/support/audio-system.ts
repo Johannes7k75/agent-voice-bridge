@@ -1,14 +1,17 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { LeftoverSystem } from '../../src/modes/audio-leftovers.ts';
+import type { LeftoverSystem } from '../../src/platform/linux/modes/audio-leftovers.ts';
 import {
   AudioGraph,
   type AudioLink,
   type PipeWireObject,
   type PortPair,
-} from '../../src/pipewire/audio-graph.ts';
-import { AudioJournal, type JournalPlace } from '../../src/pipewire/audio-journal.ts';
+} from '../../src/platform/linux/pipewire/audio-graph.ts';
+import {
+  AudioJournal,
+  type JournalPlace,
+} from '../../src/platform/linux/pipewire/audio-journal.ts';
 import { link, node, type NodeOptions, sink, stereoPorts } from './pipewire.ts';
 
 const BOOT_ID = 'sys/kernel/random/boot_id';
