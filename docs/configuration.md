@@ -49,6 +49,8 @@ use_default = true
 
 Without an entry, a name or a picture, those of the installed app are taken. On Windows they are not looked up, so enter a picture if you want one.
 
+Former names from earlier versions, such as `[mappings.claude]`, are renamed in the file when the window, a call or the MCP server starts. Comments and all other settings stay.
+
 ## Without the window
 
 The window needs Rust. Without it, copy the example and fill it in:

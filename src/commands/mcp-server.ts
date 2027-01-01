@@ -2,6 +2,7 @@
 // them. Speaks MCP over standard input and output and ends with the program that started it.
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { migrateConfigFile } from '../config/config-migration.ts';
 import { loadDirectMessageConfig } from '../direct-messages/config.ts';
 import { listenForMessages } from '../direct-messages/listener.ts';
 import { openDirectMessages } from '../direct-messages/open.ts';
@@ -12,6 +13,7 @@ import { projectFile } from '../shared/project-files.ts';
 
 const CLEANUP_TIMEOUT_MS = 15_000;
 
+migrateConfigFile();
 const call = new VoiceCall();
 const longRunning = new LongRunning();
 const skills = await loadSkills(projectFile('skills'), { strict: true });

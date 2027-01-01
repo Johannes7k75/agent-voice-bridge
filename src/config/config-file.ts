@@ -5,6 +5,7 @@ import type { Platform } from '../platform/types.ts';
 import { booleanOf, isRecord, numberOf, textOf, withoutUndefined } from '../shared/values.ts';
 import { parseMappings, type ProfileConfig } from './app-mappings.ts';
 import type { AudioBackend } from './bridge-config.ts';
+import { migrateConfig } from './config-migration.ts';
 import { defaultConfigFilePath } from './config-path.ts';
 import type { Settings } from './settings-file.ts';
 
@@ -71,11 +72,12 @@ export function readTomlConfig(
   if (!isRecord(parsed)) {
     return { profiles: {}, mappings: parseMappings({}) };
   }
+  const config = migrateConfig(parsed);
 
-  const defaultProfile = textOf(parsed.default_profile);
+  const defaultProfile = textOf(config.default_profile);
   const profiles: Record<string, BotProfileEntry> = {};
-  if (isRecord(parsed.profiles)) {
-    for (const [id, raw] of Object.entries(parsed.profiles)) {
+  if (isRecord(config.profiles)) {
+    for (const [id, raw] of Object.entries(config.profiles)) {
       if (!id.trim() || !isRecord(raw)) {
         continue;
       }
@@ -83,7 +85,7 @@ export function readTomlConfig(
     }
   }
 
-  const mappings = parseMappings(parsed.mappings);
+  const mappings = parseMappings(config.mappings);
   return {
     ...(defaultProfile ? { defaultProfile } : {}),
     profiles,
@@ -171,7 +173,7 @@ function parseBotProfile(raw: Record<string, unknown>): BotProfileEntry {
     floorTurnMs: numberOf(raw.floor_turn_ms),
     bargeInMs: numberOf(raw.barge_in_ms),
     bargeInRms: numberOf(raw.barge_in_rms),
-    agentVadRms: numberOf(raw.agent_vad_rms ?? raw.dot_vad_rms),
+    agentVadRms: numberOf(raw.agent_vad_rms),
     users: users.length ? users : undefined,
   });
 }

@@ -90,6 +90,8 @@ impl Background {
 /// `repeated` tells that the program was started once more.
 pub fn open(start: remote::Start, repeated: Option<Receiver<()>>, cx: &mut App) {
     gpui_kit::init(cx);
+    // Without Bun, no call can start either, and the window says so then.
+    let _ = migrate_config();
     let config = load_config().1;
     i18n::set_language(Language::resolve(config.language.as_deref()));
     install(&config, cx);
@@ -111,6 +113,19 @@ pub fn open(start: remote::Start, repeated: Option<Receiver<()>>, cx: &mut App) 
         })
         .detach();
     }
+}
+
+/// Renames former names in the settings file before the window reads it. Otherwise it would not know
+/// them, and saving would remove them. The project's own command does it, so that there is one rule.
+fn migrate_config() -> Result<()> {
+    let project = locations::project_folder()?;
+    let mut command = std::process::Command::new(locations::bun()?);
+    command
+        .arg(project.join("src/commands/migrate-config.ts"))
+        .current_dir(&project);
+    platform::current().configure_background_command(&mut command);
+    command.output()?;
+    Ok(())
 }
 
 fn install(config: &AppConfig, cx: &mut App) {

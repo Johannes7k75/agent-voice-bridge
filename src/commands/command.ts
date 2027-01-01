@@ -1,4 +1,5 @@
 import type { Readable } from 'node:stream';
+import { migrateConfigFile } from '../config/config-migration.ts';
 import type { BridgeEvent, Report } from '../reporting/events.ts';
 import { createJsonReporter } from '../reporting/json-reporter.ts';
 import { TerminalReporter } from '../reporting/terminal-reporter.ts';
@@ -42,6 +43,7 @@ export async function runCommand(
     stopWhenInputEnds(stop);
   }
 
+  migrateConfigFile();
   const report = createReport(title, events);
   try {
     process.exitCode = await work({
